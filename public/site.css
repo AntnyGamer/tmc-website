@@ -65,6 +65,7 @@ body :focus-visible{outline:2px solid var(--tmc-focus);outline-offset:3px}
 .site-events img{display:block;width:min(100%,22rem);margin:.5rem 0}
 .site-event-history{background:#f8f7fa}
 img[data-home-hero]{filter:brightness(.9)}
+@media(min-width:1024px){img[data-home-hero]{filter:brightness(.82)}}
 .site-user-section :is(p,img,a,h3){margin-block:.6rem}
 .managed-content .site-user-section{max-width:900px;margin-inline:auto;padding:var(--managed-spacing,clamp(1rem,4vw,3.5rem))}
 .managed-menu-item{position:relative}
