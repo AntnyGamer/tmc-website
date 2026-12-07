@@ -138,6 +138,8 @@ test('internal links in interactive preview change the editor page',async({page}
 });
 
 test('create and preview a page, set its menu visibility, and publish through the editor',async({page})=>{
+ const errors=[];
+ page.on('pageerror',error=>errors.push(error.message));
  await page.goto('/_manage/');
  await expect(page.frameLocator('#canvas').locator('main h1')).toBeVisible();
  await page.getByText('Pages and articles',{exact:true}).click();
@@ -162,4 +164,5 @@ test('create and preview a page, set its menu visibility, and publish through th
  await page.goto('/community-links');
  await expect(page.locator('main h1')).toHaveText('Community links');
  await expect(page.getByRole('navigation',{name:'Site',exact:true}).getByRole('link',{name:'Community links'})).toBeVisible();
+ expect(errors).toEqual([]);
 });

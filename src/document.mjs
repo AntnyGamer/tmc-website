@@ -35,7 +35,7 @@ const patch = z.strictObject({
 });
 const block = z.discriminatedUnion('type', [
   z.strictObject({ id: z.string().regex(idPattern), type: z.enum(['heading','paragraph']), text: z.string().max(10000) }),
-  z.strictObject({ id: z.string().regex(idPattern), type: z.literal('link'), text: z.string().max(500), href: link }),
+  z.strictObject({ id: z.string().regex(idPattern), type: z.enum(['link','button']), text: z.string().max(500), href: link }),
   z.strictObject({ id: z.string().regex(idPattern), type: z.literal('image'), src: image, alt: z.string().max(350) }),
   z.strictObject({id:z.string().regex(idPattern),type:z.literal('video'),src:video,alt:z.string().max(350)})
 ]);

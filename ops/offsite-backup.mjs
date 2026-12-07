@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { copyFile, mkdir, mkdtemp, open, readFile, readlink, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, open, readFile, readlink, rename, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -30,7 +30,9 @@ function snapshotRows(file){
   const db=new DatabaseSync(file,{readOnly:true});
   try{
     if(db.prepare('PRAGMA integrity_check').get().integrity_check!=='ok')throw Error('SQLite integrity verification failed');
-    const uploads=db.prepare('SELECT file,sizes FROM uploaded_media').all().flatMap(row=>
+    const mediaTable=db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='uploaded_media'").get();
+    const rows=mediaTable?db.prepare('SELECT file,sizes FROM uploaded_media').all():[];
+    const uploads=rows.flatMap(row=>
       [row.file,...JSON.parse(row.sizes).map(([name])=>name)]);
     if(!uploads.every(name=>uploadFile.test(name)))throw Error('Invalid upload name in backup database');
     return {uploads,revision:db.prepare('SELECT revision_id FROM publication WHERE id=1').get().revision_id??0};
@@ -41,13 +43,14 @@ async function sourceCopies(source,target){
   try { await backup(db,target); } finally {db.close();}
   return snapshotRows(target);
 }
-async function fileObjects(path,home,recipient){
+async function fileObjects(path,home,recipient,counts){
   const parts=[];
   for await(const bytes of createReadStream(path,{highWaterMark:chunkSize})){
     const checksum=digest(bytes);
     const objectKey=digest(recipient.toUpperCase()+':'+checksum);
     const encrypt=()=>gpg(home,['--trust-model','always','--compress-algo','none','--recipient',recipient,'--encrypt'],bytes);
     const item=await uploadBackup({...drive,database:objectGroup,bytes:encrypt,objectKey});
+    counts[item.reused?'reused':'uploaded']++;
     parts.push({id:item.id,sha256:checksum,size:bytes.length});
   }
   return parts;
@@ -78,15 +81,20 @@ async function save(source,releaseDirectory,config,serviceFile,statusDirectory){
     if(process.env.TMC_BACKUP_MEDIA_ARCHIVE)sources.files.set('bundled-media.tar',process.env.TMC_BACKUP_MEDIA_ARCHIVE);
     for(const file of new Set(uploads))sources.files.set('uploads/'+file,join(dirname(source),'uploads',file));
     const files=[];
+    const counts={uploaded:0,reused:0};
     for(const [name,path] of sources.files){
-      files.push({name,parts:await fileObjects(path,home,recipient)});
+      files.push({name,parts:await fileObjects(path,home,recipient,counts)});
     }
     const data=JSON.stringify({version:1,createdAt:new Date().toISOString(),release,revision,files});
     const encrypted=gpg(home,['--trust-model','always','--recipient',recipient,'--encrypt'],Buffer.from(data));
     const result=await uploadBackup({...drive,database:group,bytes:encrypted});
-    if(group==='tmc_website_preview')await writeFile(join(statusDirectory,'latest.json'),
-      JSON.stringify({id:result.id,createdAt:new Date().toISOString(),release,revision})+'\n',{mode:0o600});
-    console.info('Verified off-site website snapshot '+result.id+' at release '+release+' and revision '+revision);
+    if(group==='tmc_website_preview'){
+      const marker=join(statusDirectory,'latest.next');
+      await writeFile(marker,JSON.stringify({id:result.id,createdAt:new Date().toISOString(),release,revision})+'\n',{mode:0o600});
+      await rename(marker,join(statusDirectory,'latest.json'));
+    }
+    console.info('Verified off-site website snapshot '+result.id+' at release '+release+' and revision '+revision+
+      ' with '+counts.uploaded+' chunks uploaded and '+counts.reused+' reused');
   }finally{await rm(directory,{recursive:true,force:true});}
 }
 async function restore(id,destination){
@@ -126,7 +134,7 @@ try {
   else if(command==='restore')await restore(...args);
   else throw Error('Choose backup or restore');
 } catch(error) {
-  console.error('Website backup operation failed:',/^(?:Drive request failed|Drive authorization failed): \d+$/.test(error.message)?error.message:
-    error.code||error.name);
+  const safeDetail=typeof error.message==='string'&&/^[A-Z][a-zA-Z0-9 .:'-]{6,150}$/.test(error.message);
+  console.error('Website backup operation failed:',error.code||(safeDetail?error.message:error.name));
   process.exitCode=1;
 }

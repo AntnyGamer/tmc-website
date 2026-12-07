@@ -69,6 +69,8 @@ body :focus-visible{outline:2px solid var(--tmc-focus);outline-offset:3px}
 .managed-tags{display:flex;gap:.6rem;list-style:none;flex-wrap:wrap;padding:0}
 .managed-tags li{padding:.2rem .65rem;border:1px solid #c4c0d5;border-radius:6px}
 .managed-replacement-cover img{display:block;max-width:100%;height:auto}
+.site-action{display:inline-block;width:max-content;max-width:100%;padding:.55rem 1rem;border:1px solid currentColor;border-radius:.3rem;background:#2d2d3d;color:white;text-decoration:none}
+.site-action:hover,.site-action:focus-visible{background:#50486f}
 .site-user-section :is(img,video){max-width:100%;height:auto}
 main.site-flow{display:block!important}
 main.site-flow>section{display:block}

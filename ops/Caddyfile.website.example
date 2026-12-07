@@ -1,0 +1,9 @@
+themoralcoalition.org {
+	redir https://www.themoralcoalition.org{uri} permanent
+}
+
+www.themoralcoalition.org {
+	@editor path /_manage /_manage/*
+	respond @editor 404
+	reverse_proxy 127.0.0.1:4174
+}

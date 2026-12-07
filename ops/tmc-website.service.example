@@ -1,0 +1,33 @@
+[Unit]
+Description=TMC public standalone website
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+DynamicUser=yes
+WorkingDirectory=/opt/tmc-website/current
+ExecStart=/opt/tmc-node/node-v26.14.0-linux-arm64/bin/node server.mjs
+Environment=NODE_ENV=production
+Environment=TMC_WEBSITE_MODE=production
+Environment=TMC_WEBSITE_MANAGED=true
+Environment=PORT=4174
+Environment=TMC_WEBSITE_DATABASE=/var/lib/tmc-website/website.sqlite
+EnvironmentFile=/etc/tmc-website.env
+StateDirectory=tmc-website
+StateDirectoryMode=0700
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+UMask=0077
+MemoryMax=320M
+CPUQuota=50%
+TasksMax=36
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

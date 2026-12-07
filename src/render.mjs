@@ -51,8 +51,9 @@ function insertSections($, registry, document, variants,library) {
       if(block.type==='video'&&!isAsset(block.src,'video',library))throw Error('Video is unavailable');
       const node = block.type==='video'? $('<video controls preload="metadata" playsinline>').attr({src:block.src,'aria-label':block.alt||'Video'}):
         block.type === 'image' ? $(picture(block.src, block.alt, variants)) :
-        $('<' + { heading: 'h3', paragraph: 'p', link: 'a' }[block.type] + '>').text(block.text);
-      if (block.type === 'link') node.attr('href', block.href);
+        $('<' + { heading: 'h3', paragraph: 'p', link: 'a', button: 'a' }[block.type] + '>').text(block.text);
+      if(block.href)node.attr('href',block.href);
+      if(block.type==='button')node.addClass('button site-action');
       node.attr('data-component', block.id).appendTo(element);
       registry.set(block.id, { ...block, label: block.text || block.alt || 'Image', parent: section.id, element: node,
         tag:node[0]?.name,editableText:!['image','video'].includes(block.type) });

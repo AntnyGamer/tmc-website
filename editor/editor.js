@@ -65,8 +65,9 @@ const button = (label, action) => {
   return node;
 };
 const nodeFor = id => id ? canvasDoc?.querySelector('[data-component="' + CSS.escape(id) + '"]') : null;
-const editable = node => (node.matches('h1,h2,h3,h4,p,a,.site-user-section') && !node.querySelector('a,img,svg')) || node.matches('.site-user-section');
-const target = node => node.matches('.site-user-section') ? node.querySelector('h2') : node;
+const editable = node => node.matches('.site-user-section[data-component^="new-"]') ||
+  (node.matches('h1,h2,h3,h4,p,a')&&!node.querySelector('a,img,svg'));
+const target = node => node.matches('.site-user-section') ? (node.querySelector('h2') ?? node) : node;
 const protectsHeading = node => Boolean(node?.matches('h1') || node?.querySelector('h1'));
 const labelFor = node => node.matches('section') ? node.querySelector('h1,h2,h3')?.textContent.trim() || 'Section' :
   node.matches('img') ? node.alt || 'Image' : node.matches('div') ? 'Layout group' : node.textContent.trim() || node.tagName.toLowerCase();
@@ -135,9 +136,10 @@ function newElements(main) {
     panel.className = 'site-user-section';
     panel.append(make('h2', section.title));
     for (const block of section.blocks) {
-      const node = make({paragraph:'p',heading:'h3',link:'a',image:'img',video:'video'}[block.type], block.text);
+      const node = make({paragraph:'p',heading:'h3',link:'a',button:'a',image:'img',video:'video'}[block.type], block.text);
       Object.assign(node.dataset, {component:block.id,originalText:block.text ?? ''});
       if (block.href) node.setAttribute('href', block.href);
+      if(block.type==='button')node.className='button site-action';
       if(block.src){
         node.src=mediaUrl(block.src);node.dataset.mediaSource=block.src;
         if(block.type==='video'){node.controls=true;node.preload='metadata';node.setAttribute('playsinline','');node.setAttribute('aria-label',block.alt||'Video');}
@@ -491,7 +493,7 @@ $('block-add').addEventListener('click',() => {
   const asset=assetList.find(item=>!item.archived&&item.kind===type);
   if(['image','video'].includes(type)&&!asset){setStatus('Upload or select an asset in the media library first.',true);return;}
   const block=asset?{id,type,src:asset.path,alt:asset.alt}:
-    type === 'link' ? {id,type,text:'New link',href:'/'} : {id,type,text:type==='heading'?'New heading':'New paragraph'};
+    ['link','button'].includes(type) ? {id,type,text:type==='button'?'New button':'New link',href:'/'} : {id,type,text:type==='heading'?'New heading':'New paragraph'};
   edit(() => { section.blocks.push(block); state.selected=id; }); select(id,true);
 });
 for (const [input,name,event] of [['seo-title','title','change'],['seo-description','description','change'],['seo-indexable','indexable','change']]) {

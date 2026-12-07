@@ -78,11 +78,12 @@ test('authenticated page, publication, article and asset lifecycles leave public
   assert.equal((await read(await post('media-library',editAsset))).alt,editAsset.alt);
 
   const pending=await draft(page.id);
-  const section={id:'new-00000001',title:'Resources',blocks:[{id:'new-00000002',type:'paragraph',text:'Useful local reference'}]};
+  const section={id:'new-00000001',title:'Resources',blocks:[{id:'new-00000002',type:'paragraph',text:'Useful local reference'},{id:'new-00000003',type:'button',text:'Read our mission',href:'/our-mission'}]};
   const staged=await save(page.id,pending,standard(path),{sections:[section]});
   const revision=await publish(page.id,staged.version,0);
   assert.equal((await get(path)).status,200);
   assert.match((await html(path))('main').text(),/Useful local reference/);
+  assert.equal((await html(path))('a.site-action').attr('href'),'/our-mission');
   assert.equal((await html('/'))('header nav[aria-label="Site"] a[href="'+path+'"]').length,1);
   assert.equal(await hasPage(path),true);
   assert.equal((await get(cover)).status,404);
