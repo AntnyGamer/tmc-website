@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { Router, static as serveStatic } from 'express';
 import { z } from 'zod';
 import { documentSchema, emptyDocument } from './document.mjs';
+import { pageEvents } from './events.mjs';
 import { buildPage, media, seed } from './render.mjs';
 
 const file = path => fileURLToPath(new URL('../' + path, import.meta.url));
@@ -19,7 +20,7 @@ function findPage(path) {
   return seed.pages[path];
 }
 
-export function registerEditor(app, { store, key, allowLocal }) {
+export function registerEditor(app, { store, key, allowLocal, getEvents }) {
   const router = Router();
   app.use('/_manage', router);
   router.use((req, res, next) => {
@@ -84,12 +85,13 @@ export function registerEditor(app, { store, key, allowLocal }) {
     return res.json(store.restore(payload.revision, payload.version, req.siteActor));
   });
   router.get('/export', (_req, res) => res.attachment('tmc-website-content.json').json(store.export()));
-  router.get('/canvas', (req, res) => {
+  router.get('/canvas', async (req, res) => {
     const page = findPage(req.query.path);
-    res.set('Content-Security-Policy', "default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'self'; form-action 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; media-src 'self'; frame-src https://www.youtube-nocookie.com");
+    const events = page.path === '/events' ? pageEvents(await getEvents()) : {};
+    res.set('Content-Security-Policy', "default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'self'; form-action 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://portal.themoralcoalition.org; media-src 'self'; frame-src https://www.youtube-nocookie.com");
     res.type('html').send(buildPage(page, {
       document: req.query.base === 'true' ? null : store.draft(page.path).document, canvas: true, interactive: req.query.interactive === 'true',
-      canvasBase: req.portal ? '/api/website/assets' : '', noindex: true, mode: 'preview'
+      canvasBase: req.portal ? '/api/website/assets' : '', noindex: true, mode: 'preview', ...events
     }));
   });
   router.use((_req, res) => res.sendStatus(404));

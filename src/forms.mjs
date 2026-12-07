@@ -30,11 +30,12 @@ export function registerForms(app, { store, mode, origin, delivery }) {
     }
     return ++set.count > 12;
   }
-  app.post(['/submit/contact', '/submit/application'], async (req, res) => {
-    const application = req.path.endsWith('/application');
+  const handle = application => async (req, res) => {
+    res.set('Cache-Control','no-store');
     if (mode !== 'preview' && (application || !delivery)) return res.status(503).json({ error: 'This form is temporarily unavailable.' });
-    const expected = origin ?? req.protocol + '://' + req.get('host');
-    if (req.get('origin') !== expected || req.get('sec-fetch-site') === 'cross-site') {
+    const sameOrigin = origin ? [origin, 'https://themoralcoalition.org'].includes(req.get('origin')) :
+      req.get('origin') === req.protocol + '://' + req.get('host');
+    if (!sameOrigin || req.get('sec-fetch-site') === 'cross-site') {
       return res.status(403).json({ error: 'Open the form on the preview website.' });
     }
     if (!req.is('application/json')) return res.status(415).json({ error: 'Use JSON for form submissions.' });
@@ -57,5 +58,7 @@ export function registerForms(app, { store, mode, origin, delivery }) {
     }
     store.receive(fingerprint,kind,fields);
     return res.status(202).json({preview});
-  });
+  };
+  app.post('/submit/contact',handle(false));
+  app.post('/submit/application',handle(true));
 }

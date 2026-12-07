@@ -3,11 +3,11 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import compression from 'compression';
-import { buildPage, seed, media } from './src/render.mjs';
+import { buildPage, seed } from './src/render.mjs';
 import { contentStore } from './src/store.mjs';
 import { contactDelivery,contactWorker } from './src/contact-delivery.mjs';
 import { registerForms } from './src/forms.mjs';
-import { publicEvents } from './src/events.mjs';
+import { publicEvents, pageEvents } from './src/events.mjs';
 import { registerEditor } from './src/editor-routes.mjs';
 import { escape } from './src/html.mjs';
 
@@ -15,7 +15,7 @@ const home = new URL('./', import.meta.url);
 const localPath = path => fileURLToPath(new URL(path, home));
 const portal = 'https://portal.themoralcoalition.org';
 const contentOrigin = 'https://www.themoralcoalition.org';
-const redirectMap = new Map(seed.redirects);
+const redirects = new Map([...seed.redirects, ['/home', '/']]);
 const fonts = {
   'gloock.woff2': '@fontsource/gloock/files/gloock-latin-400-normal.woff2',
   'instrument-sans.woff2': '@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2',
@@ -55,7 +55,7 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
   });
   app.use(express.json({ limit: '512kb', strict: true }));
   registerForms(app, { store, mode, origin: mode === 'production' ? contentOrigin : undefined, delivery });
-  registerEditor(app, { store, key: editorKey, allowLocal: mode === 'preview' && previewLocal });
+  registerEditor(app, { store, key: editorKey, allowLocal: mode === 'preview' && previewLocal, getEvents });
   app.get('/healthz', (_req, res) => res.type('text').send('ok\n'));
   app.use('/layout', express.static(localPath('content/styles/'), { fallthrough: false, index: false, maxAge: mode === 'production' ? '5m' : 0 }));
   app.get('/fonts/:name', (req, res) => {
@@ -75,17 +75,16 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
   });
   app.get(/.*/, async (req, res) => {
     const path = req.path === '/' ? '/' : req.path.replace(/\/+$/, '');
-    const destination = redirectMap.get(path);
+    const destination = redirects.get(path);
     if (destination) return res.redirect(301, destination);
     if (req.path !== path && Object.hasOwn(seed.pages, path)) return res.redirect(301, path);
     const page = Object.hasOwn(seed.pages, path) ? seed.pages[path] : seed.pages['/error404'];
     const status = page.path === '/error404' ? 404 : 200;
     const { documents } = store.published();
     if (status === 404 || documents[page.path]?.seo.indexable === false) res.set('X-Robots-Tag', 'noindex');
-    const publicRows = path === '/events' ? await getEvents() : [];
-    const upcoming = publicRows.filter(event => new Date(event.end) >= new Date()).sort((a, b) => a.start.localeCompare(b.start));
-    const past = publicRows.filter(event => new Date(event.end) < new Date()).sort((a, b) => b.start.localeCompare(a.start));
-    res.status(status).type('html').send(buildPage(page, { document: documents[page.path], mode, portal, contactKey:delivery?.siteKey, noindex: mode === 'preview', upcoming, past }));
+    const events = path === '/events' ? pageEvents(await getEvents()) : {};
+    res.status(status).type('html').send(buildPage(page, { document: documents[page.path], mode, portal,
+      contactKey: delivery?.siteKey, noindex: mode === 'preview', ...events }));
   });
   app.use((error, req, res, next) => {
     if (res.headersSent) return next(error);
@@ -111,11 +110,20 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   });
   const port = Number(process.env.PORT) || 4173;
   const server = app.listen(port, '127.0.0.1', () => console.log('TMC website (' + mode + ') at http://127.0.0.1:' + port));
-  const deliver=contactWorker(store,delivery);
-  const notifications=delivery?setInterval(()=>deliver().catch(error=>console.error('Contact worker:',error.name)),15000):null;
+  let stopping = false, activeDelivery;
+  const deliver = contactWorker(store,delivery,()=>stopping);
+  function tick() {
+    if (!stopping && !activeDelivery) activeDelivery=deliver()
+      .catch(error=>console.error('Contact worker:',error.name)).finally(()=>{ activeDelivery=undefined; });
+  }
+  const notifications = delivery ? setInterval(tick,15000) : null;
+  if (notifications) tick();
   async function shutdown() {
-    if(notifications)clearInterval(notifications);
-    server.close(() => { store.close(); process.exit(0); });
+    if (stopping) return;
+    stopping = true;
+    if (notifications) clearInterval(notifications);
+    await Promise.all([new Promise(resolve=>server.close(resolve)), activeDelivery]);
+    store.close();
   }
   process.on('SIGTERM', shutdown);
   process.on('SIGINT', shutdown);

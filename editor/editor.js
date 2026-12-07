@@ -15,7 +15,7 @@ const styleFields = [
 ];
 const cssName = name => name.replace(/[A-Z]/g, c => '-' + c.toLowerCase());
 const state = { path:'/', doc:null, version:0, revision:0, pages:[], media:[], selected:null, history:[], redo:[], saved:'', dirty:false, view:'desktop', preview:false, busy:false };
-let canvasStyle, resizeHandle, hover, baseline, canvasDoc, sectionSortable;
+let canvasStyle, resizeHandle, hover, baseline, baselineSections, canvasDoc, sectionSortable, arrangedSections;
 
 const toJson = JSON.stringify;
 const key = name => './' + name;
@@ -66,6 +66,7 @@ const button = (label, action) => {
 const nodeFor = id => id ? canvasDoc?.querySelector('[data-component="' + CSS.escape(id) + '"]') : null;
 const editable = node => (node.matches('h1,h2,h3,h4,p,a,.site-user-section') && !node.querySelector('a,img,svg')) || node.matches('.site-user-section');
 const target = node => node.matches('.site-user-section') ? node.querySelector('h2') : node;
+const protectsHeading = node => Boolean(node?.matches('h1') || node?.querySelector('h1'));
 const labelFor = node => node.matches('section') ? node.querySelector('h1,h2,h3')?.textContent.trim() || 'Section' :
   node.matches('img') ? node.alt || 'Image' : node.matches('div') ? 'Layout group' : node.textContent.trim() || node.tagName.toLowerCase();
 const mediaUrl = name => new URL('./assets/media/' + name, location.href).href;
@@ -145,18 +146,23 @@ function updateCanvas() {
   const main = canvasDoc?.querySelector('main');
   if (!main || !state.doc || !baseline) return;
   newElements(main);
-  const ids = [...new Set([...state.doc.order, ...baseline.keys(), ...state.doc.sections.map(section => section.id)])];
-  if (state.doc.order.length || state.doc.sections.length) {
-    main.classList.add('site-flow');
+  main.classList.toggle('site-flow', Boolean(state.doc.order.length || state.doc.sections.length));
+  if (state.doc.order.length || arrangedSections) {
+    const ids = [...new Set([...state.doc.order, ...baselineSections, ...state.doc.sections.map(section => section.id)])];
+    const anchor = !state.doc.order.length && main.querySelector(':scope > .blog-archive');
     for (const id of ids) {
       const node = nodeFor(id);
-      if (node?.parentElement === main && node.dataset.pageSection) main.append(node);
+      if (node?.parentElement === main && node.dataset.pageSection) {
+        if (anchor) anchor.before(node);
+        else main.append(node);
+      }
     }
-  } else main.classList.remove('site-flow');
+    arrangedSections = Boolean(state.doc.order.length);
+  }
   for (const node of main.querySelectorAll('[data-component]')) {
     const previous = baseline.get(node.dataset.component);
     const patch = state.doc.changes[node.dataset.component] || {};
-    node.hidden = Boolean(patch.removed) && !node.matches('h1');
+    node.hidden = Boolean(patch.removed) && !protectsHeading(node);
     if (editable(node)) {
       const text = target(node);
       const restored = declared(node);
@@ -216,7 +222,7 @@ function showProperties() {
   $('image-field').hidden = $('alt-field').hidden = !node?.matches('img');
   $('component-actions').hidden = !node;
   $('parent').disabled = !node?.parentElement.closest('[data-component]');
-  $('delete').disabled = node?.matches('h1') ?? true;
+  $('delete').disabled = !node || protectsHeading(node);
   $('block-tools').hidden = !node?.closest('.site-user-section');
   $('styles-panel').hidden = !node;
   if (!node) return;
@@ -272,6 +278,8 @@ function bindCanvas() {
     if (src?.includes('/media/')) node.dataset.mediaSource = '/media/' + src.split('/media/').at(-1);
     return [node.dataset.component, { text:node.textContent, html:target(node).innerHTML, href:node.getAttribute('href'), src, srcset:node.getAttribute('srcset'), alt:node.getAttribute('alt') }];
   }));
+  baselineSections = [...main.querySelectorAll(':scope > [data-page-section]')].map(node=>node.dataset.pageSection);
+  arrangedSections = false;
   canvasStyle = doc.createElement('style'); doc.head.append(canvasStyle);
   resizeHandle = doc.createElement('button');
   resizeHandle.type='button'; resizeHandle.className='editor-resize'; resizeHandle.hidden=true;
@@ -326,7 +334,17 @@ function bindCanvas() {
     if (hover !== node) { hover?.classList.remove('editor-hovered'); hover=node; hover?.classList.add('editor-hovered'); }
   });
   doc.addEventListener('click',event => {
-    if (state.preview || event.target === resizeHandle || event.target.closest('[contenteditable]')) return;
+    if (state.preview) {
+      const link = event.target.closest('a[href]');
+      if (!link || !link.getAttribute('href').startsWith('/')) return;
+      const next = new URL(link.href);
+      if (next.origin !== location.origin || !state.pages.some(page=>page.path===next.pathname)) return;
+      event.preventDefault();
+      if (next.pathname !== state.path) changePage(next.pathname);
+      else if (next.hash) doc.getElementById(decodeURIComponent(next.hash.slice(1)))?.scrollIntoView();
+      return;
+    }
+    if (event.target === resizeHandle || event.target.closest('[contenteditable]')) return;
     event.preventDefault(); event.stopPropagation();
     const selected = event.target.closest('[data-component]');
     if (selected) select(selected.dataset.component);
@@ -339,7 +357,7 @@ function bindCanvas() {
     const node = event.target.closest('[data-component]');
     if (!node || !editable(node)) return;
     select(node.dataset.component);
-    const text = target(node), original = text.innerHTML, initial = text.textContent;
+    const id=node.dataset.component, text=target(node), original=text.innerHTML, initial=text.textContent;
     text.contentEditable='plaintext-only'; text.focus();
     let discard=false;
     function end(e) {
@@ -351,7 +369,7 @@ function bindCanvas() {
     text.addEventListener('blur',() => {
       text.contentEditable='false'; text.removeAttribute('contenteditable'); text.removeEventListener('keydown',end);
       if (discard) text.innerHTML=original;
-      else if (text.textContent !== initial) edit(() => { getPatch().text=text.textContent; });
+      else if (text.textContent !== initial) edit(() => { (state.doc.changes[id] ??= {}).text=text.textContent; });
     },{once:true});
   },true);
   doc.addEventListener('keydown',keyboard);
@@ -371,8 +389,12 @@ async function loadPage(path) {
   $('page').value=path; change(); openFrame(); setStatus('Draft loaded');
 }
 async function saveDraft() {
-  const result = await request('draft',{ path:state.path, version:state.version, document:state.doc });
-  state.version=result.version; state.saved=toJson(state.doc); change(); setStatus('Draft saved');
+  const saved=toJson(state.doc);
+  const result = await request('draft',{ path:state.path, version:state.version, document:JSON.parse(saved) });
+  state.version=result.version;
+  state.saved=saved;
+  change();
+  setStatus(state.dirty ? 'Draft saved. New changes are unsaved.' : 'Draft saved');
 }
 async function history() {
   const revisions = await request('history');
@@ -401,10 +423,13 @@ $('viewport-width').addEventListener('change',() => {
   const value=Number($('viewport-width').value);
   setupViewport(value <= 600 ? 'mobile' : value <= 1023 ? 'tablet' : 'desktop',value);
 });
-$('page').addEventListener('change',() => task(async () => {
-  if (state.dirty && !confirm('Discard unsaved changes on this page?')) { $('page').value=state.path; return; }
-  await loadPage($('page').value);
-}));
+function changePage(path) {
+  return task(async () => {
+    if (state.dirty && !confirm('Discard unsaved changes on this page?')) { $('page').value=state.path; return; }
+    await loadPage(path);
+  });
+}
+$('page').addEventListener('change',()=>changePage($('page').value));
 $('undo').addEventListener('click',() => travel(state.history,state.redo));
 $('redo').addEventListener('click',() => travel(state.redo,state.history));
 $('preview').addEventListener('click',() => {
@@ -416,8 +441,9 @@ $('save').addEventListener('click',() => task(saveDraft));
 $('publish').addEventListener('click',() => task(async () => {
   if (!confirm('Publish this page to the website this editor is connected to?')) return;
   if (state.dirty || !state.version) await saveDraft();
+  if (state.dirty) { setStatus('Save the newest changes before publishing.'); return; }
   const result=await request('publish',{path:state.path,version:state.version,revision:state.revision});
-  state.revision=result.id; setStatus('Page published');
+  state.revision=result.id; setStatus(state.dirty ? 'Page published. New changes are unsaved.' : 'Page published');
 }));
 $('discard').addEventListener('click',() => task(async () => {
   if (!confirm('Replace this draft with the current published page?')) return;
@@ -432,7 +458,7 @@ for (const [input,name] of [['text','text'],['url','href'],['image','src'],['alt
   $(input).addEventListener('change',() => edit(() => { if (input==='image' && !$(input).value) delete getPatch().src; else getPatch()[name]=$(input).value; }));
 }
 $('delete').addEventListener('click',() => {
-  if (!state.selected || nodeFor(state.selected)?.matches('h1')) return;
+  if (!state.selected || protectsHeading(nodeFor(state.selected))) return;
   edit(() => { getPatch().removed=true; state.selected=null; });
 });
 $('move-up').addEventListener('click',() => orderSection(-1));

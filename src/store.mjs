@@ -97,7 +97,11 @@ export function contentStore(file) {
     },
     hasSubmission(id) { return Boolean(db.prepare('SELECT 1 FROM submission WHERE id=?').get(id)); },
     pendingContact(now) {
-      return db.prepare('SELECT s.id,s.data,j.attempts FROM contact_delivery j JOIN submission s USING(id) WHERE j.notified_at IS NULL AND j.attempts<10 AND j.retry_at<=? ORDER BY j.retry_at LIMIT 10').all(now);
+      // Keep automatic retries inside Resend's 24-hour idempotency window.
+      const earliest = new Date(now - 23 * 60 * 60_000).toISOString();
+      return db.prepare('SELECT s.id,s.data,j.attempts FROM contact_delivery j JOIN submission s USING(id) ' +
+        'WHERE j.notified_at IS NULL AND j.attempts<10 AND j.retry_at<=? AND s.received_at>? ' +
+        'ORDER BY j.retry_at LIMIT 10').all(now,earliest);
     },
     completeContact(id,now) { db.prepare('UPDATE contact_delivery SET notified_at=? WHERE id=?').run(now,id); },
     retryContact(id,when) { db.prepare('UPDATE contact_delivery SET attempts=attempts+1,retry_at=? WHERE id=?').run(when,id); },

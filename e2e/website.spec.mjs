@@ -72,3 +72,67 @@ test('selecting, resizing, editing, undo, publishing and restoring on the canvas
  await expect(page.getByRole('status')).toHaveText('Published version restored');
  expect(await (await page.request.get('/')).text()).toContain(original);
 });
+
+
+test('section order survives undo and redo in the visual canvas',async({page})=>{
+ await page.goto('/_manage/');
+ await page.locator('#viewport').selectOption('mobile');
+ await page.locator('#page').selectOption('/our-mission');
+ const canvas=page.frameLocator('#canvas');
+ const panels=canvas.locator('main > [data-page-section]');
+ await expect(panels.first()).toBeVisible();
+ const ids=()=>panels.evaluateAll(nodes=>nodes.map(node=>node.dataset.pageSection));
+ const original=await ids();
+ expect(original.length).toBeGreaterThan(1);
+ await page.locator('#sections li button[data-select]').first().click();
+ await page.locator('#move-down').click();
+ const changed=[original[1],original[0],...original.slice(2)];
+ await expect.poll(ids).toEqual(changed);
+ await page.getByRole('button',{name:'Undo',exact:true}).click();
+ await expect.poll(ids).toEqual(original);
+ await page.getByRole('button',{name:'Redo',exact:true}).click();
+ await expect.poll(ids).toEqual(changed);
+});
+
+test('a newer edit stays unsaved while an earlier draft request is in flight',async({page})=>{
+ await page.goto('/_manage/');
+ await page.locator('#page').selectOption('/10-moral-points');
+ const canvas=page.frameLocator('#canvas');
+ const heading=canvas.locator('main h1');
+ await expect(heading).toHaveText(/10 Points/);
+ await heading.click();
+ const text=page.locator('#text');
+ await text.fill('First draft revision');
+ await text.press('Tab');
+ let submit, release;
+ const started=new Promise(resolve=>{submit=resolve;});
+ const wait=new Promise(resolve=>{release=resolve;});
+ await page.route('**/_manage/draft',async route=>{
+  if(route.request().method()!=='POST')return route.continue();
+  submit();
+  await wait;
+  return route.continue();
+ });
+ try {
+  await page.getByRole('button',{name:'Save draft'}).click();
+  await started;
+  await text.fill('Second draft revision');
+  await text.press('Tab');
+  await expect(heading).toHaveText('Second draft revision');
+ } finally { release(); }
+ await expect(page.getByRole('status')).toContainText('New changes are unsaved');
+ const saved=await(await page.request.get('/_manage/draft?path=%2F10-moral-points')).json();
+ expect(Object.values(saved.document.changes).some(change=>change.text==='First draft revision')).toBe(true);
+ expect(Object.values(saved.document.changes).some(change=>change.text==='Second draft revision')).toBe(false);
+});
+
+test('internal links in interactive preview change the editor page',async({page})=>{
+ await page.goto('/_manage/');
+ const canvas=page.frameLocator('#canvas');
+ await expect(canvas.locator('main h1')).toBeVisible();
+ await page.getByRole('button',{name:'Preview',exact:true}).click();
+ const link=canvas.locator('header a[href="/our-mission"]').filter({visible:true}).first();
+ await link.click();
+ await expect(page.locator('#page')).toHaveValue('/our-mission');
+ await expect(canvas.locator('main h1')).toBeVisible();
+});

@@ -43,6 +43,9 @@ test('32 public URLs have local HTML, controls and canonical metadata', async ()
   assert.equal(count,32);
   assert.equal((await get('/missing-route')).status,404);
   assert.equal((await get('/error404')).status,404);
+  const alias=await fetch(host+'/home',{redirect:'manual'});
+  assert.equal(alias.status,301);
+  assert.equal(alias.headers.get('location'),'/');
 });
 
 test('articles, categories, redirects, sitemap and GoFundMe retain their public URLs',async()=>{
@@ -51,6 +54,8 @@ test('articles, categories, redirects, sitemap and GoFundMe retain their public 
     assert.match(sitemap,new RegExp('/blog/post/' + item.slug));
     const article=load(await (await get('/blog/post/' + item.slug)).text());
     assert.equal(article('h1').text().trim(),item.title);
+    assert.equal(article('img:not([src])').length,0);
+    assert.match(article('img[data-hook="post-metadata-avatar"]').attr('src'),/^\/media\//);
   }
   for (const [from,to] of seed.redirects) {
     const moved=await fetch(host+from,{redirect:'manual'});
@@ -66,6 +71,10 @@ test('draft isolation, version checks, atomic publish and rollback',async()=>{
   const id = initial('main h1').attr('data-component');
   const doc=emptyDocument();
   doc.changes[id]={text:'Preview draft <strong>literal text</strong>',styles:{mobile:{width:'85%'}}};
+  const hero=initial('main h1').closest('[data-page-section]').attr('data-page-section');
+  const hidden=emptyDocument();
+  hidden.changes[hero]={removed:true};
+  assert.equal((await post('/_manage/draft',{path:'/',version:0,document:hidden})).status,400);
   const request={path:'/',version:0,document:doc};
   assert.equal((await post('/_manage/draft',request,'https://example.test')).status,403);
   assert.equal((await post('/_manage/draft',request)).status,200);
@@ -107,6 +116,12 @@ test('synthetic forms reject invalid values and never use a live delivery servic
   assert.equal((await post('/submit/contact',body,'https://example.test')).status,403);
   assert.equal((await post('/submit/contact',body)).status,202);
   assert.equal((await post('/submit/contact',body)).status,202);
+  const application={key:body.key,firstName:'Sample',lastName:'Applicant',email:'sample@example.test',
+    birthdate:'1999-01-01',phone:'',address:'',reason:'Synthetic application',subscribe:false,
+    acceptTerms:'2026-11-28-v8',parentalPermissionAttested:false,referral:null,captcha:''};
+  const submission=await post('/submit/application/',application);
+  assert.equal(submission.status,202);
+  assert.equal(submission.headers.get('cache-control'),'no-store');
   const db=contentStore(':memory:');
   try{
     assert.equal(db.receive(body.key,'test',body),true);
@@ -130,6 +145,9 @@ test('public events display both portal recaps and historic events with their or
     assert.match($('main').text(),/A verified future public event/);
     assert.match($('main').text(),/Westmont Halloween Parade/);
     assert.match($('main').text(),/6:00 PM/);
+    const canvas=load(await (await fetch(path.replace('/events','/_manage/canvas?path=%2Fevents&base=true'))).text());
+    assert.match(canvas('main').text(),/A verified public recap/);
+    assert.match(canvas('main').text(),/A verified future public event/);
   } finally {
     await new Promise(resolve=>listener.close(resolve));
     testServer.store.close();
@@ -155,6 +173,7 @@ test('configured contact intake verifies once and gives its worker one durable n
     assert.equal((await send(data)).status,202);
     assert.equal((await send(data)).status,202);
     assert.equal(verifications.length,1);
+    assert.equal(website.store.pendingContact(Date.now()+24*60*60_000).length,0);
     const run=contactWorker(website.store,delivery);
     await run(); await run();
     assert.equal(notifications.length,1);

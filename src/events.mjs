@@ -1,3 +1,11 @@
+export function pageEvents(rows, now = Date.now()) {
+  const upcoming = [], past = [];
+  for (const event of rows) (Date.parse(event.end) >= now ? upcoming : past).push(event);
+  upcoming.sort((a, b) => a.start.localeCompare(b.start));
+  past.sort((a, b) => b.start.localeCompare(a.start));
+  return { upcoming, past };
+}
+
 const portal = 'https://portal.themoralcoalition.org';
 export function publicEvents(fetcher = fetch) {
   let current = [];

@@ -8,6 +8,7 @@ const root = new URL('../content/', import.meta.url);
 const read = path => readFileSync(new URL(path, root), 'utf8');
 export const seed = JSON.parse(read('site.json'));
 export const media = JSON.parse(read('media.json'));
+const articleAvatar = '/media/341bf8_5da41766a9864e7c8802bc6522c5ac0f~mv2.png';
 const sources = new Map(Object.values(seed.pages).map(page => [page.key, read('pages/' + page.key + '.html')]));
 const componentSelector = 'main section, main h1, main h2, main h3, main h4, main p, main img, main a, main [data-testid="internal-container-content"]';
 
@@ -44,6 +45,7 @@ function insertSections($, registry, document, variants) {
     element.append(title);
     registry.set(section.id, { id: section.id, element, label: section.title, tag: 'section', parent: null, editableText: true, text: section.title, target: title });
     for (const block of section.blocks) {
+      if (block.type === 'image' && !Object.hasOwn(media,block.src.slice(7))) throw Error('Image is unavailable');
       const node = block.type === 'image' ? $(picture(block.src, block.alt, variants)) :
         $('<' + { heading: 'h3', paragraph: 'p', link: 'a' }[block.type] + '>').text(block.text);
       if (block.type === 'link') node.attr('href', block.href);
@@ -89,11 +91,15 @@ function applyChanges($, doc, registry, strict) {
       }
       const { element } = item;
       if (level === 0) {
-        if (change.removed && item.tag !== 'h1') element.remove();
+        if (change.removed) {
+          if (element.is('h1') || element.find('h1').length) {
+            if (strict) throw Error('Keep the section containing the page heading.');
+          } else element.remove();
+        }
         if (change.text !== undefined && item.editableText) (item.target ?? element).text(change.text);
         if (change.href !== undefined && item.tag === 'a') element.attr('href', change.href);
         if (change.src !== undefined && item.tag === 'img') {
-          if (!media[change.src.slice(7)]) throw Error('Image is unavailable');
+          if (!Object.hasOwn(media,change.src.slice(7))) throw Error('Image is unavailable');
           element.attr('src', change.src).removeAttr('srcset');
         }
         if (change.alt !== undefined && item.tag === 'img') element.attr('alt', change.alt);
@@ -101,11 +107,11 @@ function applyChanges($, doc, registry, strict) {
       renderAppearance(change.styles?.[sizes[level]], id, level, rules);
     }
   }
+  if (doc.sections.length || doc.order.length) $('main').first().addClass('site-flow');
   if (doc.order.length) {
     if (strict && doc.order.some(id => !lookup.has(id))) throw Error('Order contains a component outside the main page');
     const ids = [...new Set([...doc.order, ...lookup.keys()])];
     const main = $('main').first();
-    main.addClass('site-flow');
     for (const id of ids) {
       const element = lookup.get(id);
       if (element?.parent) main.append(element);
@@ -116,7 +122,7 @@ function applyChanges($, doc, registry, strict) {
     const src = node.attr('src');
     const modified = picture(src, node.attr('alt'), variantsAtStart, {
       lazy: !node.closest('main > section:first-child,header').length,
-      sizes: node.closest('header').length ? '220px' : node.closest('footer').length ? '320px' : '(max-width: 1023px) 96vw, 75vw'
+      sizes: node.attr('data-size-hint') ?? (node.closest('header').length ? '220px' : node.closest('footer').length ? '320px' : '(max-width: 1023px) 96vw, 75vw')
     });
     if (modified) {
       const props = $(modified).attr();
@@ -132,6 +138,8 @@ function applyChanges($, doc, registry, strict) {
 export function buildPage(page, options = {}) {
   const document = options.document ?? emptyDocument();
   const $ = load(sources.get(page.key));
+  $('a[href="/home"]').attr('href', '/');
+  $('img[data-hook="post-metadata-avatar"]:not([src])').attr({ src: articleAvatar, 'data-size-hint': '40px' });
   const registry = identify($);
   insertSections($, registry, document, variantsAtStart);
   const styles = applyChanges($, document, registry, options.strict);

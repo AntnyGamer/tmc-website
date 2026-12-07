@@ -31,7 +31,7 @@ export function contactDelivery(env=process.env, fetcher=fetch) {
   };
 }
 
-export function contactWorker(store, service) {
+export function contactWorker(store, service, stopping = () => false) {
   let working=false;
   return async function deliver() {
     if (!service || working) return;
@@ -39,6 +39,7 @@ export function contactWorker(store, service) {
     try {
       const now=Date.now();
       for (const item of store.pendingContact(now)) {
+        if (stopping()) break;
         try {
           await service.notify(item);
           store.completeContact(item.id,Date.now());
