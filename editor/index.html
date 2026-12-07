@@ -31,6 +31,14 @@
         <div class="inline actions"><button type="button" id="move-up">Move up</button><button type="button" id="move-down">Move down</button></div>
         <div id="layers" class="layers" aria-label="Components"></div>
       </details>
+      <details><summary>Pages and articles</summary>
+        <div class="actions">
+          <div class="inline"><button type="button" id="page-create">New page</button><button type="button" id="post-create">New article</button></div>
+          <button type="button" id="page-duplicate">Duplicate current page</button>
+          <button type="button" id="media-open">Media library</button>
+          <button type="button" id="global-open">Site appearance</button>
+        </div>
+      </details>
       <details><summary>Publishing history</summary><div class="actions"><button id="history-refresh" type="button">Refresh history</button><ul id="history"></ul></div></details>
       <details><summary>Content tools</summary><div class="actions"><button id="discard" type="button">Discard draft</button> <a href="./export">Export content</a></div></details>
     </aside>
@@ -45,13 +53,34 @@
           <label id="text-field" hidden>Text <textarea id="text" rows="4"></textarea></label>
           <label id="url-field" hidden>Link <input id="url" type="text"></label>
           <label id="image-field" hidden>Image <select id="image"></select></label>
-          <label id="alt-field" hidden>Alternative text <input id="alt" type="text"></label>
+          <label id="alt-field" hidden>Accessible label <input id="alt" type="text"></label>
           <div class="inline" id="component-actions" hidden><button type="button" id="parent">Select parent</button><button type="button" id="delete">Remove</button></div>
-          <div class="inline" id="block-tools" hidden><label>Component <select id="block-type"><option value="heading">Heading</option><option value="paragraph">Paragraph</option><option value="link">Link</option><option value="image">Image</option></select></label><button type="button" id="block-add">Add</button></div>
+          <div class="inline" id="block-tools" hidden><label>Component <select id="block-type"><option value="heading">Heading</option><option value="paragraph">Paragraph</option><option value="link">Link</option><option value="image">Image</option><option value="video">Video</option></select></label><button type="button" id="block-add">Add</button></div>
+          <div class="inline" id="block-arrange" hidden><button type="button" id="block-copy">Duplicate</button><button type="button" id="block-up">Move up</button><button type="button" id="block-down">Move down</button></div>
         </div>
       </details>
       <details id="styles-panel" open><summary>Responsive appearance</summary>
         <div class="fields" id="styles"></div>
+      </details>
+      <details><summary>Page settings</summary>
+        <div class="fields">
+          <label>Name <input id="page-title" maxlength="180"></label>
+          <label>URL <input id="page-slug" maxlength="180" placeholder="/page-name"></label>
+          <label>Visibility <select id="page-visibility"><option value="public">Public</option><option value="unlisted">Unlisted</option><option value="offline">Unpublished</option><option value="trash">Trash</option></select></label>
+          <label class="inline"><input id="page-navigation" type="checkbox"> Show in navigation</label>
+          <label>Menu order <input id="page-nav-order" type="number" min="0" max="999"></label>
+          <div class="inline"><button type="button" id="page-trash">Move to trash</button><button type="button" id="page-restore" hidden>Restore page</button></div>
+        </div>
+      </details>
+      <details id="article-panel" hidden><summary>Article details</summary>
+        <div class="fields">
+          <label>Author <input id="article-author" maxlength="180"></label>
+          <label>Publication date <input id="article-date" type="date"></label>
+          <label>Summary <textarea id="article-summary" maxlength="450" rows="3"></textarea></label>
+          <label>Cover image <select id="article-cover"></select></label>
+          <label>Categories <select id="article-categories" multiple size="3"></select></label>
+          <label>Tags, separated by commas <input id="article-tags" maxlength="240"></label>
+        </div>
       </details>
       <details><summary>Search settings</summary>
         <div class="fields"><label>Page title<input id="seo-title" type="text" maxlength="180"></label>
@@ -60,5 +89,48 @@
       </details>
     </aside>
   </main>
+  <dialog id="global-dialog" aria-labelledby="global-title">
+    <header><h2 id="global-title">Site appearance</h2><button type="button" id="global-close">Close</button></header>
+    <div class="fields">
+      <label>Header message <input id="global-header" maxlength="240"></label>
+      <label>Footer message <input id="global-footer" maxlength="240"></label>
+      <label>Brand color <input id="global-brand" placeholder="#5e4d8b" maxlength="7"></label>
+      <label>Surface color <input id="global-surface" placeholder="#f8f7fa" maxlength="7"></label>
+      <label>Text color <input id="global-text" placeholder="#2d2d3d" maxlength="7"></label>
+      <label>Heading font <select id="global-headings"><option value="">Site default</option><option>gloock</option><option>instrument-sans</option><option>system-ui</option></select></label>
+      <label>Body font <select id="global-body"><option value="">Site default</option><option>gloock</option><option>instrument-sans</option><option>system-ui</option></select></label>
+      <label>Button corner radius <input id="global-radius" type="number" min="0" max="100"></label>
+      <label>New section padding <input id="global-spacing" type="number" min="4" max="96"></label>
+      <label>Custom menu <textarea id="global-navigation" rows="4" placeholder="Home | /"></textarea></label>
+      <p>Enter one label and URL per line, separated by |. Indent a line to place it in a dropdown. Leave empty to use the page settings.</p>
+      <div class="inline"><button type="button" id="global-save">Save draft</button><button type="button" id="global-publish" class="primary">Publish site settings</button></div>
+      <p id="global-status" role="status"></p>
+    </div>
+  </dialog>
+  <dialog id="media-dialog" aria-labelledby="media-title">
+    <header><h2 id="media-title">Media library</h2><button type="button" id="media-close">Close</button></header>
+    <div class="fields">
+      <label>Search <input id="media-filter" type="search"></label>
+      <label>Filter <select id="media-kind"><option value="">All assets</option><option value="image">Images</option><option value="video">Videos</option><option value="archived">Archived</option></select></label>
+      <label id="media-upload-field">Upload an image or MP4 <input id="media-file" type="file" accept="image/png,image/jpeg,image/webp,image/avif,video/mp4"></label>
+      <p id="media-status" role="status"></p>
+      <div id="media-results"></div>
+      <div id="media-selection" class="fields" hidden>
+        <p id="media-details"></p>
+        <label>Name <input id="media-name" maxlength="120"></label>
+        <label>Default description <input id="media-alt" maxlength="350"></label>
+        <div class="inline"><button type="button" id="media-use">Use selected asset</button><button type="button" id="media-save">Save details</button><button type="button" id="media-archive">Archive</button></div>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="new-page-dialog" aria-labelledby="new-page-title">
+    <form id="new-page-form" class="fields">
+      <h2 id="new-page-title">New page</h2>
+      <label>Name <input id="new-page-name" maxlength="180" required></label>
+      <label>URL <input id="new-page-slug" maxlength="180" required></label>
+      <div class="inline"><button type="submit" class="primary">Create draft</button><button id="new-page-cancel" type="button">Cancel</button></div>
+      <p id="new-page-error" role="alert"></p>
+    </form>
+  </dialog>
 </body>
 </html>

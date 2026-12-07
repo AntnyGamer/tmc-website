@@ -6,7 +6,7 @@ const styleFields = [
   ['width','Width','320px, 75%, auto'],['height','Height','240px, auto'],['minWidth','Min width','0, 220px'],
   ['maxWidth','Max width','100%, 800px'],['minHeight','Min height','0, 160px'],['maxHeight','Max height','600px, auto'],
   ['margin','Margin','16px'],['padding','Padding','16px'],['gap','Gap','12px'],['borderRadius','Corners','10px'],
-  ['textAlign','Text alignment',['start','center','end']],['fontFamily','Font',['inherit','gloock','instrument-sans']],
+  ['display','Display',['block','flex','grid']],['flexDirection','Layout direction',['row','row-reverse','column','column-reverse']],['columns','Grid columns',['1','2','3','4','5','6','7','8']],['textAlign','Text alignment',['start','center','end']],['fontFamily','Font',['inherit','gloock','instrument-sans']],
   ['fontSize','Font size','22px'],['fontWeight','Weight',['400','500','600','700']],
   ['lineHeight','Line height','1.5'],['letterSpacing','Letter spacing','1px'],['color','Text color','#2d2d3d'],
   ['backgroundColor','Background','#f8f7fa'],['opacity','Opacity','0 to 1'],['alignSelf','Align',['start','center','end','stretch']],
@@ -14,7 +14,8 @@ const styleFields = [
   ['aspectRatio','Aspect ratio',['auto','1 / 1','4 / 3','16 / 9','3 / 2']],['hidden','Visibility',['show','hide']]
 ];
 const cssName = name => name.replace(/[A-Z]/g, c => '-' + c.toLowerCase());
-const state = { path:'/', doc:null, version:0, revision:0, pages:[], media:[], selected:null, history:[], redo:[], saved:'', dirty:false, view:'desktop', preview:false, busy:false };
+const state = { path:'/', doc:null, version:0, revision:0, pages:[], media:[], pageSettings:null, categories:[], selected:null, history:[], redo:[], saved:'', dirty:false, view:'desktop', preview:false, busy:false };
+let creationKind,creationFrom,selectedAsset,assetList=[];
 let canvasStyle, resizeHandle, hover, baseline, baselineSections, canvasDoc, sectionSortable, arrangedSections;
 
 const toJson = JSON.stringify;
@@ -69,7 +70,7 @@ const target = node => node.matches('.site-user-section') ? node.querySelector('
 const protectsHeading = node => Boolean(node?.matches('h1') || node?.querySelector('h1'));
 const labelFor = node => node.matches('section') ? node.querySelector('h1,h2,h3')?.textContent.trim() || 'Section' :
   node.matches('img') ? node.alt || 'Image' : node.matches('div') ? 'Layout group' : node.textContent.trim() || node.tagName.toLowerCase();
-const mediaUrl = name => new URL('./assets/media/' + name, location.href).href;
+const mediaUrl = path => new URL('./assets'+path,location.href).href;
 const getPatch = () => state.doc.changes[state.selected] ??= {};
 
 function setupViewport(view, value = widths[view]) {
@@ -113,7 +114,8 @@ function appearanceRules() {
   return Object.entries(media).map(([view, condition]) => {
     const rules = Object.entries(state.doc.changes).map(([id, patch]) => {
       const values = Object.entries(patch.styles?.[view] ?? {}).map(([name, raw]) => {
-        if (name === 'hidden') return raw ? 'display:none!important' : 'display:revert-layer!important';
+        if(name==='hidden')return raw?'display:none!important':'display:revert-layer!important';
+        if(name==='columns')return 'display:grid!important;grid-template-columns:repeat('+raw+',minmax(0,1fr))!important';
         if (!/^[-#\/.% \w]+$/.test(String(raw))) return '';
         return cssName(name) + ':' + raw + '!important';
       });
@@ -123,7 +125,7 @@ function appearanceRules() {
   }).join('\n');
 }
 function newElements(main) {
-  for (const node of main.querySelectorAll('.site-user-section')) node.remove();
+  for (const node of main.querySelectorAll('.site-user-section[data-component^="new-"]')) node.remove();
   for (const section of state.doc.sections) {
     const make = (tag, text = '') => {
       const node = canvasDoc.createElement(tag); node.textContent = text; return node;
@@ -133,10 +135,14 @@ function newElements(main) {
     panel.className = 'site-user-section';
     panel.append(make('h2', section.title));
     for (const block of section.blocks) {
-      const node = make({paragraph:'p',heading:'h3',link:'a',image:'img'}[block.type], block.text);
+      const node = make({paragraph:'p',heading:'h3',link:'a',image:'img',video:'video'}[block.type], block.text);
       Object.assign(node.dataset, {component:block.id,originalText:block.text ?? ''});
       if (block.href) node.setAttribute('href', block.href);
-      if (block.src) { node.src = mediaUrl(block.src.slice(7)); node.alt = block.alt; node.dataset.mediaSource = block.src; }
+      if(block.src){
+        node.src=mediaUrl(block.src);node.dataset.mediaSource=block.src;
+        if(block.type==='video'){node.controls=true;node.preload='metadata';node.setAttribute('playsinline','');node.setAttribute('aria-label',block.alt||'Video');}
+        else node.alt=block.alt;
+      }
       panel.append(node);
     }
     main.append(panel);
@@ -146,7 +152,9 @@ function updateCanvas() {
   const main = canvasDoc?.querySelector('main');
   if (!main || !state.doc || !baseline) return;
   newElements(main);
-  main.classList.toggle('site-flow', Boolean(state.doc.order.length || state.doc.sections.length));
+  const managedHeading=main.querySelector('[data-page-name]');
+  if(managedHeading&&state.doc.page)managedHeading.textContent=state.doc.page.title;
+  main.classList.toggle('site-flow', main.classList.contains('managed-content') || Boolean(state.doc.order.length || state.doc.sections.length));
   if (state.doc.order.length || arrangedSections) {
     const ids = [...new Set([...state.doc.order, ...baselineSections, ...state.doc.sections.map(section => section.id)])];
     const anchor = !state.doc.order.length && main.querySelector(':scope > .blog-archive');
@@ -172,15 +180,19 @@ function updateCanvas() {
       else if (patch.text === undefined && original === undefined && text.textContent !== restored) text.textContent = restored;
     }
     if (node.matches('a')) node.setAttribute('href', patch.href ?? previous?.href ?? node.getAttribute('href') ?? '#');
-    if (node.matches('img')) {
-      const src = patch.src ? mediaUrl(patch.src.slice(7)) : previous?.src;
+    if(node.matches('img,video')){
+      const src=patch.src?mediaUrl(patch.src):previous?.src;
       if (src && node.getAttribute('src') !== src) node.setAttribute('src', src);
       if (patch.src) node.removeAttribute('srcset');
       else if (previous?.srcset) node.setAttribute('srcset', previous.srcset);
-      node.alt = patch.alt ?? previous?.alt ?? node.alt;
+      if(node.matches('img'))node.alt=patch.alt??previous?.alt??node.alt;
+      else node.setAttribute('aria-label',patch.alt??previous?.alt??node.getAttribute('aria-label')??'Video');
     }
   }
   canvasStyle.textContent = appearanceRules();
+  const pageName=main.querySelector('[data-page-name]');
+  if(pageName&&!state.doc.changes[pageName.dataset.component]?.text)pageName.textContent=(state.doc.page??state.pageSettings).title;
+  showPageSettings();
   if ($('seo-title') !== document.activeElement) $('seo-title').value = state.doc.seo.title ?? '';
   if ($('seo-description') !== document.activeElement) $('seo-description').value = state.doc.seo.description ?? '';
   $('seo-indexable').checked = state.doc.seo.indexable !== false;
@@ -219,17 +231,18 @@ function showProperties() {
   $('selection').textContent = node ? labelFor(node).slice(0,140) : 'Select an element on the canvas.';
   $('text-field').hidden = !node || !editable(node);
   $('url-field').hidden = !node?.matches('a');
-  $('image-field').hidden = $('alt-field').hidden = !node?.matches('img');
+  $('image-field').hidden=$('alt-field').hidden=!node?.matches('img,video');
   $('component-actions').hidden = !node;
   $('parent').disabled = !node?.parentElement.closest('[data-component]');
   $('delete').disabled = !node || protectsHeading(node);
-  $('block-tools').hidden = !node?.closest('.site-user-section');
+  $('block-tools').hidden=!node?.closest('.site-user-section');
+  $('block-arrange').hidden=!node||!findBlock(node.dataset.component);
   $('styles-panel').hidden = !node;
   if (!node) return;
   if (document.activeElement !== $('text')) $('text').value = patch.text ?? (editable(node) ? target(node).textContent : '');
   $('url').value = patch.href ?? node.getAttribute('href') ?? '';
-  $('alt').value = patch.alt ?? node.getAttribute('alt') ?? '';
-  $('image').value = patch.src ?? node.dataset.mediaSource ?? '';
+   $('alt').value=patch.alt??node.getAttribute('alt')??node.getAttribute('aria-label')??'';
+  assetOptions($('image'),node.matches('video')?'video':'image',patch.src??node.dataset.mediaSource??'','Current asset');
   const fields = $('styles');
   fields.replaceChildren();
   const message = document.createElement('p');
@@ -251,7 +264,7 @@ function showProperties() {
         const overrides = (styles[state.view] ??= {});
         if (!value) delete overrides[name];
         else if (name === 'hidden') overrides[name] = value === 'hide';
-        else if (name === 'lineHeight' || name === 'opacity') overrides[name] = Number(value);
+        else if (name === 'lineHeight' || name === 'opacity' || name === 'columns') overrides[name] = Number(value);
         else overrides[name] = value;
       });
     });
@@ -275,8 +288,9 @@ function bindCanvas() {
   if (!main) { setStatus('Canvas could not load.', true); return; }
   baseline = new Map([...main.querySelectorAll('[data-component]')].map(node => {
     const src = node.getAttribute('src');
-    if (src?.includes('/media/')) node.dataset.mediaSource = '/media/' + src.split('/media/').at(-1);
-    return [node.dataset.component, { text:node.textContent, html:target(node).innerHTML, href:node.getAttribute('href'), src, srcset:node.getAttribute('srcset'), alt:node.getAttribute('alt') }];
+    const canonical=src?.match(/\/(media|uploads)\/[a-z0-9_~.-]+$/i)?.[0];
+    if(canonical)node.dataset.mediaSource=canonical;
+    return [node.dataset.component, { text:node.textContent, html:target(node).innerHTML, href:node.getAttribute('href'), src, srcset:node.getAttribute('srcset'), alt:node.getAttribute('alt')??node.getAttribute('aria-label') }];
   }));
   baselineSections = [...main.querySelectorAll(':scope > [data-page-section]')].map(node=>node.dataset.pageSection);
   arrangedSections = false;
@@ -337,10 +351,11 @@ function bindCanvas() {
     if (state.preview) {
       const link = event.target.closest('a[href]');
       if (!link || !link.getAttribute('href').startsWith('/')) return;
-      const next = new URL(link.href);
-      if (next.origin !== location.origin || !state.pages.some(page=>page.path===next.pathname)) return;
+      const next=new URL(link.href);
+      const destination=state.pages.find(page=>page.path===next.pathname);
+      if(next.origin!==location.origin||!destination)return;
       event.preventDefault();
-      if (next.pathname !== state.path) changePage(next.pathname);
+      if(destination.id!==state.path)changePage(destination.id);
       else if (next.hash) doc.getElementById(decodeURIComponent(next.hash.slice(1)))?.scrollIntoView();
       return;
     }
@@ -385,7 +400,8 @@ function keyboard(event) {
 function openFrame() { $('canvas').src = key(withPath('canvas') + '&base=true&interactive=' + String(state.preview)); }
 async function loadPage(path) {
   const draft = await request(withPath('draft',path));
-  Object.assign(state,{path,doc:draft.document,version:draft.version,revision:draft.revision,selected:null,history:[],redo:[],saved:toJson(draft.document)});
+  Object.assign(state,{path,doc:draft.document,pageSettings:draft.settings,version:draft.version,revision:draft.revision,selected:null,history:[],redo:[],saved:toJson(draft.document)});
+  showPageSettings();
   $('page').value=path; change(); openFrame(); setStatus('Draft loaded');
 }
 async function saveDraft() {
@@ -405,7 +421,7 @@ async function history() {
     item.append(button(title,() => task(async () => {
       if (!confirm('Restore this published version on the website? Drafts stay available.')) return;
       const result = await request('restore',{version:state.revision,revision:revision.id});
-      state.revision=result.id; setStatus('Published version restored'); await history();
+      state.revision=result.id; await reloadIndex(); setStatus('Published version restored'); await history();
     })));
     $('history').append(item);
   }
@@ -472,7 +488,9 @@ $('block-add').addEventListener('click',() => {
   const section=state.doc.sections.find(item => item.id===nodeFor(state.selected)?.closest('.site-user-section')?.dataset.component);
   if (!section) return;
   const type=$('block-type').value, id='new-' + crypto.randomUUID();
-  const block = type === 'image' ? {id,type,src:'/media/' + state.media[0],alt:''} :
+  const asset=assetList.find(item=>!item.archived&&item.kind===type);
+  if(['image','video'].includes(type)&&!asset){setStatus('Upload or select an asset in the media library first.',true);return;}
+  const block=asset?{id,type,src:asset.path,alt:asset.alt}:
     type === 'link' ? {id,type,text:'New link',href:'/'} : {id,type,text:type==='heading'?'New heading':'New paragraph'};
   edit(() => { section.blocks.push(block); state.selected=id; }); select(id,true);
 });
@@ -482,14 +500,279 @@ for (const [input,name,event] of [['seo-title','title','change'],['seo-descripti
     if (value==='') delete state.doc.seo[name]; else state.doc.seo[name]=value;
   }));
 }
+const pageControl={
+  'page-title':'title','page-slug':'slug','page-visibility':'visibility',
+  'page-navigation':'navigation','page-nav-order':'navOrder'
+};
+const articleControl={
+  'article-author':'author','article-date':'date','article-summary':'summary',
+  'article-cover':'cover','article-categories':'categories','article-tags':'tags'
+};
+function editablePage(){
+  if(!state.doc.page){
+    const {protected:_protected,legacyArticle:_legacy,...fields}=state.pageSettings;
+    state.doc.page=structuredClone(fields);
+  }
+  return state.doc.page;
+}
+function pageOptions(){
+  const list=state.pages.toSorted((a,b)=>a.path.localeCompare(b.path));
+  $('page').replaceChildren(...list.map(page=>option(page.path+' · '+page.title+(page.visibility==='trash'?' (Trash)':''),page.id)));
+  $('page').value=state.path;
+}
+async function reloadIndex(){
+  const index=await request('index');
+  state.pages=index.pages;
+  pageOptions();
+}
+function showPageSettings(){
+  if(!state.pageSettings||!state.doc)return;
+  const fields=state.doc.page??state.pageSettings;
+  for(const [id,name] of Object.entries(pageControl)){
+    const input=$(id);
+    if(input===document.activeElement)continue;
+    if(input.type==='checkbox')input.checked=fields[name]; else input.value=fields[name];
+  }
+  $('page-slug').disabled=$('page-visibility').disabled=$('page-trash').disabled=state.pageSettings.protected;
+  $('page-trash').hidden=fields.visibility==='trash';
+  $('page-restore').hidden=fields.visibility!=='trash';
+  $('article-panel').hidden=!fields.article;
+  if(!fields.article)return;
+  for(const [id,name] of Object.entries(articleControl)){
+    const input=$(id);
+    if(input===document.activeElement)continue;
+    if(input.multiple)for(const item of input.options)item.selected=fields.article.categories.includes(item.value);
+    else input.value=name==='tags'?fields.article.tags.join(', '):fields.article[name];
+  }
+}
+for(const [id,name] of Object.entries(pageControl)){
+  $(id).addEventListener('change',()=>edit(()=>{
+    const input=$(id);
+    editablePage()[name]=input.type==='checkbox'?input.checked:input.type==='number'?Number(input.value):input.value.trim();
+  }));
+}
+for(const [id,name] of Object.entries(articleControl)){
+  $(id).addEventListener('change',()=>edit(()=>{
+    const input=$(id);
+    editablePage().article[name]=input.multiple?[...input.selectedOptions].map(item=>item.value):
+      name==='tags'?input.value.split(',').map(tag=>tag.trim()).filter(Boolean):input.value.trim();
+  }));
+}
+$('page-trash').addEventListener('click',()=>{
+  if(state.pageSettings.protected||!confirm('Move this page to trash? Publish the change to remove it from the public site.'))return;
+  edit(()=>{editablePage().visibility='trash';});
+});
+$('page-restore').addEventListener('click',()=>edit(()=>{editablePage().visibility='public';}));
+function slugFor(title,article){
+  const slug=title.normalize('NFKD').toLowerCase().replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,120).replace(/-$/,'');
+  return (article?'/blog/post/':'/')+slug;
+}
+function startPage(kind,from=null){
+  if(state.dirty&&!confirm('Discard unsaved changes on this page?'))return;
+  creationKind=kind; creationFrom=from;
+  const name=from?(state.doc.page??state.pageSettings).title+' copy':'';
+  suggestedSlug=name?slugFor(name,kind==='article'):'';
+  $('new-page-title').textContent=from?'Duplicate page':kind==='article'?'New article':'New page';
+  $('new-page-name').value=name;
+  $('new-page-slug').value=suggestedSlug;
+  $('new-page-error').textContent='';
+  $('new-page-dialog').showModal();
+}
+$('page-create').addEventListener('click',()=>startPage('page'));
+$('post-create').addEventListener('click',()=>startPage('article'));
+$('page-duplicate').addEventListener('click',()=>startPage((state.doc?.page??state.pageSettings)?.article?'article':'page',state.path));
+$('new-page-cancel').addEventListener('click',()=>$('new-page-dialog').close());
+let suggestedSlug='';
+$('new-page-name').addEventListener('input',()=>{
+  const field=$('new-page-slug');
+  if(field.value&&field.value!==suggestedSlug)return;
+  suggestedSlug=$('new-page-name').value.trim()?slugFor($('new-page-name').value,creationKind==='article'):'';
+  field.value=suggestedSlug;
+});
+$('new-page-form').addEventListener('submit',event=>{
+  event.preventDefault();
+  task(async()=>{
+    try{
+      const page={title:$('new-page-name').value.trim(),slug:$('new-page-slug').value.trim(),visibility:'public',navigation:false,navOrder:100};
+      if(creationKind==='article')page.article=creationFrom?(state.doc.page??state.pageSettings).article:
+        {author:'The Moral Coalition',date:new Date().toISOString().slice(0,10),summary:'',cover:'',categories:[],tags:[]};
+      const created=await request('page',{page,...(creationFrom?{from:creationFrom}:{})});
+      await reloadIndex();
+      $('new-page-dialog').close();
+      await loadPage(created.id);
+    }catch(error){$('new-page-error').textContent=error.message;}
+  });
+});
+function findBlock(id){
+  for(const section of state.doc.sections){
+    const index=section.blocks.findIndex(block=>block.id===id);
+    if(index>=0)return {section,index};
+  }
+  return null;
+}
+for(const [id,direction] of [['block-up',-1],['block-down',1],['block-copy',0]]){
+  $(id).addEventListener('click',()=>{
+    const found=findBlock(state.selected);
+    if(!found)return;
+    const {section,index}=found,blocks=section.blocks;
+    if(direction&&!blocks[index+direction])return;
+    edit(()=>{
+      if(direction){
+        [blocks[index+direction],blocks[index]]=[blocks[index],blocks[index+direction]];
+      }else{
+        const original=blocks[index],copy={...original,id:'new-'+crypto.randomUUID()};
+        blocks.splice(index+1,0,copy);
+        if(state.doc.changes[original.id])state.doc.changes[copy.id]=structuredClone(state.doc.changes[original.id]);
+        state.selected=copy.id;
+      }
+    });
+  });
+}
+function assetOptions(input,kind,selected,placeholder){
+  const options=assetList.filter(item=>item.kind===kind&&(!item.archived||item.path===selected));
+  input.replaceChildren(option(placeholder,''),...options.map(item=>option(item.name,item.path)));
+  input.value=selected??'';
+}
+async function reloadMedia(){
+  const result=await request('media-library');
+  assetList=result.assets;
+  $('media-upload-field').hidden=!result.uploads;
+  assetOptions($('article-cover'),'image',$('article-cover').value,'No cover image');
+  showAssetList();
+}
+function showAssetList(){
+  const query=$('media-filter').value.trim().toLowerCase(),kind=$('media-kind').value;
+  const list=assetList.filter(item=>(kind==='archived'?item.archived:!item.archived&&(!kind||item.kind===kind))&&
+    (!query||(item.name+' '+item.alt).toLowerCase().includes(query)));
+  $('media-results').replaceChildren(...list.map(item=>{
+    const control=button(item.name,()=>showAsset(item.file));
+    if(item.file===selectedAsset)control.setAttribute('aria-pressed','true');
+    return control;
+  }));
+}
+function showAsset(file){
+  selectedAsset=file;
+  const asset=assetList.find(item=>item.file===file);
+  $('media-selection').hidden=!asset;
+  if(!asset)return;
+  showAssetList();
+  $('media-details').textContent=[asset.kind==='video'?'Video':'Image',asset.width&&asset.height?asset.width+' × '+asset.height:'',
+    asset.bytes?(asset.bytes/1024).toFixed(1)+' KB':'',asset.archived?'Archived':''].filter(Boolean).join(' · ');
+  $('media-name').value=asset.name;
+  $('media-alt').value=asset.alt;
+  $('media-name').disabled=$('media-alt').disabled=$('media-save').disabled=$('media-archive').disabled=asset.bundled;
+  $('media-use').disabled=asset.archived||!nodeFor(state.selected)?.matches(asset.kind==='video'?'video':'img');
+  $('media-archive').textContent=asset.archived?'Restore to library':'Archive';
+}
+$('media-open').addEventListener('click',()=>{
+  $('media-status').textContent='';
+  $('media-dialog').showModal();
+  showAsset(null);
+  task(reloadMedia);
+});
+$('media-close').addEventListener('click',()=>$('media-dialog').close());
+$('media-filter').addEventListener('input',showAssetList);
+$('media-kind').addEventListener('change',showAssetList);
+$('media-file').addEventListener('change',()=>{
+  const file=$('media-file').files[0];
+  if(!file)return;
+  task(async()=>{
+    try{
+      $('media-status').textContent='Processing upload…';
+      const response=await fetch('./upload',{method:'POST',body:file,signal:AbortSignal.timeout(55000),
+        headers:{'Content-Type':file.type,'X-TMC-Media-Name':encodeURIComponent(file.name)}});
+      const result=await response.json().catch(()=>null);
+      if(!response.ok)throw Error(result?.error||'Upload failed.');
+      await reloadMedia();
+      showAsset(result.file);
+      $('media-status').textContent='Asset ready.';
+    }catch(error){$('media-status').textContent=error.message;}
+    finally{$('media-file').value='';}
+  });
+});
+$('media-use').addEventListener('click',()=>{
+  const asset=assetList.find(item=>item.file===selectedAsset);
+  if(!asset)return;
+  edit(()=>{const patch=getPatch();patch.src=asset.path;if(asset.alt)patch.alt=asset.alt;});
+  $('media-dialog').close();
+});
+for(const id of ['media-save','media-archive']){
+  $(id).addEventListener('click',()=>task(async()=>{
+    const asset=assetList.find(item=>item.file===selectedAsset);
+    if(!asset)return;
+    try{
+      await request('media-library',{file:asset.file,name:$('media-name').value.trim(),alt:$('media-alt').value,
+        archived:id==='media-archive'?!asset.archived:asset.archived});
+      await reloadMedia();
+      showAsset(asset.file);
+      $('media-status').textContent='Asset updated.';
+    }catch(error){$('media-status').textContent=error.message;}
+  }));
+}
+let globalVersion=0,globalRevision=0;
+const globalFields=['header','footer','brand','surface','text','headings','body','radius','spacing','navigation'];
+function getGlobal(){
+  const settings={};
+  for(const name of globalFields){
+    const input=$('global-'+name);
+    if(!input.value.trim())continue;
+    if(name==='navigation'){
+      const navigation=[];
+      for(const line of input.value.split('\n')){
+        if(!line.trim())continue;
+        const separator=line.indexOf('|');
+        if(separator===-1)throw Error('Enter each menu label and URL separated by |.');
+        const entry={label:line.slice(0,separator).trim(),href:line.slice(separator+1).trim()};
+        if(/^\s/.test(line)){
+          if(!navigation.length)throw Error('A dropdown link needs a parent link.');
+          navigation.at(-1).children.push(entry);
+        }else navigation.push({...entry,children:[]});
+      }
+      settings.navigation=navigation;
+    }else settings[name]=input.type==='number'?Number(input.value):input.value.trim();
+  }
+  return settings;
+}
+function setGlobal(settings){
+  for(const name of globalFields){
+    const input=$('global-'+name),property=settings[name];
+    input.value=name==='navigation'?(property??[]).flatMap(entry=>[entry.label+' | '+entry.href,
+      ...entry.children.map(child=>'  '+child.label+' | '+child.href)]).join('\n'):property??'';
+  }
+}
+async function saveGlobal(){
+  const result=await request('site-settings',{version:globalVersion,settings:getGlobal()});
+  globalVersion=result.version;
+  $('global-status').textContent='Site settings draft saved.';
+}
+$('global-open').addEventListener('click',()=>task(async()=>{
+  const data=await request('site-settings');
+  globalVersion=data.version;globalRevision=data.revision;setGlobal(data.settings);
+  $('global-status').textContent='';
+  $('global-dialog').showModal();
+}));
+$('global-close').addEventListener('click',()=>$('global-dialog').close());
+$('global-save').addEventListener('click',()=>task(async()=>{
+  try{await saveGlobal();}catch(error){$('global-status').textContent=error.message;}
+}));
+$('global-publish').addEventListener('click',()=>task(async()=>{
+  if(!confirm('Publish these settings across the website?'))return;
+  try{
+    await saveGlobal();
+    const result=await request('site-settings',{version:globalVersion,revision:globalRevision});
+    state.revision=globalRevision=result.id;
+    $('global-status').textContent='Site settings published.';
+    openFrame();
+  }catch(error){$('global-status').textContent=error.message;}
+}));
 document.addEventListener('keydown',keyboard);
 window.addEventListener('beforeunload',event => { if (state.dirty) event.preventDefault(); });
 task(async () => {
   const index=await request('index');
   Object.assign(state,index);
-  for (const page of state.pages.toSorted((a,b)=>a.path.localeCompare(b.path))) $('page').append(option(page.path + ' · ' + page.title,page.path));
-  $('image').append(option('Current image',''),...state.media.filter(name=>/\.(?:png|avif|gif|jpe?g|svg|webp)$/i.test(name)).map(name=>option(name,'/media/'+name)));
-  state.media=state.media.filter(name=>/\.(?:png|avif|gif|jpe?g|svg|webp)$/i.test(name));
+  pageOptions();
+  await reloadMedia();
+  $('article-categories').append(...state.categories.map(category=>option(category.label,category.slug)));
   sectionSortable=window.Sortable.create($('sections'),{
     handle:'.sort-handle', animation:160,
     onEnd:() => edit(() => { state.doc.order=sectionSortable.toArray(); })

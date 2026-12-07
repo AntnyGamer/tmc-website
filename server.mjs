@@ -1,12 +1,15 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { resolve } from 'node:path';
+import { dirname,join,resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import compression from 'compression';
-import { buildPage, seed } from './src/render.mjs';
+import { buildPage,media,seed,variantsAtStart } from './src/render.mjs';
+import { mediaLibrary,ownerFile,referencedUploads } from './src/media-library.mjs';
 import { contentStore } from './src/store.mjs';
 import { contactDelivery,contactWorker } from './src/contact-delivery.mjs';
 import { registerForms } from './src/forms.mjs';
+import { siteSettingsId } from './src/site-settings.mjs';
+import { livePage, pageCatalogue } from './src/pages.mjs';
 import { publicEvents, pageEvents } from './src/events.mjs';
 import { registerEditor } from './src/editor-routes.mjs';
 import { escape } from './src/html.mjs';
@@ -15,7 +18,6 @@ const home = new URL('./', import.meta.url);
 const localPath = path => fileURLToPath(new URL(path, home));
 const portal = 'https://portal.themoralcoalition.org';
 const contentOrigin = 'https://www.themoralcoalition.org';
-const redirects = new Map([...seed.redirects, ['/home', '/']]);
 const fonts = {
   'gloock.woff2': '@fontsource/gloock/files/gloock-latin-400-normal.woff2',
   'instrument-sans.woff2': '@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2',
@@ -25,10 +27,11 @@ const fonts = {
 
 const equal = (left, right) => timingSafeEqual(
   createHash('sha256').update(left).digest(), createHash('sha256').update(right).digest());
-export function createWebsite({ mode = 'preview', file = ':memory:', editorKey = '', previewKey = '', previewLocal = true, fetcher = fetch, delivery = null } = {}) {
+export function createWebsite({ mode = 'preview', file = ':memory:', editorKey = '', previewKey = '', previewLocal = true, fetcher = fetch, delivery = null, uploadDirectory = file===':memory:'?null:join(dirname(resolve(file)),'uploads') } = {}) {
   if (mode === 'production' && editorKey.length < 32) throw Error('Production requires a separate website editor service key');
   const app = express();
-  const store = contentStore(file);
+  const store=contentStore(file);
+  const library=mediaLibrary(uploadDirectory,store,media,variantsAtStart);
   const getEvents = publicEvents(fetcher);
   app.disable('x-powered-by');
   app.set('trust proxy', 'loopback');
@@ -55,7 +58,7 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
   });
   app.use(express.json({ limit: '512kb', strict: true }));
   registerForms(app, { store, mode, origin: mode === 'production' ? contentOrigin : undefined, delivery });
-  registerEditor(app, { store, key: editorKey, allowLocal: mode === 'preview' && previewLocal, getEvents });
+  registerEditor(app, { store, key: editorKey, allowLocal: mode === 'preview' && previewLocal, getEvents, library });
   app.get('/healthz', (_req, res) => res.type('text').send('ok\n'));
   app.use('/layout', express.static(localPath('content/styles/'), { fallthrough: false, index: false, maxAge: mode === 'production' ? '5m' : 0 }));
   app.get('/fonts/:name', (req, res) => {
@@ -64,26 +67,39 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
   });
   app.get('/favicon.ico', (_req, res) => res.redirect(302, '/media/341bf8_5da41766a9864e7c8802bc6522c5ac0f~mv2.png'));
   app.use(express.static(localPath('public/'), { index: false, redirect: false, maxAge: mode === 'production' ? '5m' : 0 }));
+  app.get('/uploads/:name',(req,res)=>{
+    const owner=ownerFile(req.params.name);
+    const item=owner&&library.record(owner);
+    if(!item||item.archived)return res.sendStatus(404);
+    const {documents}=store.published();
+    const publicDocuments=[...pageCatalogue(seed,documents).paths.values()].map(page=>documents[page.id]);
+    if(!referencedUploads(publicDocuments).has(owner))return res.sendStatus(404);
+    return res.sendFile(req.params.name,{root:library.directory,maxAge:'1h',dotfiles:'deny'});
+  });
   app.get('/robots.txt', (_req, res) => res.type('text').send(mode === 'preview'
     ? 'User-agent: *\nDisallow: /\n'
     : 'User-agent: *\nAllow: /\nDisallow: /_manage/\nSitemap: ' + contentOrigin + '/sitemap.xml\n'));
   app.get('/sitemap.xml', (_req, res) => {
     const { documents } = store.published();
-    const entries = Object.values(seed.pages).filter(page => page.indexable && documents[page.path]?.seo.indexable !== false).map(page =>
+    const entries = [...pageCatalogue(seed,documents).paths.values()].filter(page=>page.indexable&&documents[page.id]?.seo.indexable!==false).map(page=>
       '<url><loc>' + escape(contentOrigin + page.path) + '</loc>' + (page.lastmod ? '<lastmod>' + escape(page.lastmod) + '</lastmod>' : '') + '</url>');
     res.type('application/xml').send('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + entries.join('') + '</urlset>');
   });
   app.get(/.*/, async (req, res) => {
     const path = req.path === '/' ? '/' : req.path.replace(/\/+$/, '');
-    const destination = redirects.get(path);
-    if (destination) return res.redirect(301, destination);
-    if (req.path !== path && Object.hasOwn(seed.pages, path)) return res.redirect(301, path);
-    const page = Object.hasOwn(seed.pages, path) ? seed.pages[path] : seed.pages['/error404'];
-    const status = page.path === '/error404' ? 404 : 200;
-    const { documents } = store.published();
-    if (status === 404 || documents[page.path]?.seo.indexable === false) res.set('X-Robots-Tag', 'noindex');
-    const events = path === '/events' ? pageEvents(await getEvents()) : {};
-    res.status(status).type('html').send(buildPage(page, { document: documents[page.path], mode, portal,
+    const {documents}=store.published();
+    const catalogue=pageCatalogue(seed,documents);
+    const destination=catalogue.aliases.get(path);
+    if(destination&&destination!==path){
+      const page=[...catalogue.byId.values()].find(candidate=>candidate.path===destination);
+      if(!page||livePage(page))return res.redirect(301,destination);
+    }
+    if(req.path!==path&&catalogue.paths.has(path))return res.redirect(301,path);
+    const page=catalogue.paths.get(path)??catalogue.byId.get('/error404');
+    const status=page.id==='/error404'?404:200;
+    if(status===404||!page.indexable||documents[page.id]?.seo.indexable===false)res.set('X-Robots-Tag','noindex');
+    const events=page.id==='/events'?pageEvents(await getEvents()):{};
+    res.status(status).type('html').send(buildPage(page, { document:documents[page.id],siteSettings:documents[siteSettingsId], catalogue, library, mode, portal,
       contactKey: delivery?.siteKey, noindex: mode === 'preview', ...events }));
   });
   app.use((error, req, res, next) => {

@@ -2,15 +2,17 @@ import { readFileSync } from 'node:fs';
 import { load } from 'cheerio';
 import { escape as e, json, picture } from './html.mjs';
 import { renderSlot } from './widgets.mjs';
+import { applySiteSettings } from './site-settings.mjs';
 import { emptyDocument } from './document.mjs';
+import { insertGenericPage,updateArticle,updateBlog,updateNavigation } from './site-content.mjs';
 
 const root = new URL('../content/', import.meta.url);
 const read = path => readFileSync(new URL(path, root), 'utf8');
 export const seed = JSON.parse(read('site.json'));
 export const media = JSON.parse(read('media.json'));
 const articleAvatar = '/media/341bf8_5da41766a9864e7c8802bc6522c5ac0f~mv2.png';
-const sources = new Map(Object.values(seed.pages).map(page => [page.key, read('pages/' + page.key + '.html')]));
-const componentSelector = 'main section, main h1, main h2, main h3, main h4, main p, main img, main a, main [data-testid="internal-container-content"]';
+const sources = new Map(Object.values(seed.pages).map(page => [page.key, read('pages/' + (page.key??'home') + '.html')]));
+const componentSelector = 'main section, main h1, main h2, main h3, main h4, main p, main img, main video, main a, main [data-testid="internal-container-content"]';
 
 function identify($) {
   const registry = new Map();
@@ -37,7 +39,7 @@ function identify($) {
   return registry;
 }
 
-function insertSections($, registry, document, variants) {
+function insertSections($, registry, document, variants,library) {
   const main = $('main').first();
   for (const section of document.sections) {
     const element = $('<section class="site-user-section">').attr({ 'data-page-section': section.id, 'data-component': section.id });
@@ -45,13 +47,15 @@ function insertSections($, registry, document, variants) {
     element.append(title);
     registry.set(section.id, { id: section.id, element, label: section.title, tag: 'section', parent: null, editableText: true, text: section.title, target: title });
     for (const block of section.blocks) {
-      if (block.type === 'image' && !Object.hasOwn(media,block.src.slice(7))) throw Error('Image is unavailable');
-      const node = block.type === 'image' ? $(picture(block.src, block.alt, variants)) :
+      if(block.type==='image'&&!isAsset(block.src,'image',library))throw Error('Image is unavailable');
+      if(block.type==='video'&&!isAsset(block.src,'video',library))throw Error('Video is unavailable');
+      const node = block.type==='video'? $('<video controls preload="metadata" playsinline>').attr({src:block.src,'aria-label':block.alt||'Video'}):
+        block.type === 'image' ? $(picture(block.src, block.alt, variants)) :
         $('<' + { heading: 'h3', paragraph: 'p', link: 'a' }[block.type] + '>').text(block.text);
       if (block.type === 'link') node.attr('href', block.href);
       node.attr('data-component', block.id).appendTo(element);
       registry.set(block.id, { ...block, label: block.text || block.alt || 'Image', parent: section.id, element: node,
-        tag: node[0]?.name, editableText: block.type !== 'image' });
+        tag:node[0]?.name,editableText:!['image','video'].includes(block.type) });
     }
     main.append(element);
   }
@@ -61,7 +65,9 @@ const variants = () => {
   try { return JSON.parse(readFileSync(new URL('../public/media/variants.json', import.meta.url), 'utf8')); }
   catch (error) { if (error.code !== 'ENOENT') throw error; return {}; }
 };
-const variantsAtStart = variants();
+export const variantsAtStart = variants();
+const isAsset=(src,kind,library)=>library?library[kind==='video'?'isVideo':'isImage'](src):
+  src?.startsWith('/media/')&&Object.hasOwn(media,src.slice(7))&&(kind==='video')===src.endsWith('.mp4');
 const sizes = ['desktop', 'tablet', 'mobile'];
 const panels = ['', '(max-width: 1023px)', '(max-width: 600px)'];
 const cssName = name => name.replace(/[A-Z]/g, letter => '-' + letter.toLowerCase());
@@ -70,6 +76,7 @@ function renderAppearance(styles, id, level, rules) {
   if (!styles) return;
   const properties = Object.entries(styles).flatMap(([name, value]) => {
     if (name === 'hidden') return value ? ['display:none !important'] : ['display:revert-layer !important'];
+    if(name==='columns')return ['display:grid !important','grid-template-columns:repeat('+value+',minmax(0,1fr)) !important'];
     if (name === 'width') return ['width:' + value + ' !important', 'max-width:100%'];
     return [cssName(name) + ':' + value + ' !important'];
   });
@@ -78,7 +85,7 @@ function renderAppearance(styles, id, level, rules) {
   rules.push(level === 0 ? rule : '@media ' + panels[level] + '{' + rule + '}');
 }
 
-function applyChanges($, doc, registry, strict) {
+function applyChanges($,doc,registry,{strict,library,variants}) {
   const order = $('main').first().children('[data-page-section]').toArray();
   const lookup = new Map(order.map(element => [$(element).attr('data-page-section'), element]));
   const rules = [];
@@ -98,11 +105,12 @@ function applyChanges($, doc, registry, strict) {
         }
         if (change.text !== undefined && item.editableText) (item.target ?? element).text(change.text);
         if (change.href !== undefined && item.tag === 'a') element.attr('href', change.href);
-        if (change.src !== undefined && item.tag === 'img') {
-          if (!Object.hasOwn(media,change.src.slice(7))) throw Error('Image is unavailable');
-          element.attr('src', change.src).removeAttr('srcset');
+        if(change.src!==undefined&&['img','video'].includes(item.tag)){
+          const kind=item.tag==='img'?'image':'video';
+          if(!isAsset(change.src,kind,library))throw Error(kind==='image'?'Image is unavailable':'Video is unavailable');
+          element.attr('src',change.src).removeAttr('srcset');
         }
-        if (change.alt !== undefined && item.tag === 'img') element.attr('alt', change.alt);
+        if(change.alt!==undefined&&['img','video'].includes(item.tag))element.attr(item.tag==='img'?'alt':'aria-label',change.alt);
       }
       renderAppearance(change.styles?.[sizes[level]], id, level, rules);
     }
@@ -117,10 +125,10 @@ function applyChanges($, doc, registry, strict) {
       if (element?.parent) main.append(element);
     }
   }
-  $('img[src^="/media/"]').each((_, element) => {
+  $('img[src^="/media/"],img[src^="/uploads/"]').each((_, element) => {
     const node = $(element);
     const src = node.attr('src');
-    const modified = picture(src, node.attr('alt'), variantsAtStart, {
+    const modified = picture(src, node.attr('alt'), variants, {
       lazy: !node.closest('main > section:first-child,header').length,
       sizes: node.attr('data-size-hint') ?? (node.closest('header').length ? '220px' : node.closest('footer').length ? '320px' : '(max-width: 1023px) 96vw, 75vw')
     });
@@ -137,16 +145,20 @@ function applyChanges($, doc, registry, strict) {
 
 export function buildPage(page, options = {}) {
   const document = options.document ?? emptyDocument();
-  const $ = load(sources.get(page.key));
+  const variants=options.library?{...variantsAtStart,...options.library.variants()}:variantsAtStart;
+  if(page.article?.cover&&!isAsset(page.article.cover,'image',options.library))throw Error('Cover image is unavailable');
+  const $ = load(sources.get(page.key??'home'));
+  if(page.custom&&!page.key)insertGenericPage($,page,variants);
+  updateArticle($,page,variants);
   $('a[href="/home"]').attr('href', '/');
   $('img[data-hook="post-metadata-avatar"]:not([src])').attr({ src: articleAvatar, 'data-size-hint': '40px' });
   const registry = identify($);
-  insertSections($, registry, document, variantsAtStart);
-  const styles = applyChanges($, document, registry, options.strict);
+  insertSections($,registry,document,variants,options.library);
+  const styles=applyChanges($,document,registry,{...options,variants});
   if (options.strict) return;
   $('[data-site-slot]').each((_, element) => {
     const node = $(element);
-    node.html(renderSlot(node.attr('data-site-slot'), { ...options, cms: seed.cms, variants: variantsAtStart, upcoming: options.upcoming ?? [] }));
+    node.html(renderSlot(node.attr('data-site-slot'), { ...options, cms: seed.cms, variants, upcoming: options.upcoming ?? [] }));
     if (node.attr('data-site-slot') === 'contact') node.attr('data-contact', options.mode ?? 'preview');
   });
   if (page.path === '/events' && options.past?.length) {
@@ -155,15 +167,18 @@ export function buildPage(page, options = {}) {
     const recaps = renderSlot('past',{ past });
     if (recaps) $('#comp-mukkyv651').append(recaps);
   }
-  if (page.path === '/blog' || page.path.startsWith('/blog/category/')) {
-    const category = seed.categories.find(item => '/blog/category/' + item.slug === page.path);
-    const posts = seed.posts.filter(post => !category || post.categoryIds?.includes(category.id));
-    const shown = new Set($('main a[href^="/blog/post/"]').map((_, element) => element.attribs.href).get());
-    const archive = posts.filter(post => !shown.has('/blog/post/' + post.slug));
-    if (archive.length) $('main').append('<section class="blog-archive"><h2>More posts</h2><ul>' + archive.map(post =>
-      '<li><a href="/blog/post/' + e(post.slug) + '">' + e(post.title) + '</a></li>').join('') + '</ul></section>');
-  }
+  updateNavigation($,options.catalogue,options.siteSettings);
+  const customDesign=applySiteSettings($,options.siteSettings);
+  updateBlog($,page,options.catalogue,seed);
   const metadata = { ...page.meta };
+  if(page.article&&page.managed){
+    metadata['article:published_time']=page.article.date;
+    if(page.article.summary)metadata.description=page.article.summary;
+    if(page.article.cover)metadata['og:image']='https://www.themoralcoalition.org'+page.article.cover;
+  }
+  const schema=page.custom&&page.article?[{'@context':'https://schema.org','@type':'Article',headline:page.heading,
+    datePublished:page.article.date,author:{'@type':'Person',name:page.article.author},mainEntityOfPage:page.canonical,
+    ...(page.article.cover?{image:'https://www.themoralcoalition.org'+page.article.cover}:{})}]:page.schema;
   if (document.seo.description !== undefined) metadata.description = document.seo.description;
   if (document.seo.title) metadata['og:title'] = document.seo.title;
   if (options.noindex || document.seo.indexable === false || !page.indexable) metadata.robots = 'noindex, nofollow';
@@ -181,15 +196,24 @@ export function buildPage(page, options = {}) {
       element.attr('srcset', element.attr('srcset').replaceAll('/media/', canvasBase + '/media/'));
     }
   }
+  if(options.canvas){
+    const uploadBase=canvasBase||'/_manage/assets';
+    $('[src^="/uploads/"],[poster^="/uploads/"],[href^="/uploads/"]').each((_,node)=>{
+      const element=$(node);
+      for(const attr of ['src','poster','href'])
+        if(element.attr(attr)?.startsWith('/uploads/'))element.attr(attr,uploadBase+element.attr(attr));
+    });
+    $('[srcset]').each((_,node)=>$(node).attr('srcset',$(node).attr('srcset').replaceAll('/uploads/',uploadBase+'/uploads/')));
+  }
   const script = options.canvas && !options.interactive ? '' : '<script src="' + canvasBase + '/site.js" defer></script>';
-  const style = styles ? '<style>' + styles + '</style>' : '';
+  const style=styles||customDesign?'<style>'+styles+'\n'+customDesign+'</style>':'';
   const frameFix = '<div id="SITE_CONTAINER">' + $('#main_MF').prop('outerHTML') + '</div>';
   const head = Object.entries(metadata).map(([name, value]) =>
     '<meta ' + (/^(og|article):/.test(name) ? 'property' : 'name') + '="' + e(name) + '" content="' + e(value) + '">').join('');
   return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<title>' + e(title) + '</title><link rel="canonical" href="' + e(page.canonical) + '">' + head +
-    '<link rel="stylesheet" href="' + canvasBase + '/layout/' + page.key + '.css"><link rel="stylesheet" href="' + canvasBase + '/site.css">' + style +
-    (options.canvas || !page.schema.length ? '' : page.schema.map(schema => '<script type="application/ld+json">' + json(schema) + '</script>').join('')) +
+    '<link rel="stylesheet" href="' + canvasBase + '/layout/' + (page.key??'home') + '.css"><link rel="stylesheet" href="' + canvasBase + '/site.css">' + style +
+    (options.canvas || !schema.length ? '' : schema.map(block => '<script type="application/ld+json">' + json(block) + '</script>').join('')) +
     '</head><body class="responsive"' + (options.canvas ? ' data-canvas="true"' : '') + '><a class="site-skip" href="#' + e($('main').first().attr('id')) + '">Skip to content</a>' +
     frameFix + script + '</body></html>';
 }

@@ -1,0 +1,12 @@
+[Unit]
+Description=Check the private TMC website, editor protection, disk and off-site backup
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /opt/tmc-website-backup/probe-preview.sh
+TimeoutStartSec=25
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+UMask=0077

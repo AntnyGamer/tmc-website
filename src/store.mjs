@@ -11,6 +11,7 @@ export function contentStore(file) {
     'CREATE TABLE IF NOT EXISTS publication (id INTEGER PRIMARY KEY CHECK(id=1), revision_id INTEGER REFERENCES revision(id));' +
     'CREATE TABLE IF NOT EXISTS submission (id TEXT PRIMARY KEY, kind TEXT NOT NULL, received_at TEXT NOT NULL, data TEXT NOT NULL);' +
     'CREATE TABLE IF NOT EXISTS contact_delivery (id TEXT PRIMARY KEY REFERENCES submission(id), attempts INTEGER NOT NULL DEFAULT 0, retry_at INTEGER NOT NULL DEFAULT 0, notified_at INTEGER);' +
+    'CREATE TABLE IF NOT EXISTS uploaded_media (file TEXT PRIMARY KEY,name TEXT NOT NULL,kind TEXT NOT NULL,width INTEGER NOT NULL,height INTEGER NOT NULL,sizes TEXT NOT NULL,bytes INTEGER NOT NULL,alt TEXT NOT NULL,archived INTEGER NOT NULL DEFAULT 0);' +
     'INSERT OR IGNORE INTO publication (id,revision_id) VALUES(1,NULL);');
 
   const current = db.prepare('SELECT r.id, r.data FROM publication p LEFT JOIN revision r ON r.id=p.revision_id WHERE p.id=1');
@@ -34,7 +35,23 @@ export function contentStore(file) {
     }
   };
 
+  const mediaData = item => item && ({...item,sizes:JSON.parse(item.sizes),archived:Boolean(item.archived)});
   return {
+    mediaItem(file) { return mediaData(db.prepare('SELECT * FROM uploaded_media WHERE file=?').get(file)); },
+    mediaList() { return db.prepare('SELECT * FROM uploaded_media ORDER BY archived,name').all().map(mediaData); },
+    saveMedia({file,name,kind,width,height,sizes,bytes,alt}) {
+      db.prepare('INSERT INTO uploaded_media(file,name,kind,width,height,sizes,bytes,alt) VALUES(?,?,?,?,?,?,?,?) ' +
+        'ON CONFLICT(file) DO UPDATE SET archived=0').run(file,name,kind,width,height,JSON.stringify(sizes),bytes,alt);
+      return this.mediaItem(file);
+    },
+    updateMedia(file,{name,alt,archived}) {
+      db.prepare('UPDATE uploaded_media SET name=?,alt=?,archived=? WHERE file=?').run(name,alt,archived?1:0,file);
+      return this.mediaItem(file);
+    },
+    usesMedia(file) {
+      const path=JSON.stringify('/uploads/'+file);
+      return Boolean(db.prepare('SELECT 1 FROM draft WHERE instr(data,?)>0 UNION ALL SELECT 1 FROM revision WHERE instr(data,?)>0 LIMIT 1').get(path,path));
+    },
     published() {
       const { id, data } = current.get();
       return { id: id ?? 0, documents: data ? JSON.parse(data) : {} };
@@ -44,6 +61,7 @@ export function contentStore(file) {
       return result ? { version: result.version, document: JSON.parse(result.data), savedAt: result.saved_at } :
         { version: 0, document: this.published().documents[path] ?? null };
     },
+    draftDocuments() { return Object.fromEntries(drafts.all().map(row=>[row.path,JSON.parse(row.data)])); },
     save(path, expected, document, actor) {
       return transactional(() => {
         const version = draft.get(path)?.version ?? 0;
@@ -52,22 +70,22 @@ export function contentStore(file) {
         return { version: version + 1 };
       });
     },
-    discard(path, expected, actor) {
+    discard(path, expected, actor, fallback) {
       return transactional(() => {
         const version = draft.get(path)?.version ?? 0;
         if (version !== expected) throw conflict();
-        const data = this.published().documents[path] ?? { changes: {}, sections: [], order: [], seo: {} };
+        const data = this.published().documents[path] ?? fallback ?? { changes: {}, sections: [], order: [], seo: {} };
         writeDraft.run(path, version + 1, JSON.stringify(data), actor, iso());
         return { version: version + 1, document: data };
       });
     },
-    publish(path, expectedRevision, expectedDraft, actor) {
+    publish(path, expectedRevision, expectedDraft, actor, prepare = draft => draft) {
       return transactional(() => {
         const published = this.published();
         const record = draft.get(path);
         if (published.id !== expectedRevision || (record?.version ?? 0) !== expectedDraft) throw conflict();
         if (!record) throw Object.assign(Error('Save the draft before publishing.'), { status: 409 });
-        const documents = { ...published.documents, [path]: JSON.parse(record.data) };
+        const documents = { ...published.documents, [path]: prepare(JSON.parse(record.data), published.documents) };
         const { id } = insert.get(actor, iso(), null, JSON.stringify(documents));
         pointTo.run(id);
         return { id };
@@ -105,7 +123,7 @@ export function contentStore(file) {
     },
     completeContact(id,now) { db.prepare('UPDATE contact_delivery SET notified_at=? WHERE id=?').run(now,id); },
     retryContact(id,when) { db.prepare('UPDATE contact_delivery SET attempts=attempts+1,retry_at=? WHERE id=?').run(when,id); },
-    export() { return { publication: this.published(), drafts: drafts.all(), revisions: db.prepare('SELECT * FROM revision').all() }; },
+    export() { return { publication:this.published(),drafts:drafts.all(),revisions:db.prepare('SELECT * FROM revision').all(),media:this.mediaList() }; },
     close() { db.close(); }
   };
 }

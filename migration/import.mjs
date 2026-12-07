@@ -154,7 +154,7 @@ const cms = Object.fromEntries(Object.entries(cmsSource).map(([collection, value
   return publicFields;
 }).sort((a, b) => (a.position ?? 0) - (b.position ?? 0))]));
 const blog = await loadDiscovery('wix-blog-export');
-const redirects = (await loadDiscovery('wix-forms-redirects-dns')).redirects.map(({ from, to }) => [from, ['/member-support','/member-resources'].includes(from) ? 'https://portal.themoralcoalition.org/' : to]);
+const redirects = (await loadDiscovery('wix-forms-redirects-dns')).redirects.filter(({from,to})=>from!=='/blank'||to!=='/offers').map(({ from, to }) => [from, ['/member-support','/member-resources'].includes(from) ? 'https://portal.themoralcoalition.org/' : to]);
 const paths = await inventory();
 paths.set('/error404', '');
 

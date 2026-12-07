@@ -1,0 +1,128 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { execFile } from 'node:child_process';
+import { mkdir, unlink, link, writeFile, stat } from 'node:fs/promises';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
+import sharp from 'sharp';
+
+const exec=promisify(execFile);
+const uploadName=/^[a-f0-9]{64}\.(?:webp|mp4)$/;
+const derivative=/^([a-f0-9]{64})\.(360|720|1440)\.webp$/;
+const images=new Map([['image/png','png'],['image/jpeg','jpeg'],['image/webp','webp'],['image/avif','heif']]);
+const limit=22*1024*1024;
+const fail=(message,status=400)=>Object.assign(Error(message),{status});
+export const uploadLimit=limit;
+
+export function ownerFile(file) {
+  if(typeof file!=='string')return null;
+  if(uploadName.test(file))return file;
+  const match=file.match(derivative);
+  return match?match[1]+'.webp':null;
+}
+
+export function referencedUploads(value) {
+  const names=new Set();
+  function collect(item) {
+    if(typeof item==='string'&&item.startsWith('/uploads/')) {
+      const owner=ownerFile(item.slice(9));
+      if(owner)names.add(owner);
+    } else if(item&&typeof item==='object'){
+      for(const child of Object.values(item))collect(child);
+    }
+  }
+  collect(value);
+  return names;
+}
+
+function displayName(name) {
+  return String(name??'').trim().replace(/[\x00-\x1f\x7f/\\]/g,'').slice(0,120)||'Uploaded media';
+}
+async function put(directory,name,bytes){
+  const temp=join(directory,'.'+randomUUID()+'.tmp');
+  await writeFile(temp,bytes,{mode:0o600,flag:'wx'});
+  try { await link(temp,join(directory,name)); }
+  catch(error){if(error.code!=='EEXIST')throw error;}
+  finally{await unlink(temp);}
+}
+
+export function mediaLibrary(directory,store,manifest,generated){
+  let busy=false;
+  const bundled=Object.entries(manifest).map(([file,meta])=>({
+    file,name:file,kind:file.endsWith('.mp4')?'video':'image',width:generated[file]?.width??null,height:generated[file]?.height??null,
+    bytes:meta.bytes??null,alt:'',bundled:true,path:'/media/'+file
+  }));
+  function record(file){
+    return directory&&ownerFile(file)?store.mediaItem(ownerFile(file)):null;
+  }
+  return {
+    directory,
+    enabled:Boolean(directory),
+    record,
+    files(){return [...bundled,...store.mediaList().map(item=>({...item,path:'/uploads/'+item.file}))];},
+    variants(){return Object.fromEntries(store.mediaList().filter(item=>item.kind==='image').map(item=>[item.file,{width:item.width,height:item.height,sizes:item.sizes}]));},
+    isImage(path){
+      if(path?.startsWith('/media/'))return Object.hasOwn(manifest,path.slice(7))&&!path.endsWith('.mp4');
+      if(path?.startsWith('/uploads/')){const item=record(path.slice(9));return item?.kind==='image'&&!item.archived;}
+      return false;
+    },
+    isVideo(path) {
+      if(path?.startsWith('/media/'))return Object.hasOwn(manifest,path.slice(7))&&path.endsWith('.mp4');
+      const item=path?.startsWith('/uploads/')&&record(path.slice(9));
+      return item?.kind==='video'&&!item.archived;
+    },
+    async upload(bytes,kind,name) {
+      if(!directory)throw fail('Uploads are unavailable in this environment.',503);
+      if(!Buffer.isBuffer(bytes)||bytes.length===0||bytes.length>limit)throw fail('Choose a supported file under 22 MB.',413);
+      if(!images.has(kind)&&kind!=='video/mp4')throw fail('Use JPEG, PNG, WebP, AVIF, or MP4.',415);
+      if(busy)throw fail('Another upload is processing. Retry in a moment.',429);
+      busy=true;
+      let temporary;
+      try {
+        await mkdir(directory,{recursive:true,mode:0o700});
+        const hash=createHash('sha256').update(bytes).digest('hex');
+        const video=kind==='video/mp4';
+        const file=hash+(video?'.mp4':'.webp');
+        const existing=store.mediaItem(file);
+        if(existing&&!existing.archived)return existing;
+        let output=bytes, width, height, sizes=[];
+        if(video){
+          if(bytes.length<32||bytes.toString('ascii',4,8)!=='ftyp')throw fail('The video is not a valid MP4.',415);
+          temporary=join(directory,'.'+randomUUID()+'.mp4');
+          await writeFile(temporary,bytes,{mode:0o600,flag:'wx'});
+          try{
+            const probe=await exec('ffprobe',['-v','error','-protocol_whitelist','file,pipe','-select_streams','v:0','-show_entries',
+              'stream=codec_name,width,height:format=format_name,duration','-of','json',temporary],{timeout:10000,maxBuffer:128*1024,windowsHide:true});
+            const videoInfo=JSON.parse(probe.stdout).streams?.[0];
+            if(!videoInfo||videoInfo.codec_name!=='h264'||!videoInfo.width||!videoInfo.height||
+              videoInfo.width>3840||videoInfo.height>2160)throw fail('Use an H.264 MP4 video up to 3840 × 2160.',415);
+            ({width,height}=videoInfo);
+          }catch(error){throw error.status?error:fail(error.code==='ENOENT'?'Video verification is unavailable.':'The video could not be verified.',error.code==='ENOENT'?503:415);}
+        }else{
+          try {
+            const pipeline=sharp(bytes,{limitInputPixels:32_000_000,failOn:'error'});
+            const metadata=await pipeline.metadata();
+            if(metadata.format!==images.get(kind))throw fail('The image bytes do not match the file type.',415);
+            const resized=await pipeline.autoOrient().resize({width:2560,height:2560,fit:'inside',withoutEnlargement:true})
+              .webp({quality:86}).toBuffer({resolveWithObject:true});
+            output=resized.data;
+            ({width,height}=resized.info);
+            for(const size of [360,720,1440].filter(size=>size<width*.93)){
+              const variant=hash+'.'+size+'.webp';
+              await put(directory,variant,await sharp(output).resize({width:size}).webp({quality:81}).toBuffer());
+              sizes.push([variant,size]);
+            }
+          } catch(error){throw error.status?error:fail('The image could not be decoded safely.',415);}
+        }
+        await put(directory,file,output);
+        return store.saveMedia({file,name:displayName(name),kind:video?'video':'image',width,height,sizes,bytes:(await stat(join(directory,file))).size,alt:''});
+      }finally{
+        try{if(temporary)await unlink(temporary).catch(()=>{});}finally{busy=false;}
+      }
+    },
+    update(file, properties) {
+      if(!uploadName.test(file)||!record(file))throw fail('Uploaded asset not found.',404);
+      if(properties.archived&&store.usesMedia(file))throw fail('This asset is used by a draft or a retained publication.',409);
+      return store.updateMedia(file,{...properties,name:displayName(properties.name)});
+    }
+  };
+}

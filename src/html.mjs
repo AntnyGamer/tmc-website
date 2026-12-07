@@ -12,10 +12,12 @@ export function address(value, origin) {
 }
 
 export function picture(src, alt, variants, options = {}) {
-  if (!src || !src.startsWith('/media/') || !/^\/media\/[a-z0-9_~.-]+$/i.test(src)) return '';
-  const image = variants[src.slice(7)];
+  if (!src || !/^\/(?:media|uploads)\/[a-z0-9_~.-]+$/i.test(src)) return '';
+  const split=src.lastIndexOf('/')+1;
+  const folder=src.slice(0,split);
+  const image=variants[src.slice(split)];
   const { lazy = true, sizes = '100vw' } = options;
-  const sources = image?.sizes.map(([file, width]) => '/media/' + file + ' ' + width + 'w') ?? [];
+  const sources = image?.sizes.map(([file, width]) => folder + file + ' ' + width + 'w') ?? [];
   if (image) sources.push(src + ' ' + image.width + 'w');
   return '<img src="' + escape(src) + '" alt="' + escape(alt) + '"' +
     (image ? ' width="' + image.width + '" height="' + image.height + '"' : '') +

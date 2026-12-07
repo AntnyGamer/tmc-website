@@ -13,7 +13,7 @@ for (const folder of ['src/','editor/','public/','migration/']) {
 assert.equal(Object.values(seed.pages).filter(page=>page.indexable).length,32);
 assert.equal(seed.posts.length,18);
 assert.equal(seed.categories.length,3);
-assert.equal(seed.redirects.length,30);
+assert.equal(seed.redirects.length,29);
 for (const [key, page] of Object.entries(seed.pages)) {
   const html=await readFile(new URL('../content/pages/'+page.key+'.html',import.meta.url),'utf8');
   assert.match(html,/<main\b/,key);
@@ -22,5 +22,5 @@ for (const [key, page] of Object.entries(seed.pages)) {
 if (process.argv.includes('--media')) {
   for (const name of Object.keys(media)) await access(new URL('../public/media/'+name,import.meta.url));
 }
-console.log('Checked 32 public routes, 18 posts, three categories, 30 redirects and source syntax' +
+console.log('Checked 32 public routes, 18 posts, three categories, 29 valid redirects and source syntax' +
  (process.argv.includes('--media') ? '; verified '+Object.keys(media).length+' local media originals.' : '.'));

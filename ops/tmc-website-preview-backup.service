@@ -1,0 +1,29 @@
+[Unit]
+Description=Encrypted off-site TMC website preview backup
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+EnvironmentFile=/etc/tmc-backup/backup.env
+Environment=PATH=/opt/tmc-node/node-v26.14.0-linux-arm64/bin:/usr/bin:/bin
+LoadCredential=drive-auth:/etc/tmc-backup/drive-auth.json
+StateDirectory=tmc-website-preview-backup
+StateDirectoryMode=0700
+EnvironmentFile=-/etc/tmc-website-backup.env
+ExecStart=/opt/tmc-node/node-v26.14.0-linux-arm64/bin/node /opt/tmc-website-backup/offsite-backup.mjs backup /var/lib/tmc-website-preview/preview.sqlite /opt/tmc-website-preview/current /etc/tmc-website-preview.env /etc/systemd/system/tmc-website-preview.service /var/lib/tmc-website-preview-backup
+TimeoutStartSec=12min
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+MemoryMax=192M
+CPUQuota=25%
+Nice=10
+UMask=0077

@@ -62,6 +62,7 @@ test('articles, categories, redirects, sitemap and GoFundMe retain their public 
     assert.equal(moved.status,301,from);
     assert.equal(moved.headers.get('location'),to,from);
   }
+  assert.equal((await get('/blank')).status,404);
   const $=load(await (await get('/')).text());
   assert.ok($('a[href="https://www.gofundme.com/f/support-the-moral-coalitions-mission"]').length >= 2);
 });

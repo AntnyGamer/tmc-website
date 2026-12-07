@@ -1,9 +1,12 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { Router, static as serveStatic } from 'express';
+import { Router,raw,static as serveStatic } from 'express';
 import { z } from 'zod';
 import { documentSchema, emptyDocument } from './document.mjs';
 import { pageEvents } from './events.mjs';
+import { commitPage,descriptor,newPageId,pageCatalogue,pageRecord,pageSettingsSchema,reservePage } from './pages.mjs';
+import { siteSettingsId,siteSettingsSchema } from './site-settings.mjs';
+import { uploadLimit } from './media-library.mjs';
 import { buildPage, media, seed } from './render.mjs';
 
 const file = path => fileURLToPath(new URL('../' + path, import.meta.url));
@@ -13,14 +16,14 @@ const writeDraft = z.strictObject({ path: z.string(), version, document: documen
 const publication = z.strictObject({ path: z.string(), version, revision: version });
 const restore = z.strictObject({ version, revision: version });
 const discard = z.strictObject({ path: z.string(), version });
+const create = z.strictObject({ page: pageSettingsSchema, from:z.string().max(180).optional() });
+const mediaEdit=z.strictObject({file:z.string(),name:z.string().min(1).max(120),alt:z.string().max(350),archived:z.boolean()});
+const settingsDraft=z.strictObject({version,settings:siteSettingsSchema});
+const settingsPublish=z.strictObject({version,revision:version});
 const bad = message => Object.assign(Error(message), { status: 400 });
 
-function findPage(path) {
-  if (typeof path !== 'string' || !Object.hasOwn(seed.pages, path)) throw Object.assign(Error('Page not found.'), { status: 404 });
-  return seed.pages[path];
-}
 
-export function registerEditor(app, { store, key, allowLocal, getEvents }) {
+export function registerEditor(app, { store, key, allowLocal, getEvents, library }) {
   const router = Router();
   app.use('/_manage', router);
   router.use((req, res, next) => {
@@ -36,7 +39,7 @@ export function registerEditor(app, { store, key, allowLocal, getEvents }) {
       req.socket.remoteAddress === '127.0.0.1' && !req.get('x-forwarded-for')) {
       req.siteActor = 'local-preview';
     } else return res.sendStatus(404);
-    if (req.method === 'POST' && (!req.is('application/json') || req.get('sec-fetch-site') === 'cross-site' ||
+    if (req.method === 'POST' && ((req.path==='/upload'?!req.is(['image/png','image/jpeg','image/webp','image/avif','video/mp4']):!req.is('application/json')) || req.get('sec-fetch-site') === 'cross-site' ||
       (!authenticated && req.get('origin') !== req.protocol + '://' + req.get('host')))) return res.sendStatus(403);
     res.set('X-Frame-Options', 'SAMEORIGIN');
     res.set('Content-Security-Policy', "default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self'; style-src 'self'; frame-ancestors 'self'; form-action 'none'; img-src 'self' data:; frame-src 'self'");
@@ -47,8 +50,18 @@ export function registerEditor(app, { store, key, allowLocal, getEvents }) {
     if (!result.success) throw bad(result.error.issues[0]?.message ?? 'Invalid data.');
     return result.data;
   };
+  function findPage(id,doc) {
+    const page = typeof id==='string' && pageRecord(seed,id,doc??store.draft(id).document);
+    if(!page)throw Object.assign(Error('Page not found.'),{status:404});
+    return page;
+  }
+  function validateAddress(id, page){
+    reservePage(seed, store.published().documents, id, page);
+    reservePage(seed, store.draftDocuments(), id, page);
+  }
   const valid = (page, doc) => {
-    try { buildPage(page, { document: doc, strict: true }); }
+    if (doc.page?.article?.cover && !library.isImage(doc.page.article.cover)) throw bad('Select an available cover image.');
+    try { buildPage(page, { document: doc, strict:true,library }); }
     catch (error) { throw bad(error.message); }
   };
   router.get('/', (_req, res) => res.sendFile('index.html', { root: file('editor/') }));
@@ -56,28 +69,90 @@ export function registerEditor(app, { store, key, allowLocal, getEvents }) {
   router.get('/editor.css', (_req, res) => res.sendFile('editor.css', { root: file('editor/') }));
   router.get('/sortable.js', (_req, res) => res.sendFile('Sortable.min.js', { root: file('node_modules/sortablejs/') }));
   router.use('/assets/media', serveStatic(file('public/media/'), { index:false, redirect:false, fallthrough:false }));
-  router.get('/index', (_req, res) => res.json({
-    pages: Object.values(seed.pages).map(({ title, path }) => ({ title, path })),
-    media: Object.keys(media).filter(name => !name.endsWith('.mp4'))
-  }));
+  router.get('/assets/uploads/:name',(req,res)=>{
+    if(!library.record(req.params.name))return res.sendStatus(404);
+    return res.sendFile(req.params.name,{root:library.directory,dotfiles:'deny'});
+  });
+  router.get('/media-library',(_req,res)=>res.json({assets:library.files(),uploads:library.enabled}));
+  router.post('/media-library',(req,res)=>{const {file,...fields}=parse(mediaEdit,req.body);res.json(library.update(file,fields));});
+  router.post('/upload',raw({type:()=>true,limit:uploadLimit}),async(req,res)=>{
+    const name=req.get('x-tmc-media-name')??'';
+    if(name.length>600)throw bad('The asset name is too long.');
+    let decoded;
+    try{decoded=decodeURIComponent(name);}catch{throw bad('The asset name could not be read.');}
+    return res.status(201).json(await library.upload(req.body,req.get('content-type').split(';')[0].trim().toLowerCase(),decoded));
+  });
+  router.get('/index', (_req,res)=>{
+    const published=store.published();
+    const drafts=store.draftDocuments();
+    const routes=pageCatalogue(seed,{...published.documents,...drafts});
+    res.json({
+      pages:[...routes.byId.values()].map(page=>({id:page.id,path:page.path,title:page.title,visibility:page.visibility})),
+      categories:seed.categories.map(({slug,label,title})=>({slug,label:label||title})),
+      media:Object.keys(media).filter(name=>!name.endsWith('.mp4'))
+    });
+  });
+  router.post('/page', (req,res)=>{
+    const {page:fields,from}=parse(create,req.body);
+    const id=newPageId();
+    const doc=from?store.draft(findPage(from).id).document:null;
+    const template=from?findPage(from).key:undefined;
+    const created={...(doc??emptyDocument()),page:fields};
+    if(template)created.template=template;
+    // A duplicate starts with its own public title and revision history.
+    created.seo={...created.seo};
+    delete created.seo.title;
+    delete created.aliases;
+    delete created.publishedDate;
+    const page=findPage(id,created);
+    validateAddress(id,page);
+    valid(page,created);
+    res.status(201).json({id,...store.save(id,0,created,req.siteActor)});
+  });
   router.get('/draft', (req, res) => {
     const page = findPage(req.query.path);
-    const draft = store.draft(page.path);
-    res.json({ ...draft, document: draft.document ?? emptyDocument(), revision: store.published().id });
+    const draft=store.draft(page.id);
+    const original=draft.document??emptyDocument();
+    const {template:_template,aliases:_aliases,publishedDate:_date,...content}=original;
+    res.json({...draft,document:content,settings:descriptor(seed,page),revision:store.published().id});
+
   });
   router.post('/draft', (req, res) => {
     const payload = parse(writeDraft, req.body);
-    const page = findPage(payload.path);
-    valid(page, payload.document);
-    res.json(store.save(page.path, payload.version, payload.document, req.siteActor));
+    const initial=findPage(payload.path);
+    const existing=store.draft(initial.id).document;
+    const doc={...payload.document};
+    if(!doc.page&&existing?.page)doc.page=existing.page;
+    if(existing?.template)doc.template=existing.template;
+    const page=findPage(initial.id,doc);
+    validateAddress(initial.id,page);
+    valid(page,doc);
+    res.json(store.save(page.id,payload.version,doc,req.siteActor));
   });
   router.post('/discard', (req, res) => {
     const payload = parse(discard, req.body);
-    res.json(store.discard(findPage(payload.path).path, payload.version, req.siteActor));
+    const page=findPage(payload.path);
+    const prior=store.draft(page.id).document;
+    const fallback=page.custom?{...emptyDocument(),page:prior.page,template:prior.template}:undefined;
+    res.json(store.discard(page.id,payload.version,req.siteActor,fallback));
   });
   router.post('/publish', (req, res) => {
     const payload = parse(publication, req.body);
-    res.json(store.publish(findPage(payload.path).path, payload.revision, payload.version, req.siteActor));
+    const page=findPage(payload.path);
+    res.json(store.publish(page.id,payload.revision,payload.version,req.siteActor,
+      (draft,documents)=>commitPage(seed,page.id,draft,documents)));
+  });
+  router.get('/site-settings',(_req,res)=>{
+    const draft=store.draft(siteSettingsId);
+    res.json({version:draft.version,revision:store.published().id,settings:draft.document??{}});
+  });
+  router.post('/site-settings',(req,res)=>{
+    if(Object.hasOwn(req.body??{},'settings')){
+      const payload=parse(settingsDraft,req.body);
+      return res.json(store.save(siteSettingsId,payload.version,payload.settings,req.siteActor));
+    }
+    const payload=parse(settingsPublish,req.body);
+    res.json(store.publish(siteSettingsId,payload.revision,payload.version,req.siteActor));
   });
   router.get('/history', (_req, res) => res.json(store.revisions()));
   router.post('/restore', (req, res) => {
@@ -90,8 +165,8 @@ export function registerEditor(app, { store, key, allowLocal, getEvents }) {
     const events = page.path === '/events' ? pageEvents(await getEvents()) : {};
     res.set('Content-Security-Policy', "default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'self'; form-action 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://portal.themoralcoalition.org; media-src 'self'; frame-src https://www.youtube-nocookie.com");
     res.type('html').send(buildPage(page, {
-      document: req.query.base === 'true' ? null : store.draft(page.path).document, canvas: true, interactive: req.query.interactive === 'true',
-      canvasBase: req.portal ? '/api/website/assets' : '', noindex: true, mode: 'preview', ...events
+      document: req.query.base === 'true' ? null : store.draft(page.id).document, canvas: true, interactive: req.query.interactive === 'true',
+      catalogue:pageCatalogue(seed,store.published().documents),siteSettings:store.published().documents[siteSettingsId],library,canvasBase: req.portal ? '/api/website/assets' : '', noindex: true, mode: 'preview', ...events
     }));
   });
   router.use((_req, res) => res.sendStatus(404));

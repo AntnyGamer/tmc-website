@@ -136,3 +136,30 @@ test('internal links in interactive preview change the editor page',async({page}
  await expect(page.locator('#page')).toHaveValue('/our-mission');
  await expect(canvas.locator('main h1')).toBeVisible();
 });
+
+test('create and preview a page, set its menu visibility, and publish through the editor',async({page})=>{
+ await page.goto('/_manage/');
+ await expect(page.frameLocator('#canvas').locator('main h1')).toBeVisible();
+ await page.getByText('Pages and articles',{exact:true}).click();
+ await page.getByRole('button',{name:'New page',exact:true}).click();
+ const dialog=page.getByRole('dialog',{name:'New page'});
+ await dialog.getByLabel('Name',{exact:true}).fill('Community links');
+ await dialog.getByLabel('URL',{exact:true}).fill('/community-links');
+ await dialog.getByRole('button',{name:'Create draft'}).click();
+ const canvas=page.frameLocator('#canvas');
+ await expect(canvas.locator('main h1')).toHaveText('Community links');
+ await page.getByText('Page settings',{exact:true}).click();
+ await page.getByRole('checkbox',{name:'Show in navigation'}).check();
+ await page.getByRole('button',{name:'Add section',exact:true}).click();
+ await expect(canvas.locator('main .site-user-section')).toHaveCount(2);
+ await expect(canvas.locator('main h1')).toHaveText('Community links');
+ await page.getByRole('button',{name:'Preview',exact:true}).click();
+ expect((await page.request.get('/community-links')).status()).toBe(404);
+ await page.locator('#preview').click();
+ page.on('dialog',prompt=>prompt.accept());
+ await page.getByRole('button',{name:'Publish',exact:true}).click();
+ await expect(page.getByRole('status')).toHaveText('Page published');
+ await page.goto('/community-links');
+ await expect(page.locator('main h1')).toHaveText('Community links');
+ await expect(page.getByRole('navigation',{name:'Site',exact:true}).getByRole('link',{name:'Community links'})).toBeVisible();
+});
