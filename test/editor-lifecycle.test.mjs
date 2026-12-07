@@ -69,7 +69,7 @@ test('authenticated page, publication, article and asset lifecycles leave public
   const cover='/uploads/'+asset.file;
   assert.equal(asset.width,800);
   assert.equal(asset.height,480);
-  assert.ok(asset.sizes.some(([,width])=>width===720));
+  const responsiveCover='/uploads/'+asset.sizes.find(([,width])=>width===720)[0];
   assert.equal((await read(await upload(png),201)).file,asset.file);
   assert.equal((await get(cover)).status,404);
   assert.equal((await get('/_manage/assets'+cover)).status,404);
@@ -113,7 +113,7 @@ test('authenticated page, publication, article and asset lifecycles leave public
 
   const articlePath='/blog/post/community-update';
   const article={...standard(articlePath,'Community update'),navigation:false,article:{author:'TMC communications',
-    date:'2026-12-06',summary:'News for the community.',cover,categories:['members-news'],tags:['outreach']}};
+    date:'2026-12-06',summary:'News for the community.',cover:responsiveCover,categories:['members-news'],tags:['outreach']}};
   const index=await read(await manage('index'));
   article.article.categories=[index.categories[0].slug];
   assert.equal((await post('page',{page:{...article,article:{...article.article,cover:'/uploads/'+'a'.repeat(64)+'.webp'}}})).status,400);

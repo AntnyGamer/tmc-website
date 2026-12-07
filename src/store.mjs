@@ -49,8 +49,13 @@ export function contentStore(file) {
       return this.mediaItem(file);
     },
     usesMedia(file) {
-      const path=JSON.stringify('/uploads/'+file);
-      return Boolean(db.prepare('SELECT 1 FROM draft WHERE instr(data,?)>0 UNION ALL SELECT 1 FROM revision WHERE instr(data,?)>0 LIMIT 1').get(path,path));
+      const sizes=this.mediaItem(file)?.sizes??[];
+      const filenames=[file,...sizes.map(([name])=>name)];
+      const used=db.prepare('SELECT 1 FROM draft WHERE instr(data,?)>0 UNION ALL SELECT 1 FROM revision WHERE instr(data,?)>0 LIMIT 1');
+      return filenames.some(name=>{
+        const path=JSON.stringify('/uploads/'+name);
+        return Boolean(used.get(path,path));
+      });
     },
     published() {
       const { id, data } = current.get();

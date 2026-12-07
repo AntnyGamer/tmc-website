@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { execFile } from 'node:child_process';
+import { statSync } from 'node:fs';
 import { mkdir, unlink, link, writeFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -49,7 +50,8 @@ export function mediaLibrary(directory,store,manifest,generated){
   let busy=false;
   const bundled=Object.entries(manifest).map(([file,meta])=>({
     file,name:file,kind:file.endsWith('.mp4')?'video':'image',width:generated[file]?.width??null,height:generated[file]?.height??null,
-    bytes:meta.bytes??null,alt:'',bundled:true,path:'/media/'+file
+    bytes:meta.bytes??statSync(new URL('../public/media/'+encodeURIComponent(file),import.meta.url),{throwIfNoEntry:false})?.size??null,
+    alt:'',bundled:true,path:'/media/'+file
   }));
   function record(file){
     return directory&&ownerFile(file)?store.mediaItem(ownerFile(file)):null;
