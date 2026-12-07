@@ -34,6 +34,7 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
   const store=contentStore(file);
   const library=mediaLibrary(uploadDirectory,store,media,variantsAtStart);
   const getEvents = publicEvents(fetcher);
+  const homePages=new Map();
   app.disable('x-powered-by');
   app.set('trust proxy', 'loopback');
   app.use(compression());
@@ -89,7 +90,15 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
   });
   app.get(/.*/, async (req, res) => {
     const path = req.path === '/' ? '/' : req.path.replace(/\/+$/, '');
-    const {documents}=store.published();
+    const {id,documents}=store.published();
+    const analyticsEnabled=analytics.available(req);
+    if(req.path==='/'){
+      const cached=homePages.get(analyticsEnabled);
+      if(cached?.id===id){
+        if(cached.noindex)res.set('X-Robots-Tag','noindex');
+        return res.type('html').send(cached.html);
+      }
+    }
     const catalogue=pageCatalogue(seed,documents);
     const destination=catalogue.aliases.get(path);
     if(destination&&destination!==path){
@@ -99,10 +108,13 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     if(req.path!==path&&catalogue.paths.has(path))return res.redirect(301,path);
     const page=catalogue.paths.get(path)??catalogue.byId.get('/error404');
     const status=page.id==='/error404'?404:200;
-    if(status===404||!page.indexable||documents[page.id]?.seo.indexable===false)res.set('X-Robots-Tag','noindex');
+    const noindex=status===404||!page.indexable||documents[page.id]?.seo.indexable===false;
+    if(noindex)res.set('X-Robots-Tag','noindex');
     const events=page.id==='/events'?pageEvents(await getEvents()):{};
-    res.status(status).type('html').send(buildPage(page, { document:documents[page.id],siteSettings:documents[siteSettingsId], catalogue, library, mode, portal,
-      analytics:analytics.available(req),contactKey: delivery?.siteKey, noindex: mode === 'preview', ...events }));
+    const html=buildPage(page,{document:documents[page.id],siteSettings:documents[siteSettingsId],catalogue,library,mode,portal,
+      analytics:analyticsEnabled,contactKey:delivery?.siteKey,noindex:mode==='preview',...events});
+    if(req.path==='/')homePages.set(analyticsEnabled,{id,html,noindex});
+    res.status(status).type('html').send(html);
   });
   app.use((error, req, res, next) => {
     if (res.headersSent) return next(error);

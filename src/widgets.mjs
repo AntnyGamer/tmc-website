@@ -48,8 +48,8 @@ function galleries(rows, variants) {
       picture(photo.photo, photo.altText, variants, { sizes: '(max-width: 640px) 85vw, 29vw' }) + '</a>' +
       (photo.caption ? '<figcaption>' + e(photo.caption) + '</figcaption>' : '') + '</figure>').join('') +
       '</div><h2>' + e(group[0].gallery) + '</h2>' + (group.length > 1 ?
-      '<div class="carousel-controls" data-carousel-controls><button type="button" data-step="-1" aria-label="Previous photo"><span aria-hidden="true">‹</span></button>' +
-      '<span role="status" aria-live="polite" data-counter>1 / ' + group.length + '</span><button type="button" data-step="1" aria-label="Next photo"><span aria-hidden="true">›</span></button></div>' : '') + '</article>').join('') +
+      '<div class="carousel-controls" data-carousel-controls><button type="button" data-step="-1" aria-label="Previous photo"></button>' +
+      '<span role="status" aria-live="polite" data-counter>1 / ' + group.length + '</span><button type="button" data-step="1" aria-label="Next photo"></button></div>' : '') + '</article>').join('') +
       '</div><p>And many more to come! <a href="/events">View upcoming and past events.</a></p>' +
       '<p>Media/Press contact: <a href="mailto:themoralcoalition@gmail.com">themoralcoalition@gmail.com</a></p>';
 }

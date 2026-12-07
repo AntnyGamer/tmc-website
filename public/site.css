@@ -99,3 +99,6 @@ body{margin:0;font:10px Arial,Helvetica,sans-serif}
   min-height:2.75rem;padding:.5rem .75rem;margin-block:.15rem;font:600 .95rem/1.25 instrument-sans,sans-serif;cursor:pointer}
 .analytics-options{display:block;position:relative;z-index:1;margin:.7rem auto}
 .analytics-panel a{text-decoration:underline;color:#382856}
+
+.carousel-controls button[data-step='-1']::before{content:'‹'}
+.carousel-controls button[data-step='1']::before{content:'›'}
