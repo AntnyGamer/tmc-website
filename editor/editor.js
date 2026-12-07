@@ -156,7 +156,7 @@ function updateCanvas() {
   newElements(main);
   const managedHeading=main.querySelector('[data-page-name]');
   if(managedHeading&&state.doc.page)managedHeading.textContent=state.doc.page.title;
-  main.classList.toggle('site-flow', main.classList.contains('managed-content') || Boolean(state.doc.order.length || state.doc.sections.length));
+  main.classList.toggle('site-flow', main.hasAttribute('data-site-flow') || main.classList.contains('managed-content') || Boolean(state.doc.order.length || state.doc.sections.length));
   if (state.doc.order.length || arrangedSections) {
     const ids = [...new Set([...state.doc.order, ...baselineSections, ...state.doc.sections.map(section => section.id)])];
     const anchor = !state.doc.order.length && main.querySelector(':scope > .blog-archive');

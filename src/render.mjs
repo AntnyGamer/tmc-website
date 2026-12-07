@@ -167,7 +167,11 @@ export function buildPage(page, options = {}) {
     const existing = new Set($('#comp-mukkyv651 h3').map((_,node) => $(node).text().trim().toLowerCase()).get());
     const past = options.past.filter(item => !existing.has(item.title.trim().toLowerCase()));
     const recaps = renderSlot('past',{ past });
-    if (recaps) $('#comp-mukkyv651').append(recaps);
+    const archive=$('#comp-mukkyv651');
+    if(recaps&&archive.length){
+      archive.after('<section class="site-event-history" data-live-recaps aria-label="More past events">'+recaps+'</section>');
+      $('main').addClass('site-flow').attr('data-site-flow','true');
+    }
   }
   updateNavigation($,options.catalogue,options.siteSettings);
   const customDesign=applySiteSettings($,options.siteSettings);
@@ -219,6 +223,7 @@ export function buildPage(page, options = {}) {
     'The website sends general page categories and event names. Form answers, verification tokens, and full URLs are excluded. '+
     'You can change your choice using Analytics preferences in the footer.</p></section>');
   const hero=$('main img[src="'+homeHero+'"]').filter((_,node)=>!$(node).is('[hidden]')).first();
+  if(page.id==='/')hero.attr('data-home-hero','true');
   const heroHints=page.id==='/'&&!options.canvas&&hero.length;
   const srcset=hero.attr('srcset');
   if(heroHints)hero.attr({'fetchpriority':'high',loading:'eager'});

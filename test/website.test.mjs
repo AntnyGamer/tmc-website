@@ -143,6 +143,8 @@ test('public events display both portal recaps and historic events with their or
     const $=load(await (await fetch(path)).text());
     assert.match($('main').text(),/A verified public recap/);
     assert.match($('main').text(),/The public recap\./);
+    assert.equal($('#comp-mukkyv651 + [data-live-recaps] article h3').first().text(),'A verified public recap');
+    assert.equal($('main').hasClass('site-flow'),true);
     assert.match($('main').text(),/A verified future public event/);
     assert.match($('main').text(),/Westmont Halloween Parade/);
     assert.match($('main').text(),/6:00 PM/);
