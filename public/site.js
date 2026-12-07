@@ -78,7 +78,7 @@ function ageAt(date) {
 }
 async function request(url, body) {
   const response = await fetch(url, {
-    method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' },
+    method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body), signal: AbortSignal.timeout(15000)
   });
   if (response.status !== 202) {

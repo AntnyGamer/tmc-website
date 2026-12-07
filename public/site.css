@@ -90,3 +90,12 @@ body{margin:0;font:10px Arial,Helvetica,sans-serif}
 [data-canvas] .editor-selected{outline:2px solid #1373e6!important;outline-offset:2px;position:relative}
 [data-canvas] .editor-hovered:not(.editor-selected){outline:1px dashed #1373e6;outline-offset:2px}
 .editor-resize{position:fixed;z-index:100000;width:15px;height:15px;border:2px solid white;border-radius:2px;background:#1373e6;cursor:nwse-resize;touch-action:none;padding:0}
+
+.analytics-panel{position:fixed;inset:auto 1rem 1rem;z-index:10;max-width:30rem;padding:1rem;margin-inline:auto;
+  background:#fff;color:#2d2d3d;border:1px solid #655193;border-radius:.5rem;font:400 1rem/1.5 instrument-sans,sans-serif;box-shadow:0 4px 20px #2d2d3d37}
+.analytics-panel p{margin:0 0 .6rem}
+.analytics-panel p[role=status]:empty{margin:0}
+.analytics-panel button,.analytics-options{background:#fff;color:#2d2d3d;border:1px solid #655193;border-radius:.3rem;
+  min-height:2.75rem;padding:.5rem .75rem;margin-block:.15rem;font:600 .95rem/1.25 instrument-sans,sans-serif;cursor:pointer}
+.analytics-options{display:block;position:relative;z-index:1;margin:.7rem auto}
+.analytics-panel a{text-decoration:underline;color:#382856}

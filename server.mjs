@@ -8,6 +8,7 @@ import { mediaLibrary,ownerFile,referencedUploads } from './src/media-library.mj
 import { contentStore } from './src/store.mjs';
 import { contactDelivery,contactWorker } from './src/contact-delivery.mjs';
 import { registerForms } from './src/forms.mjs';
+import { registerAnalytics } from './src/analytics.mjs';
 import { siteSettingsId } from './src/site-settings.mjs';
 import { livePage, pageCatalogue } from './src/pages.mjs';
 import { publicEvents, pageEvents } from './src/events.mjs';
@@ -27,7 +28,7 @@ const fonts = {
 
 const equal = (left, right) => timingSafeEqual(
   createHash('sha256').update(left).digest(), createHash('sha256').update(right).digest());
-export function createWebsite({ mode = 'preview', file = ':memory:', editorKey = '', previewKey = '', previewLocal = true, fetcher = fetch, delivery = null, uploadDirectory = file===':memory:'?null:join(dirname(resolve(file)),'uploads') } = {}) {
+export function createWebsite({ mode = 'preview', file = ':memory:', editorKey = '', previewKey = '', previewLocal = true, fetcher = fetch, delivery = null, analyticsSecret = '', analyticsFetcher = fetch, uploadDirectory = file===':memory:'?null:join(dirname(resolve(file)),'uploads') } = {}) {
   if (mode === 'production' && editorKey.length < 32) throw Error('Production requires a separate website editor service key');
   const app = express();
   const store=contentStore(file);
@@ -57,7 +58,8 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     next();
   });
   app.use(express.json({ limit: '512kb', strict: true }));
-  registerForms(app, { store, mode, origin: mode === 'production' ? contentOrigin : undefined, delivery });
+  const analytics=registerAnalytics(app,{mode,secret:analyticsSecret,receiptKey:editorKey,store,fetcher:analyticsFetcher});
+  registerForms(app, { store, mode, origin: mode === 'production' ? contentOrigin : undefined, delivery, trackContact:analytics.trackContact });
   registerEditor(app, { store, key: editorKey, allowLocal: mode === 'preview' && previewLocal, getEvents, library });
   app.get('/healthz', (_req, res) => res.type('text').send('ok\n'));
   app.use('/layout', express.static(localPath('content/styles/'), { fallthrough: false, index: false, maxAge: mode === 'production' ? '5m' : 0 }));
@@ -78,7 +80,7 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
   });
   app.get('/robots.txt', (_req, res) => res.type('text').send(mode === 'preview'
     ? 'User-agent: *\nDisallow: /\n'
-    : 'User-agent: *\nAllow: /\nDisallow: /_manage/\nSitemap: ' + contentOrigin + '/sitemap.xml\n'));
+    : 'User-agent: *\nAllow: /\nDisallow: /_manage/\nDisallow: /analytics/\nSitemap: ' + contentOrigin + '/sitemap.xml\n'));
   app.get('/sitemap.xml', (_req, res) => {
     const { documents } = store.published();
     const entries = [...pageCatalogue(seed,documents).paths.values()].filter(page=>page.indexable&&documents[page.id]?.seo.indexable!==false).map(page=>
@@ -100,7 +102,7 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     if(status===404||!page.indexable||documents[page.id]?.seo.indexable===false)res.set('X-Robots-Tag','noindex');
     const events=page.id==='/events'?pageEvents(await getEvents()):{};
     res.status(status).type('html').send(buildPage(page, { document:documents[page.id],siteSettings:documents[siteSettingsId], catalogue, library, mode, portal,
-      contactKey: delivery?.siteKey, noindex: mode === 'preview', ...events }));
+      analytics:analytics.available(req),contactKey: delivery?.siteKey, noindex: mode === 'preview', ...events }));
   });
   app.use((error, req, res, next) => {
     if (res.headersSent) return next(error);
@@ -122,6 +124,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   const delivery=mode==='production'?contactDelivery():null;
   const { app, store } = createWebsite({ mode, previewKey, previewLocal, delivery,
     editorKey: process.env.TMC_WEBSITE_EDITOR_KEY ?? '',
+    analyticsSecret: process.env.NODE_ENV==='production'?(process.env.TMC_GA4_API_SECRET ?? ''):'',
     file: process.env.TMC_WEBSITE_DATABASE || localPath('state/' + mode + '.sqlite')
   });
   const port = Number(process.env.PORT) || 4173;

@@ -18,7 +18,7 @@ const demo = z.strictObject({
   captcha: z.literal('')
 });
 
-export function registerForms(app, { store, mode, origin, delivery }) {
+export function registerForms(app, { store, mode, origin, delivery, trackContact }) {
   const attempts = new Map();
   function limited(ip, now) {
     if (attempts.size > 5000) for (const [key, set] of attempts) if (set.expires <= now) attempts.delete(key);
@@ -56,7 +56,8 @@ export function registerForms(app, { store, mode, origin, delivery }) {
     if (!preview && !store.hasSubmission(fingerprint) && !await delivery.verify(captcha,key).catch(() => false)) {
       return res.status(400).json({error:'Complete the security check and try again.'});
     }
-    store.receive(fingerprint,kind,fields);
+    const recorded=store.receive(fingerprint,kind,fields);
+    if(recorded&&kind==='contact')trackContact?.(req,res);
     return res.status(202).json({preview});
   };
   app.post('/submit/contact',handle(false));

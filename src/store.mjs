@@ -12,6 +12,8 @@ export function contentStore(file) {
     'CREATE TABLE IF NOT EXISTS submission (id TEXT PRIMARY KEY, kind TEXT NOT NULL, received_at TEXT NOT NULL, data TEXT NOT NULL);' +
     'CREATE TABLE IF NOT EXISTS contact_delivery (id TEXT PRIMARY KEY REFERENCES submission(id), attempts INTEGER NOT NULL DEFAULT 0, retry_at INTEGER NOT NULL DEFAULT 0, notified_at INTEGER);' +
     'CREATE TABLE IF NOT EXISTS uploaded_media (file TEXT PRIMARY KEY,name TEXT NOT NULL,kind TEXT NOT NULL,width INTEGER NOT NULL,height INTEGER NOT NULL,sizes TEXT NOT NULL,bytes INTEGER NOT NULL,alt TEXT NOT NULL,archived INTEGER NOT NULL DEFAULT 0);' +
+    'CREATE TABLE IF NOT EXISTS analytics_event (id TEXT PRIMARY KEY, expires INTEGER NOT NULL);' +
+    'CREATE INDEX IF NOT EXISTS analytics_event_expires ON analytics_event(expires);' +
     'INSERT OR IGNORE INTO publication (id,revision_id) VALUES(1,NULL);');
 
   const current = db.prepare('SELECT r.id, r.data FROM publication p LEFT JOIN revision r ON r.id=p.revision_id WHERE p.id=1');
@@ -37,6 +39,10 @@ export function contentStore(file) {
 
   const mediaData = item => item && ({...item,sizes:JSON.parse(item.sizes),archived:Boolean(item.archived)});
   return {
+    claimAnalyticsEvent(id,now) {
+      db.prepare('DELETE FROM analytics_event WHERE expires<=?').run(now);
+      return db.prepare('INSERT OR IGNORE INTO analytics_event(id,expires) VALUES(?,?)').run(id,now+86400_000).changes===1;
+    },
     mediaItem(file) { return mediaData(db.prepare('SELECT * FROM uploaded_media WHERE file=?').get(file)); },
     mediaList() { return db.prepare('SELECT * FROM uploaded_media ORDER BY archived,name').all().map(mediaData); },
     saveMedia({file,name,kind,width,height,sizes,bytes,alt}) {

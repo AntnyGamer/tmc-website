@@ -1,14 +1,18 @@
 import { createHash } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
-import { copyFile, mkdir, readFile, rename, stat } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
 import { pipeline } from 'node:stream/promises';
 import { Transform } from 'node:stream';
 import sharp from 'sharp';
+import { homeHero } from '../src/html.mjs';
 
 const media = new URL('../public/media/', import.meta.url);
 const manifest = JSON.parse(await readFile(new URL('../content/media.json', import.meta.url), 'utf8'));
 const archive = new URL('../../public-assets/', import.meta.url);
-const variants = {};
+const heroOnly=process.argv.includes('--hero-only');
+const index=new URL('variants.json',media);
+const variants=heroOnly?JSON.parse(await readFile(index,'utf8')):{};
+const heroName=homeHero.slice('/media/'.length);
 await mkdir(media, { recursive: true });
 
 async function digest(file) {
@@ -48,7 +52,7 @@ async function ensure(name, source) {
   const info = await sharp(raw).metadata();
   const { width, height } = info.autoOrient ?? info;
   const sizes = [];
-  for (const target of [360, 720, 1080, 1440]) {
+  for (const target of (name===heroName?[360,480,720,1080,1440]:[360,720,1080,1440])) {
     if (target >= width * .92) break;
     const variant = name + '.' + target + '.webp';
     const dest = new URL(variant, media);
@@ -58,7 +62,7 @@ async function ensure(name, source) {
   variants[name] = { width, height, sizes };
 }
 
-const entries = Object.entries(manifest);
+const entries=heroOnly?[[heroName,manifest[heroName]]]:Object.entries(manifest);
 let failures = 0;
 for (let start = 0; start < entries.length; start += 4) {
   for (const status of await Promise.allSettled(entries.slice(start, start + 4).map(([name, source]) => ensure(name, source)))) {
@@ -68,6 +72,10 @@ for (let start = 0; start < entries.length; start += 4) {
     }
   }
 }
-await import('node:fs/promises').then(({ writeFile }) => writeFile(new URL('variants.json', media), JSON.stringify(variants)));
+if(!failures){
+  const temporary=new URL('variants.json.tmp',media);
+  await writeFile(temporary,JSON.stringify(variants));
+  await rename(temporary,index);
+}
 console.log(entries.length - failures + '/' + entries.length + ' assets staged');
 if (failures) process.exitCode = 1;

@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { load } from 'cheerio';
-import { escape as e, json, picture } from './html.mjs';
+import { escape as e, homeHero, json, picture } from './html.mjs';
 import { renderSlot } from './widgets.mjs';
 import { applySiteSettings } from './site-settings.mjs';
+import { analyticsPath } from './analytics.mjs';
 import { emptyDocument } from './document.mjs';
 import { insertGenericPage,updateArticle,updateBlog,updateNavigation } from './site-content.mjs';
 
@@ -206,15 +207,33 @@ export function buildPage(page, options = {}) {
     });
     $('[srcset]').each((_,node)=>$(node).attr('srcset',$(node).attr('srcset').replaceAll('/uploads/',uploadBase+'/uploads/')));
   }
+  const analytics=options.analytics&&!options.canvas;
+  if(analytics)$('footer').first().append('<button type="button" class="analytics-options" data-analytics-options>Analytics preferences</button>');
+  const choicePanel=analytics?'<aside hidden class="analytics-panel" aria-label="Optional analytics" data-analytics-panel data-page="'+
+    analyticsPath(page)+'"><p>Allow optional analytics to help us understand how people use the site? See our <a href="/privacy-policy#analytics-privacy">Privacy Policy</a>.</p>'+
+    '<div><button type="button" data-choice="allow">Allow analytics</button> <button type="button" data-choice="decline">Decline analytics</button></div>'+
+    '<p role="status"></p></aside>':'';
+  if(analytics&&page.id==='/privacy-policy')$('main').append(
+    '<section id="analytics-privacy" class="site-user-section"><h2>Optional website analytics</h2>'+
+    '<p>If you allow analytics, a random browser identifier and a short-lived session cookie help us count page views and successful site interactions with Google Analytics. '+
+    'The website sends general page categories and event names. Form answers, verification tokens, and full URLs are excluded. '+
+    'You can change your choice using Analytics preferences in the footer.</p></section>');
+  const hero=$('main img[src="'+homeHero+'"]').filter((_,node)=>!$(node).is('[hidden]')).first();
+  const heroHints=page.id==='/'&&!options.canvas&&hero.length;
+  const srcset=hero.attr('srcset');
+  if(heroHints)hero.attr({'fetchpriority':'high',loading:'eager'});
+  const preload=heroHints?'<link rel="preload" as="image" fetchpriority="high"'+
+    (srcset?' imagesrcset="'+e(srcset)+'" imagesizes="'+e(hero.attr('sizes'))+'"':' href="'+homeHero+'"')+'>'+
+    '<link rel="preload" as="font" type="font/woff2" href="/fonts/gloock.woff2" crossorigin>':'';
   const script = options.canvas && !options.interactive ? '' : '<script src="' + canvasBase + '/site.js" defer></script>';
   const style=styles||customDesign?'<style>'+styles+'\n'+customDesign+'</style>':'';
   const frameFix = '<div id="SITE_CONTAINER">' + $('#main_MF').prop('outerHTML') + '</div>';
   const head = Object.entries(metadata).map(([name, value]) =>
     '<meta ' + (/^(og|article):/.test(name) ? 'property' : 'name') + '="' + e(name) + '" content="' + e(value) + '">').join('');
   return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
-    '<title>' + e(title) + '</title><link rel="canonical" href="' + e(page.canonical) + '">' + head +
+    preload + '<title>' + e(title) + '</title><link rel="canonical" href="' + e(page.canonical) + '">' + head +
     '<link rel="stylesheet" href="' + canvasBase + '/layout/' + (page.key??'home') + '.css"><link rel="stylesheet" href="' + canvasBase + '/site.css">' + style +
     (options.canvas || !schema.length ? '' : schema.map(block => '<script type="application/ld+json">' + json(block) + '</script>').join('')) +
     '</head><body class="responsive"' + (options.canvas ? ' data-canvas="true"' : '') + '><a class="site-skip" href="#' + e($('main').first().attr('id')) + '">Skip to content</a>' +
-    frameFix + script + '</body></html>';
+    frameFix + choicePanel + script + (analytics?'<script src="/analytics.js" defer></script>':'') + '</body></html>';
 }
