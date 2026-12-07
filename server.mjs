@@ -1,0 +1,122 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import express from 'express';
+import compression from 'compression';
+import { buildPage, seed, media } from './src/render.mjs';
+import { contentStore } from './src/store.mjs';
+import { contactDelivery,contactWorker } from './src/contact-delivery.mjs';
+import { registerForms } from './src/forms.mjs';
+import { publicEvents } from './src/events.mjs';
+import { registerEditor } from './src/editor-routes.mjs';
+import { escape } from './src/html.mjs';
+
+const home = new URL('./', import.meta.url);
+const localPath = path => fileURLToPath(new URL(path, home));
+const portal = 'https://portal.themoralcoalition.org';
+const contentOrigin = 'https://www.themoralcoalition.org';
+const redirectMap = new Map(seed.redirects);
+const fonts = {
+  'gloock.woff2': '@fontsource/gloock/files/gloock-latin-400-normal.woff2',
+  'instrument-sans.woff2': '@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2',
+  'instrument-sans-italic.woff2': '@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-italic.woff2',
+  'ibm-plex-sans.woff2': '@fontsource-variable/ibm-plex-sans/files/ibm-plex-sans-latin-wght-normal.woff2'
+};
+
+const equal = (left, right) => timingSafeEqual(
+  createHash('sha256').update(left).digest(), createHash('sha256').update(right).digest());
+export function createWebsite({ mode = 'preview', file = ':memory:', editorKey = '', previewKey = '', previewLocal = true, fetcher = fetch, delivery = null } = {}) {
+  if (mode === 'production' && editorKey.length < 32) throw Error('Production requires a separate website editor service key');
+  const app = express();
+  const store = contentStore(file);
+  const getEvents = publicEvents(fetcher);
+  app.disable('x-powered-by');
+  app.set('trust proxy', 'loopback');
+  app.use(compression());
+  app.use((req, res, next) => {
+    res.set({
+      'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin',
+      'Permissions-Policy': 'camera=(), microphone=(), geolocation=()', 'X-Frame-Options': 'DENY',
+      'Content-Security-Policy': "default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: " +
+        portal + "; font-src 'self'; media-src 'self'; connect-src 'self' https://challenges.cloudflare.com " + portal +
+        "; frame-src https://www.youtube-nocookie.com https://challenges.cloudflare.com"
+    });
+    if (mode === 'preview') {
+      res.set('X-Robots-Tag', 'noindex, nofollow');
+      res.set('Cache-Control', 'no-store');
+      if (previewKey && !req.path.startsWith('/_manage/') && req.path !== '/healthz') {
+        const credentials = Buffer.from((req.get('authorization') || '').replace(/^Basic /, ''), 'base64').toString('utf8');
+        if (!equal(credentials, 'preview:' + previewKey)) {
+          return res.set('WWW-Authenticate', 'Basic realm="TMC website preview", charset="UTF-8"').sendStatus(401);
+        }
+      }
+    }
+    next();
+  });
+  app.use(express.json({ limit: '512kb', strict: true }));
+  registerForms(app, { store, mode, origin: mode === 'production' ? contentOrigin : undefined, delivery });
+  registerEditor(app, { store, key: editorKey, allowLocal: mode === 'preview' && previewLocal });
+  app.get('/healthz', (_req, res) => res.type('text').send('ok\n'));
+  app.use('/layout', express.static(localPath('content/styles/'), { fallthrough: false, index: false, maxAge: mode === 'production' ? '5m' : 0 }));
+  app.get('/fonts/:name', (req, res) => {
+    if (!Object.hasOwn(fonts, req.params.name)) return res.sendStatus(404);
+    return res.type('woff2').sendFile(fonts[req.params.name], { root: localPath('node_modules/'), maxAge: '1d' });
+  });
+  app.get('/favicon.ico', (_req, res) => res.redirect(302, '/media/341bf8_5da41766a9864e7c8802bc6522c5ac0f~mv2.png'));
+  app.use(express.static(localPath('public/'), { index: false, redirect: false, maxAge: mode === 'production' ? '5m' : 0 }));
+  app.get('/robots.txt', (_req, res) => res.type('text').send(mode === 'preview'
+    ? 'User-agent: *\nDisallow: /\n'
+    : 'User-agent: *\nAllow: /\nDisallow: /_manage/\nSitemap: ' + contentOrigin + '/sitemap.xml\n'));
+  app.get('/sitemap.xml', (_req, res) => {
+    const { documents } = store.published();
+    const entries = Object.values(seed.pages).filter(page => page.indexable && documents[page.path]?.seo.indexable !== false).map(page =>
+      '<url><loc>' + escape(contentOrigin + page.path) + '</loc>' + (page.lastmod ? '<lastmod>' + escape(page.lastmod) + '</lastmod>' : '') + '</url>');
+    res.type('application/xml').send('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + entries.join('') + '</urlset>');
+  });
+  app.get(/.*/, async (req, res) => {
+    const path = req.path === '/' ? '/' : req.path.replace(/\/+$/, '');
+    const destination = redirectMap.get(path);
+    if (destination) return res.redirect(301, destination);
+    if (req.path !== path && Object.hasOwn(seed.pages, path)) return res.redirect(301, path);
+    const page = Object.hasOwn(seed.pages, path) ? seed.pages[path] : seed.pages['/error404'];
+    const status = page.path === '/error404' ? 404 : 200;
+    const { documents } = store.published();
+    if (status === 404 || documents[page.path]?.seo.indexable === false) res.set('X-Robots-Tag', 'noindex');
+    const publicRows = path === '/events' ? await getEvents() : [];
+    const upcoming = publicRows.filter(event => new Date(event.end) >= new Date()).sort((a, b) => a.start.localeCompare(b.start));
+    const past = publicRows.filter(event => new Date(event.end) < new Date()).sort((a, b) => b.start.localeCompare(a.start));
+    res.status(status).type('html').send(buildPage(page, { document: documents[page.path], mode, portal, contactKey:delivery?.siteKey, noindex: mode === 'preview', upcoming, past }));
+  });
+  app.use((error, req, res, next) => {
+    if (res.headersSent) return next(error);
+    const guessed = Number(error.status);
+    const status = guessed >= 400 && guessed < 500 ? guessed : 500;
+    if (status === 500) console.error('Website request failed:', error.name, error.code ?? '');
+    if (req.path.startsWith('/_manage/') || req.path.startsWith('/submit/')) {
+      return res.status(status).json({ error: status === 500 ? 'The request could not be completed.' : error.message });
+    }
+    return res.sendStatus(status);
+  });
+  return { app, store };
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
+  const mode = process.env.TMC_WEBSITE_MODE === 'production' ? 'production' : 'preview';
+  const previewKey = process.env.TMC_WEBSITE_PREVIEW_PASSWORD ?? '';
+  const previewLocal = !previewKey && process.env.TMC_WEBSITE_MANAGED !== 'true';
+  const delivery=mode==='production'?contactDelivery():null;
+  const { app, store } = createWebsite({ mode, previewKey, previewLocal, delivery,
+    editorKey: process.env.TMC_WEBSITE_EDITOR_KEY ?? '',
+    file: process.env.TMC_WEBSITE_DATABASE || localPath('state/' + mode + '.sqlite')
+  });
+  const port = Number(process.env.PORT) || 4173;
+  const server = app.listen(port, '127.0.0.1', () => console.log('TMC website (' + mode + ') at http://127.0.0.1:' + port));
+  const deliver=contactWorker(store,delivery);
+  const notifications=delivery?setInterval(()=>deliver().catch(error=>console.error('Contact worker:',error.name)),15000):null;
+  async function shutdown() {
+    if(notifications)clearInterval(notifications);
+    server.close(() => { store.close(); process.exit(0); });
+  }
+  process.on('SIGTERM', shutdown);
+  process.on('SIGINT', shutdown);
+}

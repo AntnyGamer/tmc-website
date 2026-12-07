@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Website Management · TMC Portal</title>
+  <link rel="stylesheet" href="./editor.css">
+  <script src="./sortable.js" defer></script>
+  <script src="./editor.js" defer></script>
+</head>
+<body>
+  <header>
+    <div class="heading"><h1>Website Management</h1><p id="status" role="status" aria-live="polite">Loading pages…</p></div>
+    <div class="toolbar" aria-label="Editor toolbar">
+      <label>Page <select id="page"></select></label>
+      <label>Viewport <select id="viewport"><option value="desktop">Desktop</option><option value="tablet">Tablet</option><option value="mobile">Mobile</option></select></label>
+      <label>Width <input id="viewport-width" type="number" min="320" max="1920" step="1" value="1440" inputmode="numeric"></label>
+      <button type="button" id="undo" aria-label="Undo" title="Undo (Ctrl+Z)">↶</button>
+      <button type="button" id="redo" aria-label="Redo" title="Redo (Ctrl+Shift+Z)">↷</button>
+      <button type="button" id="preview" aria-pressed="false">Preview</button>
+      <button type="button" id="save">Save draft</button>
+      <button type="button" id="publish" class="primary">Publish</button>
+    </div>
+  </header>
+  <main class="workspace">
+    <aside aria-label="Page structure">
+      <details open>
+        <summary>Page structure</summary>
+        <div class="inline actions"><button type="button" id="section-add">Add section</button></div>
+        <ol id="sections" aria-label="Sections"></ol>
+        <div class="inline actions"><button type="button" id="move-up">Move up</button><button type="button" id="move-down">Move down</button></div>
+        <div id="layers" class="layers" aria-label="Components"></div>
+      </details>
+      <details><summary>Publishing history</summary><div class="actions"><button id="history-refresh" type="button">Refresh history</button><ul id="history"></ul></div></details>
+      <details><summary>Content tools</summary><div class="actions"><button id="discard" type="button">Discard draft</button> <a href="./export">Export content</a></div></details>
+    </aside>
+    <div class="stage" id="stage">
+      <div id="canvas-holder" class="canvas-holder" data-view="desktop"><iframe id="canvas" title="Website canvas" sandbox="allow-same-origin allow-scripts"></iframe></div>
+      <span id="resize-hint" class="visually-hidden">Use arrow keys to resize by 10 pixels. Use Shift and an arrow key to resize by 25 pixels.</span>
+    </div>
+    <aside aria-label="Editor properties">
+      <details open><summary>Component properties</summary>
+        <div class="fields">
+          <p id="selection">Select an element on the canvas.</p>
+          <label id="text-field" hidden>Text <textarea id="text" rows="4"></textarea></label>
+          <label id="url-field" hidden>Link <input id="url" type="text"></label>
+          <label id="image-field" hidden>Image <select id="image"></select></label>
+          <label id="alt-field" hidden>Alternative text <input id="alt" type="text"></label>
+          <div class="inline" id="component-actions" hidden><button type="button" id="parent">Select parent</button><button type="button" id="delete">Remove</button></div>
+          <div class="inline" id="block-tools" hidden><label>Component <select id="block-type"><option value="heading">Heading</option><option value="paragraph">Paragraph</option><option value="link">Link</option><option value="image">Image</option></select></label><button type="button" id="block-add">Add</button></div>
+        </div>
+      </details>
+      <details id="styles-panel" open><summary>Responsive appearance</summary>
+        <div class="fields" id="styles"></div>
+      </details>
+      <details><summary>Search settings</summary>
+        <div class="fields"><label>Page title<input id="seo-title" type="text" maxlength="180"></label>
+        <label>Description<textarea id="seo-description" rows="3" maxlength="450"></textarea></label>
+        <label class="inline"><input type="checkbox" id="seo-indexable"> Include in search results</label></div>
+      </details>
+    </aside>
+  </main>
+</body>
+</html>

@@ -1,0 +1,115 @@
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { after, before, test } from 'node:test';
+import { load } from 'cheerio';
+import { createWebsite } from '../server.mjs';
+import { contentStore } from '../src/store.mjs';
+import { emptyDocument } from '../src/document.mjs';
+import { seed } from '../src/render.mjs';
+
+let server, host, store;
+const eventFeed = async () => Response.json({ items: [] });
+before(async () => {
+  const website = createWebsite({ fetcher:eventFeed });
+  store = website.store;
+  server = website.app.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  host = 'http://127.0.0.1:' + server.address().port;
+});
+after(async () => {
+  if (server) await new Promise(resolve => server.close(resolve));
+  store?.close();
+});
+
+const get = async path => await fetch(host + path);
+const post = (path, body, from = host) => fetch(host + path,{
+  method:'POST', headers:{'Content-Type':'application/json',Origin:from}, body:JSON.stringify(body)
+});
+test('32 public URLs have local HTML, controls and canonical metadata', async () => {
+  let count=0;
+  for (const [path,meta] of Object.entries(seed.pages)) {
+    if (path==='/error404') continue;
+    const response = await get(path);
+    assert.equal(response.status,200,path);
+    assert.equal(response.headers.get('x-robots-tag'),'noindex, nofollow');
+    const $ = load(await response.text());
+    assert.equal($('title').text(),meta.title);
+    assert.ok($('main').text().trim().length > 80,path);
+    assert.ok($('main h1').text().trim(),path);
+    assert.equal($('link[rel="canonical"]').attr('href'),meta.canonical);
+    assert.ok(!$('[src*=".wixstatic.com"],[src*=".parastorage.com"],[src*=".wix.com"]').length,path);
+    count++;
+  }
+  assert.equal(count,32);
+  assert.equal((await get('/missing-route')).status,404);
+  assert.equal((await get('/error404')).status,404);
+});
+
+test('articles, categories, redirects, sitemap and GoFundMe retain their public URLs',async()=>{
+  const sitemap = await (await get('/sitemap.xml')).text();
+  for (const item of seed.posts) {
+    assert.match(sitemap,new RegExp('/blog/post/' + item.slug));
+    const article=load(await (await get('/blog/post/' + item.slug)).text());
+    assert.equal(article('h1').text().trim(),item.title);
+  }
+  for (const [from,to] of seed.redirects) {
+    const moved=await fetch(host+from,{redirect:'manual'});
+    assert.equal(moved.status,301,from);
+    assert.equal(moved.headers.get('location'),to,from);
+  }
+  const $=load(await (await get('/')).text());
+  assert.ok($('a[href="https://www.gofundme.com/f/support-the-moral-coalitions-mission"]').length >= 2);
+});
+
+test('draft isolation, version checks, atomic publish and rollback',async()=>{
+  const initial = load(await (await get('/')).text());
+  const id = initial('main h1').attr('data-component');
+  const doc=emptyDocument();
+  doc.changes[id]={text:'Preview draft <strong>literal text</strong>',styles:{mobile:{width:'85%'}}};
+  const request={path:'/',version:0,document:doc};
+  assert.equal((await post('/_manage/draft',request,'https://example.test')).status,403);
+  assert.equal((await post('/_manage/draft',request)).status,200);
+  assert.equal((await post('/_manage/draft',request)).status,409);
+  assert.doesNotMatch(await (await get('/')).text(),/Preview draft/);
+  const canvas=await get('/_manage/canvas?path=%2F');
+  assert.match(await canvas.text(),/Preview draft &lt;strong&gt;literal text&lt;\/strong&gt;/);
+  assert.equal((await post('/_manage/publish',{path:'/',version:0,revision:0})).status,409);
+  const first=await (await post('/_manage/publish',{path:'/',version:1,revision:0})).json();
+  assert.ok(first.id > 0);
+  assert.match(await (await get('/')).text(),/Preview draft/);
+  const restored=await (await post('/_manage/restore',{version:first.id,revision:0})).json();
+  assert.ok(restored.id > first.id);
+  assert.doesNotMatch(await (await get('/')).text(),/Preview draft/);
+  assert.equal((await (await get('/_manage/history')).json()).length,2);
+});
+
+test('production management requires server credentials and includes no preview state',async()=>{
+  const production=createWebsite({mode:'production',editorKey:'integration-secret-for-testing-0123456789',fetcher:eventFeed});
+  const productionServer=production.app.listen(0,'127.0.0.1');
+  await once(productionServer,'listening');
+  try {
+    const url='http://127.0.0.1:'+productionServer.address().port;
+    assert.equal((await fetch(url+'/_manage/draft?path=%2F')).status,404);
+    assert.equal((await fetch(url+'/_manage/draft?path=%2F',{headers:{Authorization:'Bearer incorrect','X-TMC-Actor':'11'}})).status,404);
+    assert.equal((await fetch(url+'/_manage/draft?path=%2F',{headers:{Authorization:'Bearer integration-secret-for-testing-0123456789','X-TMC-Actor':'11'}})).status,200);
+    assert.equal((await fetch(url+'/')).headers.get('x-robots-tag'),null);
+    assert.equal((await fetch(url+'/submit/contact',{method:'POST'})).status,503);
+  } finally {
+    await new Promise(resolve=>productionServer.close(resolve));
+    production.store.close();
+  }
+});
+
+test('synthetic forms reject invalid values and never use a live delivery service',async()=>{
+  const body={key:'02b2c5a0-944d-4d9b-8c0c-600e7f8a98dc',firstName:'Sample',lastName:'Applicant',email:'sample@example.test',inquiry:'Volunteer',message:'Sample form text',website:''};
+  assert.equal((await post('/submit/contact',{...body,email:'bad'})).status,400);
+  assert.equal((await post('/submit/contact',{...body,website:'spam'})).status,400);
+  assert.equal((await post('/submit/contact',body,'https://example.test')).status,403);
+  assert.equal((await post('/submit/contact',body)).status,202);
+  assert.equal((await post('/submit/contact',body)).status,202);
+  const db=contentStore(':memory:');
+  try{
+    assert.equal(db.receive(body.key,'test',body),true);
+    assert.equal(db.receive(body.key,'test',body),false);
+  }finally{db.close();}
+});

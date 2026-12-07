@@ -1,0 +1,472 @@
+'use strict';
+
+const $ = id => document.getElementById(id);
+const widths = { desktop: 1440, tablet: 768, mobile: 390 };
+const styleFields = [
+  ['width','Width','320px, 75%, auto'],['height','Height','240px, auto'],['minWidth','Min width','0, 220px'],
+  ['maxWidth','Max width','100%, 800px'],['minHeight','Min height','0, 160px'],['maxHeight','Max height','600px, auto'],
+  ['margin','Margin','16px'],['padding','Padding','16px'],['gap','Gap','12px'],['borderRadius','Corners','10px'],
+  ['textAlign','Text alignment',['start','center','end']],['fontFamily','Font',['inherit','gloock','instrument-sans']],
+  ['fontSize','Font size','22px'],['fontWeight','Weight',['400','500','600','700']],
+  ['lineHeight','Line height','1.5'],['letterSpacing','Letter spacing','1px'],['color','Text color','#2d2d3d'],
+  ['backgroundColor','Background','#f8f7fa'],['opacity','Opacity','0 to 1'],['alignSelf','Align',['start','center','end','stretch']],
+  ['justifySelf','Justify',['start','center','end','stretch']],['objectFit','Image fit',['cover','contain','fill','scale-down']],
+  ['aspectRatio','Aspect ratio',['auto','1 / 1','4 / 3','16 / 9','3 / 2']],['hidden','Visibility',['show','hide']]
+];
+const cssName = name => name.replace(/[A-Z]/g, c => '-' + c.toLowerCase());
+const state = { path:'/', doc:null, version:0, revision:0, pages:[], media:[], selected:null, history:[], redo:[], saved:'', dirty:false, view:'desktop', preview:false, busy:false };
+let canvasStyle, resizeHandle, hover, baseline, canvasDoc, sectionSortable;
+
+const toJson = JSON.stringify;
+const key = name => './' + name;
+const setStatus = (value, error = false) => { $('status').textContent = value; $('status').classList.toggle('error', error); };
+const withPath = (name, path = state.path) => name + '?path=' + encodeURIComponent(path);
+const change = () => { state.dirty = state.saved !== toJson(state.doc); $('undo').disabled = !state.history.length; $('redo').disabled = !state.redo.length; };
+function edit(mutator) {
+  const before = toJson(state.doc);
+  mutator();
+  if (before === toJson(state.doc)) return;
+  state.history.push(before);
+  if (state.history.length > 80) state.history.shift();
+  state.redo.length = 0;
+  change();
+  updateCanvas();
+  setStatus('Unsaved changes');
+}
+function travel(from, to) {
+  if (!from.length) return;
+  to.push(toJson(state.doc));
+  state.doc = JSON.parse(from.pop());
+  change();
+  updateCanvas();
+  setStatus(state.dirty ? 'Unsaved changes' : 'Draft up to date');
+}
+async function request(name, data) {
+  const response = await fetch(key(name), data ? {
+    method:'POST', headers:{'Content-Type':'application/json'}, body:toJson(data), signal:AbortSignal.timeout(15000)
+  } : {signal:AbortSignal.timeout(15000)});
+  if (!response.ok) {
+    const detail = await response.json().catch(() => null);
+    throw Error(detail?.error || 'Website editor request failed (' + response.status + ').');
+  }
+  return response.json();
+}
+async function task(fn) {
+  if (state.busy) return;
+  state.busy = true;
+  try { await fn(); } catch (error) { setStatus(error.message, true); }
+  finally { state.busy = false; }
+}
+const option = (label, value = label) => new Option(label, value);
+const button = (label, action) => {
+  const node = document.createElement('button');
+  node.type = 'button'; node.textContent = label; node.addEventListener('click', action);
+  return node;
+};
+const nodeFor = id => id ? canvasDoc?.querySelector('[data-component="' + CSS.escape(id) + '"]') : null;
+const editable = node => (node.matches('h1,h2,h3,h4,p,a,.site-user-section') && !node.querySelector('a,img,svg')) || node.matches('.site-user-section');
+const target = node => node.matches('.site-user-section') ? node.querySelector('h2') : node;
+const labelFor = node => node.matches('section') ? node.querySelector('h1,h2,h3')?.textContent.trim() || 'Section' :
+  node.matches('img') ? node.alt || 'Image' : node.matches('div') ? 'Layout group' : node.textContent.trim() || node.tagName.toLowerCase();
+const mediaUrl = name => new URL('./assets/media/' + name, location.href).href;
+const getPatch = () => state.doc.changes[state.selected] ??= {};
+
+function setupViewport(view, value = widths[view]) {
+  state.view = view;
+  const width = Math.min(1920, Math.max(320, Number(value) || widths[view]));
+  $('viewport').value = view;
+  $('viewport-width').value = String(width);
+  $('canvas-holder').style.width = width + 'px';
+  $('canvas-holder').dataset.view = view;
+  showProperties();
+}
+function positionHandle() {
+  const node = nodeFor(state.selected);
+  if (!resizeHandle || !node || state.preview || !['DIV','SECTION','IMG','A','P','H1','H2','H3','H4'].includes(node.tagName)) {
+    if (resizeHandle) resizeHandle.hidden = true;
+    return;
+  }
+  const box = node.getBoundingClientRect();
+  resizeHandle.hidden = box.width < 10 || box.bottom < 8 || box.right < 8 || box.top > canvasDoc.defaultView.innerHeight;
+  resizeHandle.style.left = Math.max(0, box.right - 7) + 'px';
+  resizeHandle.style.top = Math.max(0, box.bottom - 7) + 'px';
+}
+function select(id, scroll = false) {
+  state.selected = nodeFor(id) ? id : null;
+  canvasDoc?.querySelector('.editor-selected')?.classList.remove('editor-selected');
+  const node = nodeFor(state.selected);
+  if (node && !state.preview) {
+    node.classList.add('editor-selected');
+    if (scroll) node.scrollIntoView({block:'nearest',inline:'nearest'});
+  }
+  positionHandle();
+  showProperties();
+  for (const control of document.querySelectorAll('[data-select]')) control.setAttribute('aria-pressed', String(control.dataset.select === state.selected));
+}
+function declared(node) {
+  if (node.dataset.component.startsWith('new-')) return node.dataset.originalText;
+  return baseline.get(node.dataset.component)?.text ?? node.textContent;
+}
+function appearanceRules() {
+  const media = {desktop:'',tablet:'(max-width:1023px)',mobile:'(max-width:600px)'};
+  return Object.entries(media).map(([view, condition]) => {
+    const rules = Object.entries(state.doc.changes).map(([id, patch]) => {
+      const values = Object.entries(patch.styles?.[view] ?? {}).map(([name, raw]) => {
+        if (name === 'hidden') return raw ? 'display:none!important' : 'display:revert-layer!important';
+        if (!/^[-#\/.% \w]+$/.test(String(raw))) return '';
+        return cssName(name) + ':' + raw + '!important';
+      });
+      return values.length ? '[data-component="' + CSS.escape(id) + '"]{' + values.join(';') + '}' : '';
+    }).join('\n');
+    return condition ? '@media ' + condition + '{' + rules + '}' : rules;
+  }).join('\n');
+}
+function newElements(main) {
+  for (const node of main.querySelectorAll('.site-user-section')) node.remove();
+  for (const section of state.doc.sections) {
+    const make = (tag, text = '') => {
+      const node = canvasDoc.createElement(tag); node.textContent = text; return node;
+    };
+    const panel = make('section');
+    Object.assign(panel.dataset, {component:section.id,pageSection:section.id,originalText:section.title});
+    panel.className = 'site-user-section';
+    panel.append(make('h2', section.title));
+    for (const block of section.blocks) {
+      const node = make({paragraph:'p',heading:'h3',link:'a',image:'img'}[block.type], block.text);
+      Object.assign(node.dataset, {component:block.id,originalText:block.text ?? ''});
+      if (block.href) node.setAttribute('href', block.href);
+      if (block.src) { node.src = mediaUrl(block.src.slice(7)); node.alt = block.alt; node.dataset.mediaSource = block.src; }
+      panel.append(node);
+    }
+    main.append(panel);
+  }
+}
+function updateCanvas() {
+  const main = canvasDoc?.querySelector('main');
+  if (!main || !state.doc || !baseline) return;
+  newElements(main);
+  const ids = [...new Set([...state.doc.order, ...baseline.keys(), ...state.doc.sections.map(section => section.id)])];
+  if (state.doc.order.length || state.doc.sections.length) {
+    main.classList.add('site-flow');
+    for (const id of ids) {
+      const node = nodeFor(id);
+      if (node?.parentElement === main && node.dataset.pageSection) main.append(node);
+    }
+  } else main.classList.remove('site-flow');
+  for (const node of main.querySelectorAll('[data-component]')) {
+    const previous = baseline.get(node.dataset.component);
+    const patch = state.doc.changes[node.dataset.component] || {};
+    node.hidden = Boolean(patch.removed) && !node.matches('h1');
+    if (editable(node)) {
+      const text = target(node);
+      const restored = declared(node);
+      const original = previous?.html;
+      if (patch.text !== undefined && text.textContent !== patch.text) text.textContent = patch.text;
+      else if (patch.text === undefined && original !== undefined && text.innerHTML !== original) text.innerHTML = original;
+      else if (patch.text === undefined && original === undefined && text.textContent !== restored) text.textContent = restored;
+    }
+    if (node.matches('a')) node.setAttribute('href', patch.href ?? previous?.href ?? node.getAttribute('href') ?? '#');
+    if (node.matches('img')) {
+      const src = patch.src ? mediaUrl(patch.src.slice(7)) : previous?.src;
+      if (src && node.getAttribute('src') !== src) node.setAttribute('src', src);
+      if (patch.src) node.removeAttribute('srcset');
+      else if (previous?.srcset) node.setAttribute('srcset', previous.srcset);
+      node.alt = patch.alt ?? previous?.alt ?? node.alt;
+    }
+  }
+  canvasStyle.textContent = appearanceRules();
+  if ($('seo-title') !== document.activeElement) $('seo-title').value = state.doc.seo.title ?? '';
+  if ($('seo-description') !== document.activeElement) $('seo-description').value = state.doc.seo.description ?? '';
+  $('seo-indexable').checked = state.doc.seo.indexable !== false;
+  showTree();
+  select(state.selected);
+}
+function sections() {
+  return [...(canvasDoc?.querySelectorAll('main > [data-page-section]:not([hidden])') ?? [])];
+}
+function showTree() {
+  const buttons = $('sections');
+  buttons.replaceChildren();
+  for (const section of sections()) {
+    const id = section.dataset.pageSection;
+    const row = document.createElement('li');
+    row.dataset.id = id;
+    const grip = document.createElement('span');
+    grip.className = 'sort-handle'; grip.textContent = '⠿'; grip.setAttribute('aria-hidden','true');
+    const choose = button(labelFor(section), () => select(id, true)); choose.dataset.select = id;
+    row.append(grip, choose); buttons.append(row);
+  }
+  const layerBox = $('layers');
+  layerBox.replaceChildren();
+  const section = nodeFor(state.selected)?.closest('[data-page-section]') || sections()[0];
+  for (const node of section?.querySelectorAll('[data-component]:not([hidden])') ?? []) {
+    if (node.closest('[hidden]')) continue;
+    const choose = button(labelFor(node), () => select(node.dataset.component, true));
+    choose.dataset.select = node.dataset.component;
+    choose.title = labelFor(node);
+    layerBox.append(choose);
+  }
+}
+function showProperties() {
+  const node = nodeFor(state.selected);
+  const patch = node ? state.doc.changes[state.selected] || {} : {};
+  $('selection').textContent = node ? labelFor(node).slice(0,140) : 'Select an element on the canvas.';
+  $('text-field').hidden = !node || !editable(node);
+  $('url-field').hidden = !node?.matches('a');
+  $('image-field').hidden = $('alt-field').hidden = !node?.matches('img');
+  $('component-actions').hidden = !node;
+  $('parent').disabled = !node?.parentElement.closest('[data-component]');
+  $('delete').disabled = node?.matches('h1') ?? true;
+  $('block-tools').hidden = !node?.closest('.site-user-section');
+  $('styles-panel').hidden = !node;
+  if (!node) return;
+  if (document.activeElement !== $('text')) $('text').value = patch.text ?? (editable(node) ? target(node).textContent : '');
+  $('url').value = patch.href ?? node.getAttribute('href') ?? '';
+  $('alt').value = patch.alt ?? node.getAttribute('alt') ?? '';
+  $('image').value = patch.src ?? node.dataset.mediaSource ?? '';
+  const fields = $('styles');
+  fields.replaceChildren();
+  const message = document.createElement('p');
+  message.textContent = state.view[0].toUpperCase() + state.view.slice(1) + ' settings. Empty fields inherit the page style.';
+  fields.append(message);
+  for (const [name, title, control] of styleFields) {
+    const label = document.createElement('label'); label.textContent = title;
+    const input = document.createElement(Array.isArray(control) ? 'select' : 'input');
+    let value = patch.styles?.[state.view]?.[name];
+    if (name === 'hidden' && typeof value === 'boolean') value = value ? 'hide' : 'show';
+    if (Array.isArray(control)) input.append(option('Inherit',''), ...control.map(item => option(item)));
+    else { input.placeholder = control; input.maxLength = 20; }
+    input.value = value ?? '';
+    input.addEventListener('change', () => {
+      const value = input.value.trim();
+      if (value && !/^[-#\/.% \w]+$/.test(value)) { setStatus('Enter a valid value for ' + title.toLowerCase() + '.',true); return; }
+      edit(() => {
+        const styles = (getPatch().styles ??= {});
+        const overrides = (styles[state.view] ??= {});
+        if (!value) delete overrides[name];
+        else if (name === 'hidden') overrides[name] = value === 'hide';
+        else if (name === 'lineHeight' || name === 'opacity') overrides[name] = Number(value);
+        else overrides[name] = value;
+      });
+    });
+    label.append(input); fields.append(label);
+  }
+  const reset = button('Reset this viewport', () => edit(() => { if (getPatch().styles) delete getPatch().styles[state.view]; }));
+  reset.className = 'inline'; fields.append(reset);
+}
+function resize(node, width, height) {
+  edit(() => {
+    const styles = (getPatch().styles ??= {});
+    const view = (styles[state.view] ??= {});
+    view.width = Math.max(24,Math.min(node.parentElement.clientWidth,Math.round(width / 8) * 8)) + 'px';
+    if (!view.aspectRatio || view.aspectRatio === 'auto') view.height = Math.max(24,Math.min(2000,Math.round(height / 8) * 8)) + 'px';
+  });
+}
+function bindCanvas() {
+  canvasDoc = $('canvas').contentDocument;
+  const doc = canvasDoc;
+  const main = doc?.querySelector('main');
+  if (!main) { setStatus('Canvas could not load.', true); return; }
+  baseline = new Map([...main.querySelectorAll('[data-component]')].map(node => {
+    const src = node.getAttribute('src');
+    if (src?.includes('/media/')) node.dataset.mediaSource = '/media/' + src.split('/media/').at(-1);
+    return [node.dataset.component, { text:node.textContent, html:target(node).innerHTML, href:node.getAttribute('href'), src, srcset:node.getAttribute('srcset'), alt:node.getAttribute('alt') }];
+  }));
+  canvasStyle = doc.createElement('style'); doc.head.append(canvasStyle);
+  resizeHandle = doc.createElement('button');
+  resizeHandle.type='button'; resizeHandle.className='editor-resize'; resizeHandle.hidden=true;
+  resizeHandle.setAttribute('aria-label','Resize selected component'); resizeHandle.setAttribute('aria-describedby','canvas-resize-hint');
+  const hint = doc.createElement('div'); hint.id='canvas-resize-hint'; hint.hidden=true; hint.textContent=$('resize-hint').textContent;
+  doc.body.append(resizeHandle,hint);
+  resizeHandle.addEventListener('pointerdown', event => {
+    if (event.button !== 0) return;
+    event.stopPropagation(); event.preventDefault();
+    const node = nodeFor(state.selected);
+    if (!node) return;
+    const box = node.getBoundingClientRect();
+    const start = [event.clientX,event.clientY];
+    const dimensions = (x,y) => [box.width+x-start[0],box.height+y-start[1]];
+    const inline = [node.style.width,node.style.height];
+    let cancelled = false;
+    resizeHandle.setPointerCapture(event.pointerId);
+    const move = e => {
+      const [width,height] = dimensions(e.clientX,e.clientY);
+      node.style.width = Math.min(node.parentElement.clientWidth,Math.max(24,width)) + 'px';
+      node.style.height = Math.max(24,height) + 'px';
+      positionHandle();
+    };
+    function cleanup() {
+      resizeHandle.removeEventListener('pointermove',move);
+      resizeHandle.removeEventListener('pointerup',complete);
+      resizeHandle.removeEventListener('pointercancel',cancel);
+      doc.removeEventListener('keydown',cancelKey,true);
+      [node.style.width,node.style.height] = inline;
+    }
+    function complete(e) { cleanup(); if (!cancelled) resize(node,...dimensions(e.clientX,e.clientY)); }
+    function cancel() { cancelled = true; cleanup(); positionHandle(); }
+    function cancelKey(e) { if (e.key === 'Escape') { e.stopPropagation(); cancel(); } }
+    resizeHandle.addEventListener('pointermove',move);
+    resizeHandle.addEventListener('pointerup',complete);
+    resizeHandle.addEventListener('pointercancel',cancel);
+    doc.addEventListener('keydown',cancelKey,true);
+  });
+  resizeHandle.addEventListener('keydown', event => {
+    const direction = {ArrowRight:[1,0],ArrowLeft:[-1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[event.key];
+    if (!direction) return;
+    event.preventDefault(); event.stopPropagation();
+    const node = nodeFor(state.selected);
+    if (!node) return;
+    const box = node.getBoundingClientRect(), step = event.shiftKey ? 25 : 10;
+    resize(node,box.width+direction[0]*step,box.height+direction[1]*step);
+  });
+  doc.addEventListener('scroll',positionHandle,true);
+  doc.addEventListener('pointerover',event => {
+    if (state.preview) return;
+    const node = event.target.closest('[data-component]');
+    if (hover !== node) { hover?.classList.remove('editor-hovered'); hover=node; hover?.classList.add('editor-hovered'); }
+  });
+  doc.addEventListener('click',event => {
+    if (state.preview || event.target === resizeHandle || event.target.closest('[contenteditable]')) return;
+    event.preventDefault(); event.stopPropagation();
+    const selected = event.target.closest('[data-component]');
+    if (selected) select(selected.dataset.component);
+    else select(null);
+    showTree();
+    select(state.selected);
+  },true);
+  doc.addEventListener('dblclick',event => {
+    if (state.preview || event.target.closest('a')) return;
+    const node = event.target.closest('[data-component]');
+    if (!node || !editable(node)) return;
+    select(node.dataset.component);
+    const text = target(node), original = text.innerHTML, initial = text.textContent;
+    text.contentEditable='plaintext-only'; text.focus();
+    let discard=false;
+    function end(e) {
+      if (!['Escape','Enter'].includes(e.key)) return;
+      e.preventDefault(); e.stopPropagation();
+      discard=e.key==='Escape'; text.blur();
+    }
+    text.addEventListener('keydown',end);
+    text.addEventListener('blur',() => {
+      text.contentEditable='false'; text.removeAttribute('contenteditable'); text.removeEventListener('keydown',end);
+      if (discard) text.innerHTML=original;
+      else if (text.textContent !== initial) edit(() => { getPatch().text=text.textContent; });
+    },{once:true});
+  },true);
+  doc.addEventListener('keydown',keyboard);
+  updateCanvas();
+}
+function keyboard(event) {
+  if (event.target.matches('input, textarea, select, [contenteditable]')) return;
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
+    event.preventDefault();
+    if (event.shiftKey) travel(state.redo,state.history); else travel(state.history,state.redo);
+  } else if (event.key === 'Escape') select(null);
+}
+function openFrame() { $('canvas').src = key(withPath('canvas') + '&base=true&interactive=' + String(state.preview)); }
+async function loadPage(path) {
+  const draft = await request(withPath('draft',path));
+  Object.assign(state,{path,doc:draft.document,version:draft.version,revision:draft.revision,selected:null,history:[],redo:[],saved:toJson(draft.document)});
+  $('page').value=path; change(); openFrame(); setStatus('Draft loaded');
+}
+async function saveDraft() {
+  const result = await request('draft',{ path:state.path, version:state.version, document:state.doc });
+  state.version=result.version; state.saved=toJson(state.doc); change(); setStatus('Draft saved');
+}
+async function history() {
+  const revisions = await request('history');
+  $('history').replaceChildren();
+  for (const revision of [...revisions,{id:0,published_at:null,actor:null}]) {
+    const item=document.createElement('li');
+    const title = revision.published_at ? 'Revision ' + revision.id + ' · ' + new Date(revision.published_at).toLocaleString() : 'Original migration';
+    item.append(button(title,() => task(async () => {
+      if (!confirm('Restore this published version on the website? Drafts stay available.')) return;
+      const result = await request('restore',{version:state.revision,revision:revision.id});
+      state.revision=result.id; setStatus('Published version restored'); await history();
+    })));
+    $('history').append(item);
+  }
+}
+function orderSection(direction) {
+  const selected = nodeFor(state.selected)?.closest('[data-page-section]');
+  const order=sections().map(node => node.dataset.pageSection), index=order.indexOf(selected?.dataset.pageSection);
+  if (index<0 || !order[index+direction]) return;
+  [order[index],order[index+direction]]=[order[index+direction],order[index]];
+  edit(() => { state.doc.order=order; });
+}
+$('canvas').addEventListener('load',bindCanvas);
+$('viewport').addEventListener('change',() => setupViewport($('viewport').value));
+$('viewport-width').addEventListener('change',() => {
+  const value=Number($('viewport-width').value);
+  setupViewport(value <= 600 ? 'mobile' : value <= 1023 ? 'tablet' : 'desktop',value);
+});
+$('page').addEventListener('change',() => task(async () => {
+  if (state.dirty && !confirm('Discard unsaved changes on this page?')) { $('page').value=state.path; return; }
+  await loadPage($('page').value);
+}));
+$('undo').addEventListener('click',() => travel(state.history,state.redo));
+$('redo').addEventListener('click',() => travel(state.redo,state.history));
+$('preview').addEventListener('click',() => {
+  state.preview=!state.preview;
+  $('preview').setAttribute('aria-pressed',String(state.preview)); $('preview').textContent=state.preview?'Back to editing':'Preview';
+  openFrame();
+});
+$('save').addEventListener('click',() => task(saveDraft));
+$('publish').addEventListener('click',() => task(async () => {
+  if (!confirm('Publish this page to the website this editor is connected to?')) return;
+  if (state.dirty || !state.version) await saveDraft();
+  const result=await request('publish',{path:state.path,version:state.version,revision:state.revision});
+  state.revision=result.id; setStatus('Page published');
+}));
+$('discard').addEventListener('click',() => task(async () => {
+  if (!confirm('Replace this draft with the current published page?')) return;
+  await request('discard',{path:state.path,version:state.version}); await loadPage(state.path);
+}));
+$('history-refresh').addEventListener('click',() => task(history));
+$('parent').addEventListener('click',() => {
+  const node=nodeFor(state.selected)?.parentElement.closest('[data-component]');
+  if (node) { select(node.dataset.component); showTree(); select(node.dataset.component); }
+});
+for (const [input,name] of [['text','text'],['url','href'],['image','src'],['alt','alt']]) {
+  $(input).addEventListener('change',() => edit(() => { if (input==='image' && !$(input).value) delete getPatch().src; else getPatch()[name]=$(input).value; }));
+}
+$('delete').addEventListener('click',() => {
+  if (!state.selected || nodeFor(state.selected)?.matches('h1')) return;
+  edit(() => { getPatch().removed=true; state.selected=null; });
+});
+$('move-up').addEventListener('click',() => orderSection(-1));
+$('move-down').addEventListener('click',() => orderSection(1));
+$('section-add').addEventListener('click',() => {
+  const id='new-' + crypto.randomUUID();
+  edit(() => { state.doc.sections.push({id,title:'New section',blocks:[]}); state.selected=id; });
+  select(id,true);
+});
+$('block-add').addEventListener('click',() => {
+  const section=state.doc.sections.find(item => item.id===nodeFor(state.selected)?.closest('.site-user-section')?.dataset.component);
+  if (!section) return;
+  const type=$('block-type').value, id='new-' + crypto.randomUUID();
+  const block = type === 'image' ? {id,type,src:'/media/' + state.media[0],alt:''} :
+    type === 'link' ? {id,type,text:'New link',href:'/'} : {id,type,text:type==='heading'?'New heading':'New paragraph'};
+  edit(() => { section.blocks.push(block); state.selected=id; }); select(id,true);
+});
+for (const [input,name,event] of [['seo-title','title','change'],['seo-description','description','change'],['seo-indexable','indexable','change']]) {
+  $(input).addEventListener(event,() => edit(() => {
+    const value = $(input).type==='checkbox' ? $(input).checked : $(input).value;
+    if (value==='') delete state.doc.seo[name]; else state.doc.seo[name]=value;
+  }));
+}
+document.addEventListener('keydown',keyboard);
+window.addEventListener('beforeunload',event => { if (state.dirty) event.preventDefault(); });
+task(async () => {
+  const index=await request('index');
+  Object.assign(state,index);
+  for (const page of state.pages.toSorted((a,b)=>a.path.localeCompare(b.path))) $('page').append(option(page.path + ' · ' + page.title,page.path));
+  $('image').append(option('Current image',''),...state.media.filter(name=>/\.(?:png|avif|gif|jpe?g|svg|webp)$/i.test(name)).map(name=>option(name,'/media/'+name)));
+  state.media=state.media.filter(name=>/\.(?:png|avif|gif|jpe?g|svg|webp)$/i.test(name));
+  sectionSortable=window.Sortable.create($('sections'),{
+    handle:'.sort-handle', animation:160,
+    onEnd:() => edit(() => { state.doc.order=sectionSortable.toArray(); })
+  });
+  await loadPage('/');
+});
