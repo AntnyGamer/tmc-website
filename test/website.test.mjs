@@ -113,3 +113,53 @@ test('synthetic forms reject invalid values and never use a live delivery servic
     assert.equal(db.receive(body.key,'test',body),false);
   }finally{db.close();}
 });
+
+test('public events display both portal recaps and historic events with their original timezone', async () => {
+  const fixtures = [
+    {id:'200',title:'A verified public recap',starts_at:'2026-10-31T22:00:00Z',ends_at:'2026-10-31T23:00:00Z',time_zone:'America/New_York',recap_description:'The public recap.'},
+    {id:'201',title:'A verified future public event',starts_at:'2099-11-08T23:00:00Z',ends_at:null,time_zone:'America/New_York'}
+  ];
+  const testServer=createWebsite({fetcher:async()=>Response.json({items:fixtures})});
+  const listener=testServer.app.listen(0,'127.0.0.1');
+  await once(listener,'listening');
+  try {
+    const path='http://127.0.0.1:'+listener.address().port+'/events';
+    const $=load(await (await fetch(path)).text());
+    assert.match($('main').text(),/A verified public recap/);
+    assert.match($('main').text(),/The public recap\./);
+    assert.match($('main').text(),/A verified future public event/);
+    assert.match($('main').text(),/Westmont Halloween Parade/);
+    assert.match($('main').text(),/6:00 PM/);
+  } finally {
+    await new Promise(resolve=>listener.close(resolve));
+    testServer.store.close();
+  }
+});
+
+test('configured contact intake verifies once and gives its worker one durable notification', async () => {
+  const verifications=[], notifications=[];
+  const delivery = {
+    siteKey:'sample-site-key',
+    verify:async(token,id)=>{ verifications.push([token,id]); return token==='sample-verification'; },
+    notify:async(item)=>notifications.push(item.id)
+  };
+  const {contactWorker}=await import('../src/contact-delivery.mjs');
+  const website=createWebsite({mode:'production',editorKey:'integration-secret-for-testing-0123456789',fetcher:eventFeed,delivery});
+  const listener=website.app.listen(0,'127.0.0.1');
+  await once(listener,'listening');
+  try {
+    const origin='http://127.0.0.1:'+listener.address().port;
+    const data={key:'fe3b5ce4-8289-4a35-8e57-3824b154742c',firstName:'Sample',lastName:'Sender',email:'sample@example.test',inquiry:'Volunteer',message:'Sample message',website:'',captcha:'sample-verification'};
+    const send=async body=>fetch(origin+'/submit/contact',{method:'POST',
+      headers:{Origin:'https://www.themoralcoalition.org','Content-Type':'application/json'},body:JSON.stringify(body)});
+    assert.equal((await send(data)).status,202);
+    assert.equal((await send(data)).status,202);
+    assert.equal(verifications.length,1);
+    const run=contactWorker(website.store,delivery);
+    await run(); await run();
+    assert.equal(notifications.length,1);
+  } finally {
+    await new Promise(resolve=>listener.close(resolve));
+    website.store.close();
+  }
+});

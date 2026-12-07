@@ -141,6 +141,12 @@ export function buildPage(page, options = {}) {
     node.html(renderSlot(node.attr('data-site-slot'), { ...options, cms: seed.cms, variants: variantsAtStart, upcoming: options.upcoming ?? [] }));
     if (node.attr('data-site-slot') === 'contact') node.attr('data-contact', options.mode ?? 'preview');
   });
+  if (page.path === '/events' && options.past?.length) {
+    const existing = new Set($('#comp-mukkyv651 h3').map((_,node) => $(node).text().trim().toLowerCase()).get());
+    const past = options.past.filter(item => !existing.has(item.title.trim().toLowerCase()));
+    const recaps = renderSlot('past',{ past });
+    if (recaps) $('#comp-mukkyv651').append(recaps);
+  }
   if (page.path === '/blog' || page.path.startsWith('/blog/category/')) {
     const category = seed.categories.find(item => '/blog/category/' + item.slug === page.path);
     const posts = seed.posts.filter(post => !category || post.categoryIds?.includes(category.id));

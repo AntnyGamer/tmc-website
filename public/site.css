@@ -55,6 +55,7 @@ body :focus-visible{outline:2px solid var(--tmc-focus);outline-offset:3px}
 .preview-note{font-size:.85rem}
 .site-events,.site-user-section,.blog-archive{padding:clamp(1rem,4vw,3.5rem);box-sizing:border-box}
 .site-events article{margin:.8rem 0;padding:.8rem;border:1px solid #d1d3e0;border-radius:.45rem}
+.site-event-recaps{max-width:1100px;margin-inline:auto}.event-description{white-space:pre-line}
 .site-events img{display:block;width:min(100%,22rem);margin:.5rem 0}
 .site-user-section :is(p,img,a,h3){margin-block:.6rem}
 .site-user-section img{max-width:100%;height:auto}

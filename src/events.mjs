@@ -12,9 +12,9 @@ export function publicEvents(fetcher = fetch) {
         const { items } = await response.json();
         if (!Array.isArray(items) || items.length > 1000) throw Error('Unexpected public event feed');
         current = items.filter(item => /^\d{1,18}$/.test(item.id) && typeof item.title === 'string' &&
-          Number.isFinite(Date.parse(item.starts_at)) && Number.isFinite(Date.parse(item.ends_at)))
+          Number.isFinite(Date.parse(item.starts_at)) && (!item.ends_at || Number.isFinite(Date.parse(item.ends_at))))
           .map(item => ({
-            id: item.id, title: item.title, start: item.starts_at, end: item.ends_at, description: item.description,
+            id: item.id, title: item.title, start: item.starts_at, end: item.ends_at || item.starts_at, timeZone:item.time_zone, description: item.description,
             location: item.location, photo: item.photo_url ? new URL(item.photo_url, portal).href : null,
             recap: item.recap_description, recapPhoto: item.recap_photo_url ? new URL(item.recap_photo_url, portal).href : null
           }));

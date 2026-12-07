@@ -1,7 +1,9 @@
 import { address, escape as e, picture } from './html.mjs';
 
-const eventDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: 'America/New_York' });
-const eventTime = new Intl.DateTimeFormat('en-US', { timeStyle: 'short', timeZone: 'America/New_York' });
+function dateFormatter(style, timeZone) {
+  try { return new Intl.DateTimeFormat('en-US',{...style,timeZone:timeZone||'America/New_York'}); }
+  catch { return new Intl.DateTimeFormat('en-US',{...style,timeZone:'America/New_York'}); }
+}
 
 function group(rows, property) {
   return [...Map.groupBy(rows, item => item[property]).values()];
@@ -83,23 +85,28 @@ function application(mode, portal) {
     (mode === 'preview' ? '<p class="preview-note">Preview form. Use sample information. A confirmation email will not be sent.</p>' : '') + '</form>';
 }
 
-function events(rows) {
+function events(rows, past = false) {
   const content = rows.map(item => {
     const start = new Date(item.start);
     const end = item.end ? new Date(item.end) : null;
+    const eventDate=dateFormatter({dateStyle:'long'},item.timeZone);
+    const eventTime=dateFormatter({timeStyle:'short'},item.timeZone);
     const rsvp = address(item.rsvp, 'https://www.themoralcoalition.org');
-    const photo = /^https:\/\/portal\.themoralcoalition\.org\/tmc-event(?:-recap)?-photo\/\d+/.test(item.photo ?? '') ? item.photo : '';
+    const candidate = past ? item.recapPhoto || item.photo : item.photo;
+    const photo = /^https:\/\/portal\.themoralcoalition\.org\/tmc-event(?:-recap)?-photo\/\d+(?:\?v=\d+)?$/.test(candidate ?? '') ? candidate : '';
+    const summary = past ? item.recap || item.description : item.description;
     return '<article><h3>' + e(item.title) + '</h3><p><time datetime="' + e(start.toISOString()) + '">' + e(eventDate.format(start) + ', ' + eventTime.format(start)) +
       '</time>' + (end ? ' – <time datetime="' + e(end.toISOString()) + '">' +
       e((eventDate.format(end) === eventDate.format(start) ? '' : eventDate.format(end) + ', ') + eventTime.format(end)) + '</time>' : '') +
       '</p>' + (photo ? '<img loading="lazy" src="' + e(photo) + '" alt="">' : '') +
-      (item.location ? '<p>' + e(item.location) + '</p>' : '') + (item.description ? '<p>' + e(item.description) + '</p>' : '') +
+      (item.location ? '<p>' + e(item.location) + '</p>' : '') + (summary ? '<p class="event-description">' + e(summary) + '</p>' : '') +
       (rsvp ? '<p><a href="' + e(rsvp) + '">RSVP</a></p>' : '') + '</article>';
   }).join('');
+  if (past) return content ? '<div class="site-events site-event-recaps">' + content + '</div>' : '';
   return '<div class="site-events"><h2>Upcoming Events</h2>' + (content || '<p>Check back for upcoming public events.</p>') + '</div>';
 }
 
-export function renderSlot(slot, { cms, variants, mode, portal, upcoming, contactKey }) {
+export function renderSlot(slot, { cms, variants, mode, portal, upcoming, past, contactKey }) {
   switch (slot) {
     case 'contact': return contact(contactKey);
     case 'application': return application(mode, portal);
@@ -109,6 +116,7 @@ export function renderSlot(slot, { cms, variants, mode, portal, upcoming, contac
     case 'team': return team(cms.TmcTeamMembers, variants);
     case 'galleries': return galleries(cms.TmcEventPhotos, variants);
     case 'upcoming': return events(upcoming);
+    case 'past': return events(past,true);
     default: throw Error('Unknown site widget: ' + slot);
   }
 }
