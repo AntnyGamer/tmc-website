@@ -15,7 +15,10 @@ test('desktop, tablet, mobile and an intermediate width render SSR without Wix t
   expect(broken).toEqual([]);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
   if(width===390){
-   await page.getByText('Menu',{exact:true}).click();
+   const toggle=page.locator('.tmc-mobile-menu > summary');
+   await expect(toggle).toHaveAccessibleName('Menu');
+   await toggle.focus();
+   await page.keyboard.press('Enter');
    await expect(page.getByRole('navigation',{name:'Mobile navigation'}).getByText('Our Mission')).toBeVisible();
   }
   await page.close();

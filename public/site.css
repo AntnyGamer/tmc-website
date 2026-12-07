@@ -15,7 +15,13 @@ body :focus-visible{outline:2px solid var(--tmc-focus);outline-offset:3px}
 .tmc-mobile-menu,.tmc-mobile-menu nav{display:none}
 @media(max-width:1023px){
   .tmc-mobile-menu{display:block;position:relative;z-index:4;color:#2d2d3d;font:600 1rem instrument-sans, sans-serif}
-  .tmc-mobile-menu summary{cursor:pointer;padding:.45rem .65rem;min-height:30px}
+  .tmc-mobile-menu > summary{display:grid;place-items:center;box-sizing:border-box;cursor:pointer;list-style:none;
+    inline-size:clamp(53px,calc(12.1vw + 15px),140px);block-size:clamp(53px,calc(12.1vw + 15px),140px);font-size:0}
+  .tmc-mobile-menu > summary::-webkit-details-marker{display:none}
+  .tmc-mobile-menu > summary::before{content:"";inline-size:clamp(25px,8vw,65px);block-size:clamp(16px,5.1vw,41px);
+    background:linear-gradient(currentColor,currentColor) center top / 100% 2px no-repeat,
+      linear-gradient(currentColor,currentColor) center / 100% 2px no-repeat,
+      linear-gradient(currentColor,currentColor) center bottom / 100% 2px no-repeat}
   .tmc-mobile-menu[open] nav{display:flex;flex-direction:column;position:absolute;inset-inline-end:0;top:100%;min-width:12rem;background:#f8f7fa;border:1px solid #c4c0d5;border-radius:6px;box-shadow:0 5px 22px #2d2d3d30}
   .tmc-mobile-menu nav a{color:#2d2d3d;display:block;padding:.55rem .9rem}
   header nav[aria-label="Site"]:not(.tmc-mobile-menu nav){display:none}
