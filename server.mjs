@@ -58,7 +58,7 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     if (mode === 'preview') {
       res.set('X-Robots-Tag', 'noindex, nofollow');
       res.set('Cache-Control', 'no-store');
-      if (previewKey && !req.path.startsWith('/_manage/') && req.path !== '/healthz') {
+      if (previewKey && !req.path.startsWith('/_manage/') && req.path !== '/health') {
         const credentials = Buffer.from((req.get('authorization') || '').replace(/^Basic /, ''), 'base64').toString('utf8');
         if (!equal(credentials, 'preview:' + previewKey)) {
           return res.set('WWW-Authenticate', 'Basic realm="TMC website preview", charset="UTF-8"').sendStatus(401);
@@ -72,7 +72,7 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
   registerForms(app, { store, mode, origin: mode === 'production' ? contentOrigin : undefined, delivery });
   registerEditor(app, { store, key: editorKey, allowLocal: mode === 'preview' && previewLocal, getEvents, library,
     invalidatePages:()=>publicPages.clear() });
-  app.get('/healthz', (_req, res) => res.type('text').send('ok\n'));
+  app.get('/health', (_req, res) => res.type('text').send('ok\n'));
   app.use('/layout', express.static(localPath('content/styles/'), { fallthrough: false, index: false, maxAge: mode === 'production' ? '5m' : 0 }));
   app.get('/fonts/:name', (req, res) => {
     if (!Object.hasOwn(fonts, req.params.name)) return res.sendStatus(404);
