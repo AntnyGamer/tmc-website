@@ -59,6 +59,7 @@ async function task(fn) {
   try { await fn(); } catch (error) { setStatus(error.message, true); }
   finally {
     state.busy = false;
+    $('page').value = state.path;
     $('page').disabled = !state.doc;
   }
 }
