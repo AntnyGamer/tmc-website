@@ -5,6 +5,8 @@
   const path=script?.dataset.gaPath;
   if(!path||document.querySelector('script[data-tmc-google-tag]'))return;
   const consent=document.querySelector('[data-ga-consent]');
+  const prompt=document.querySelector('[data-ga-prompt]');
+  const preferences=typeof BroadcastChannel==='function'?new BroadcastChannel('tmc-ga4-choice'):null;
   const status=consent?.querySelector('[role=status]');
   const buttons=consent?[...consent.querySelectorAll('button[data-choice]')]:[];
   const verification=script.dataset.verification;
@@ -27,7 +29,7 @@
     [/(^|\.)tiktok\.com$/,'https://www.tiktok.com'],
     [/(^|\.)(?:twitter\.com|x\.com|t\.co)$/,'https://x.com']
   ];
-  let choice='decline',activePage=null;
+  let choice='decline',activePage=null,scrolled=false,changing=false;
 
   function context(){
     const url=new URL(path,location.origin);
@@ -74,10 +76,12 @@
     window.dataLayer=window.dataLayer||[];
     gtag('consent','default',{analytics_storage:'denied',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});
     gtag('consent','update',{analytics_storage:'granted'});
+    const settings={...page,send_page_view:false,allow_google_signals:false,
+      allow_ad_personalization_signals:false,cookie_domain:'none',cookie_prefix:cookiePrefix};
+    // Apply the protected context to destination initialization as well as explicit events.
+    gtag('set',settings);
     gtag('js',new Date());
-    gtag('set',page);
-    gtag('config',measurement,{...page,send_page_view:false,allow_google_signals:false,
-      allow_ad_personalization_signals:false,cookie_domain:'none',cookie_prefix:cookiePrefix});
+    gtag('config',measurement,settings);
     const loader=document.createElement('script');
     loader.src=tag;
     loader.async=true;
@@ -89,12 +93,23 @@
       if(verification==='newsletter')emit('newsletter_subscription_confirmed');
     }else{
       emit('page_view');
+      window.addEventListener('scroll',observeScroll,{passive:true});
     }
   }
 
-  function emit(name){
+  function observeScroll(){
+    if(scrolled||choice!=='allow')return;
+    const height=document.documentElement.scrollHeight;
+    if(height>innerHeight&&scrollY+innerHeight>=height*.9){
+      scrolled=true;
+      emit('scroll',{percent_scrolled:90});
+      window.removeEventListener('scroll',observeScroll);
+    }
+  }
+
+  function emit(name,parameters={}){
     if(activePage&&choice==='allow'&&navigator.globalPrivacyControl!==true){
-      gtag('event',name,{send_to:measurement,...activePage});
+      gtag('event',name,{send_to:measurement,...activePage,...parameters});
     }
   }
 
@@ -106,14 +121,16 @@
   }
 
   function apply(response){
-    choice=navigator.globalPrivacyControl===true?'blocked':response.choice;
+    choice=navigator.globalPrivacyControl===true?'blocked':
+      path==='/apply'&&response.automatic?'decline':response.choice;
+    if(prompt)prompt.hidden=choice!=='decline'||response.offer!==true;
     window[disable]=choice!=='allow';
     if(choice==='allow'){
       if(activePage)gtag('consent','update',{analytics_storage:'granted'});
       else start();
     }else{
       if(activePage)gtag('consent','update',{analytics_storage:'denied'});
-      clearCookies();
+      if(response.explicit||choice==='blocked')clearCookies();
     }
     show();
   }
@@ -123,22 +140,36 @@
     return;
   }
 
-  const preference=fetch('/analytics/consent',{credentials:'same-origin',cache:'no-store'})
-    .then(response=>response.ok?response.json():Promise.reject())
-    .then(apply).catch(()=>{if(status)status.textContent='Analytics preferences are temporarily unavailable.';});
+  function loadPreference(){
+    return fetch('/analytics/consent',{credentials:'same-origin',cache:'no-store'})
+      .then(response=>response.ok?response.json():Promise.reject())
+      .then(result=>{if(!changing)apply(result);})
+      .catch(()=>{if(status)status.textContent='Analytics preferences are temporarily unavailable.';});
+  }
+  void loadPreference();
+  window.addEventListener('pageshow',event=>{if(event.persisted)void loadPreference();});
+  preferences?.addEventListener('message',()=>{if(!changing)void loadPreference();});
   for(const button of buttons)button.addEventListener('click',async()=>{
+    if(changing)return;
+    changing=true;
+    const selecting=button.dataset.choice;
+    if(selecting==='decline'){
+      choice='decline';
+      window[disable]=true;
+      if(activePage)gtag('consent','update',{analytics_storage:'denied'});
+      clearCookies();
+    }
     buttons.forEach(control=>{control.disabled=true;});
-    await preference;
-    if(button.dataset.choice==='decline')apply({choice:'decline'});
     try{
       const response=await fetch('/analytics/consent',{method:'POST',credentials:'same-origin',
-        headers:{'Content-Type':'application/json'},body:JSON.stringify({choice:button.dataset.choice})});
+        headers:{'Content-Type':'application/json'},body:JSON.stringify({choice:selecting})});
       if(!response.ok)throw Error('Preference could not be saved');
       apply(await response.json());
+      preferences?.postMessage('changed');
     }catch{
       show();
       status.textContent='Your choice could not be saved. Try again.';
-    }
+    }finally{changing=false;}
   });
 
   document.addEventListener('tmc:contact-stored',()=>emit('contact_submission_completed'));

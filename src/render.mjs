@@ -212,12 +212,21 @@ export function buildPage(page, options = {}) {
     $('[srcset]').each((_,node)=>$(node).attr('srcset',$(node).attr('srcset').replaceAll('/uploads/',uploadBase+'/uploads/')));
   }
   const analytics=options.analytics&&!options.canvas;
+  const controls='<button type="button" data-choice="allow">Allow analytics</button> '+
+    '<button type="button" data-choice="decline">Turn analytics off</button>';
+  const prompt=analytics&&page.id!=='/privacy-policy'?
+    '<aside hidden data-ga-consent data-ga-prompt aria-label="Optional website analytics">'+
+    '<p>Allow optional Google Analytics to help us understand how people use the site? '+
+    '<a href="/privacy-policy#analytics-privacy">Privacy Policy</a></p>'+controls+
+    '<p role="status" aria-live="polite"></p></aside>':'';
   if(analytics&&page.id==='/privacy-policy')$('main').append(
     '<section id="analytics-privacy" class="site-user-section" data-ga-consent><h2>Optional website analytics</h2>'+
     '<p>Google Analytics helps us understand visits, device types, broad location, and how people find and use the website. '+
-    'If you allow it, Google uses browser cookies and processes your connection address to estimate location. '+
-    'The website excludes form answers, applicant information, and verification links from analytics. You can change your choice here anytime.</p>'+
-    '<button type="button" data-choice="allow">Allow analytics</button> <button type="button" data-choice="decline">Turn analytics off</button>'+
+    'For ordinary browsing from a verified U.S. connection, analytics can start automatically. For other visits, we wait for you to choose. '+
+    'Google uses browser cookies and processes your connection address to estimate location. '+
+    'The website excludes form answers, applicant information, and verification links from analytics. You can change your choice here anytime. '+
+    'Approximate country lookup uses <a href="https://db-ip.com/db/lite.php">IP Geolocation by DB-IP</a>.</p>'+
+    controls+
     '<p role="status" aria-live="polite">Analytics is optional.</p></section>');
   const hero=$('main img[src="'+homeHero+'"]').filter((_,node)=>!$(node).is('[hidden]')).first();
   if(page.id==='/')hero.attr('data-home-hero','true');
@@ -237,6 +246,6 @@ export function buildPage(page, options = {}) {
     '<link rel="stylesheet" href="' + canvasBase + '/layout/' + (page.key??'home') + '.css"><link rel="stylesheet" href="' + canvasBase + '/site.css">' + style +
     (options.canvas || !schema.length ? '' : schema.map(block => '<script type="application/ld+json">' + json(block) + '</script>').join('')) +
     '</head><body class="responsive"' + (options.canvas ? ' data-canvas="true"' : '') + '><a class="site-skip" href="#' + e($('main').first().attr('id')) + '">Skip to content</a>' +
-    frameFix + script + (analytics?'<script src="/analytics.js" data-ga-path="'+e(analyticsPath(page))+'" data-campaigns="'+
+    prompt + frameFix + script + (analytics?'<script src="/analytics.js" data-ga-path="'+e(analyticsPath(page))+'" data-campaigns="'+
       e((options.campaigns??[]).join(','))+'" defer></script>':'') + '</body></html>';
 }

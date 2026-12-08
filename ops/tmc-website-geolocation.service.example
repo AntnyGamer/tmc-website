@@ -1,0 +1,16 @@
+[Unit]
+Description=Refresh the website country database
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/tmc-node/node-v26.14.0-linux-arm64/bin/node /opt/tmc-website/current/ops/refresh-country-db.mjs
+StateDirectory=tmc-geolocation
+StateDirectoryMode=0755
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+MemoryMax=128M
+TimeoutStartSec=100

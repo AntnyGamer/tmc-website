@@ -85,6 +85,27 @@ test('production serves safe analytics page paths and verifies the cross-site ou
  assert.deepEqual(await(await contact()).json(),{preview:false,stored:false});
 });
 
+test('ordinary U.S. traffic can opt out and ambiguous or overseas traffic waits for permission',async t=>{
+ const us='192.0.2.7', uk='198.51.100.8';
+ const base=await serve(t,{mode:'production',ga4:true,countryLookup:ip=>({[us]:'US',[uk]:'GB'})[ip]});
+ const get=async(address,extra={})=>(await forwardedFetch(base+'/analytics/consent',{headers:{
+  ...headers,'X-Forwarded-For':address,'X-TMC-Geo-Client-IP':address,...extra
+ }})).json();
+ assert.deepEqual(await get(us),{choice:'allow',automatic:true});
+ assert.deepEqual(await get(uk),{choice:'decline',offer:true});
+ assert.deepEqual(await get('203.0.113.4'),{choice:'decline',offer:false});
+ assert.deepEqual(await get(uk,{'X-TMC-Geo-Client-IP':us}),{choice:'decline',offer:false});
+ assert.deepEqual(await get(us,{'CF-Ray':'fixture'}),{choice:'decline',offer:false});
+ assert.deepEqual(await get(us,{'Sec-GPC':'1'}),{choice:'blocked'});
+ assert.deepEqual(await get(us,{Cookie:'__Host-tmc-ga4-choice=decline'}),{choice:'decline',explicit:true});
+ assert.deepEqual(await get(uk,{Cookie:'__Host-tmc-ga4-choice=allow'}),{choice:'allow',explicit:true});
+ const membership=await forwardedFetch(base+'/analytics/verification',{method:'POST',headers:{
+  ...headers,Origin:portal,'X-Forwarded-For':us,'X-TMC-Geo-Client-IP':us,
+  'Content-Type':'application/x-www-form-urlencoded'
+ },body:new URLSearchParams({receipt:receipt(true)}).toString()});
+ assert.equal(membership.status,204);
+});
+
 test('browser analytics remains unavailable in previews, disabled production, HTTP and alternate hosts',async t=>{
  for(const options of [
   {mode:'preview',ga4:true},{mode:'production'},{mode:'production',ga4:true,http:true},

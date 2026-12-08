@@ -95,6 +95,10 @@ body{margin:0;font:10px Arial,Helvetica,sans-serif}
 .editor-resize{position:fixed;z-index:100000;width:15px;height:15px;border:2px solid white;border-radius:2px;background:#1373e6;cursor:nwse-resize;touch-action:none;padding:0}
 
 [data-ga-consent]{pointer-events:auto}
+[data-ga-prompt]{font:400 1rem/1.5 instrument-sans,sans-serif;padding:.75rem max(1rem,calc((100% - 68rem)/2));color:#2d2d3d;background:#f4f0fa}
+[data-ga-prompt] p{margin:.35rem 0}
+[data-ga-prompt] a{text-decoration:underline}
+[data-ga-prompt] [role=status]:empty{margin:0}
 [data-ga-consent] button{background:#fff;color:#2d2d3d;border:1px solid #655193;border-radius:.3rem;
   padding:.65rem .85rem;font:inherit;cursor:pointer}
 [data-ga-consent] button:focus-visible{outline:2px solid #382856;outline-offset:3px}

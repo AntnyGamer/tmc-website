@@ -13,6 +13,7 @@ Environment=TMC_WEBSITE_MANAGED=true
 Environment=PORT=4174
 Environment=TMC_CONTACT_DELIVERY_ENABLED=true
 Environment=TMC_GA4_ENABLED=false
+Environment=TMC_GA4_COUNTRY_DB=/var/lib/tmc-geolocation/country.mmdb
 Environment=TMC_WEBSITE_DATABASE=/var/lib/tmc-website/website.sqlite
 EnvironmentFile=/etc/tmc-website.env
 StateDirectory=tmc-website

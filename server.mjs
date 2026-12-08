@@ -10,6 +10,7 @@ import { contentStore } from './src/store.mjs';
 import { contactDelivery,contactWorker } from './src/contact-delivery.mjs';
 import { registerForms } from './src/forms.mjs';
 import { analyticsCampaigns, registerAnalyticsPreferences } from './src/analytics.mjs';
+import { loadCountryLookup } from './src/country-geolocation.mjs';
 import { siteSettingsId } from './src/site-settings.mjs';
 import { livePage, pageCatalogue } from './src/pages.mjs';
 import { publicEvents, pageEvents } from './src/events.mjs';
@@ -29,7 +30,7 @@ const fonts = {
 
 const equal = (left, right) => timingSafeEqual(
   createHash('sha256').update(left).digest(), createHash('sha256').update(right).digest());
-export function createWebsite({ mode = 'preview', file = ':memory:', editorKey = '', previewKey = '', previewLocal = true, fetcher = fetch, delivery = null, ga4 = false, campaigns = [], uploadDirectory = file===':memory:'?null:join(dirname(resolve(file)),'uploads') } = {}) {
+export function createWebsite({ mode = 'preview', file = ':memory:', editorKey = '', previewKey = '', previewLocal = true, fetcher = fetch, delivery = null, ga4 = false, campaigns = [], countryLookup, uploadDirectory = file===':memory:'?null:join(dirname(resolve(file)),'uploads') } = {}) {
   if (mode === 'production' && editorKey.length < 32) throw Error('Production requires a separate website editor service key');
   const app = express();
   const store=contentStore(file);
@@ -66,7 +67,7 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     next();
   });
   app.use(express.json({ limit: '512kb', strict: true }));
-  const analyticsAvailable=registerAnalyticsPreferences(app,{enabled:gaEnabled,receiptKey:editorKey,store});
+  const analyticsAvailable=registerAnalyticsPreferences(app,{enabled:gaEnabled,receiptKey:editorKey,store,countryLookup});
   registerForms(app, { store, mode, origin: mode === 'production' ? contentOrigin : undefined, delivery });
   registerEditor(app, { store, key: editorKey, allowLocal: mode === 'preview' && previewLocal, getEvents, library,
     invalidatePages:()=>publicPages.clear() });
@@ -155,9 +156,11 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
     throw Error('The editor socket requires a separately managed preview with its own service key');
   }
   const delivery=mode==='production'&&process.env.TMC_CONTACT_DELIVERY_ENABLED==='true'?contactDelivery():null;
-  const { app, store } = createWebsite({ mode, previewKey, previewLocal, delivery,
+  const ga4=mode==='production'&&process.env.NODE_ENV==='production'&&process.env.TMC_GA4_ENABLED==='true';
+  const countryLookup=ga4&&process.env.TMC_GA4_COUNTRY_DB?
+    await loadCountryLookup(process.env.TMC_GA4_COUNTRY_DB):undefined;
+  const { app, store } = createWebsite({ mode, previewKey, previewLocal, delivery, ga4, countryLookup,
     editorKey,
-    ga4:process.env.NODE_ENV==='production'&&process.env.TMC_GA4_ENABLED==='true',
     campaigns:analyticsCampaigns(process.env.TMC_GA4_CAMPAIGNS),
     file: process.env.TMC_WEBSITE_DATABASE || localPath('state/' + mode + '.sqlite')
   });

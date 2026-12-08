@@ -3,7 +3,7 @@ import { buildPage,seed } from '../src/render.mjs';
 import { pageRecord } from '../src/pages.mjs';
 
 test('Google tag waits for privacy-page consent and receives only selected browsing and successful outcomes',async({page})=>{
- let choice='decline',loads=0;
+ let choice='decline',loads=0,jurisdiction={};
  const collector=[];
  async function events(){
   return page.evaluate(()=>[...window.dataLayer??[]].map(value=>Array.from(value)).filter(([verb])=>verb==='event'));
@@ -20,8 +20,11 @@ test('Google tag waits for privacy-page consent and receives only selected brows
     {analytics:true,mode:'production',campaigns:['winter-news']})
   });
   if(url.pathname==='/analytics/consent'){
-   if(request.method()==='POST')choice=request.postDataJSON().choice;
-   return route.fulfill({json:{choice}});
+   if(request.method()==='POST'){
+    choice=request.postDataJSON().choice;
+    jurisdiction={explicit:true};
+   }
+   return route.fulfill({json:{choice,...jurisdiction}});
   }
   return route.continue();
  });
@@ -61,5 +64,21 @@ test('Google tag waits for privacy-page consent and receives only selected brows
   'membership_application_completed','newsletter_subscription_confirmed'
  ]);
  expect((await events()).every(event=>event[2].send_to==='G-ZEL3RRECJP')).toBeTruthy();
+
+ choice='allow';
+ jurisdiction={automatic:true};
+ await page.goto('/ga-home');
+ await expect.poll(()=>loads).toBe(4);
+ await expect(page.getByRole('complementary',{name:'Optional website analytics'})).toBeHidden();
+
+ choice='decline';
+ jurisdiction={offer:true};
+ await page.goto('/ga-home');
+ const region=page.getByRole('complementary',{name:'Optional website analytics'});
+ await expect(region).toBeVisible();
+ expect(loads).toBe(4);
+ await region.getByRole('button',{name:'Turn analytics off'}).click();
+ await expect(region).toBeHidden();
+ expect(loads).toBe(4);
  expect(collector).toEqual([]);
 });

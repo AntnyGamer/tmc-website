@@ -32,10 +32,21 @@ function verification(receipt,key){
   return {id:createHash('sha256').update('verification:'+match[2]).digest('hex'),newsletter:match[3]==='2'};
 }
 
-export function registerAnalyticsPreferences(app,{enabled,receiptKey,store}){
+export function registerAnalyticsPreferences(app,{enabled,receiptKey,store,countryLookup}){
+  function preference(req){
+    if(req.get('sec-gpc')==='1')return {choice:'blocked'};
+    const values=(req.get('cookie')??'').split(';').map(value=>value.trim());
+    if(values.includes(enabledCookie+'=decline'))return {choice:'decline',explicit:true};
+    if(values.includes(enabledCookie+'=allow'))return {choice:'allow',explicit:true};
+
+    // Only the configured direct Caddy ingress may make the geographic decision.
+    const direct=req.get('x-tmc-geo-client-ip');
+    const proxied=req.get('cf-ray')||req.get('cf-connecting-ip')||req.get('via');
+    const country=!proxied&&direct&&direct===req.ip?countryLookup?.(direct):undefined;
+    if(country==='US')return {choice:'allow',automatic:true};
+    return {choice:'decline',offer:Boolean(country)};
+  }
   const available=req=>enabled&&req.secure&&req.get('host')?.toLowerCase()===new URL(origin).host;
-  const blocked=req=>req.get('sec-gpc')==='1';
-  const optIn=req=>!blocked(req)&&(req.get('cookie')??'').split(';').some(value=>value.trim()===enabledCookie+'=allow');
   const router=Router();
   app.use('/analytics',router);
   router.use((req,res,next)=>{
@@ -43,20 +54,21 @@ export function registerAnalyticsPreferences(app,{enabled,receiptKey,store}){
     if(!available(req))return res.sendStatus(404);
     next();
   });
-  router.get('/consent',(req,res)=>res.json({choice:blocked(req)?'blocked':optIn(req)?'allow':'decline'}));
+  router.get('/consent',(req,res)=>res.json(preference(req)));
   router.post('/consent',(req,res)=>{
     if(req.get('origin')!==origin)return res.sendStatus(403);
     const change=decision.safeParse(req.body);
     if(!req.is('application/json')||!change.success)return res.sendStatus(400);
-    const choice=blocked(req)?'blocked':change.data.choice;
+    const choice=req.get('sec-gpc')==='1'?'blocked':change.data.choice;
     res.cookie(enabledCookie,choice==='allow'?'allow':'decline',{...cookie,maxAge:age});
-    return res.json({choice});
+    return res.json({choice,explicit:choice!=='blocked'});
   });
   router.post('/verification',urlencoded({extended:false,limit:'1kb',parameterLimit:1}),(req,res)=>{
     if(req.get('origin')!==portal)return res.sendStatus(403);
     const result=verification(req.body?.receipt,receiptKey);
     if(!result)return res.sendStatus(400);
-    if(!optIn(req)||!store.claimAnalyticsEvent(result.id,Date.now()))return res.sendStatus(204);
+    const setting=preference(req);
+    if(setting.choice!=='allow'||!setting.explicit||!store.claimAnalyticsEvent(result.id,Date.now()))return res.sendStatus(204);
     res.removeHeader('X-Frame-Options');
     res.set({
       'Referrer-Policy':'no-referrer',
