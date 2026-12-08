@@ -212,17 +212,13 @@ export function buildPage(page, options = {}) {
     $('[srcset]').each((_,node)=>$(node).attr('srcset',$(node).attr('srcset').replaceAll('/uploads/',uploadBase+'/uploads/')));
   }
   const analytics=options.analytics&&!options.canvas;
-  $('footer').first().append(analytics?
-    '<button type="button" class="analytics-options" data-analytics-options aria-controls="analytics-preferences" aria-expanded="false">Analytics preferences</button>'+
-    '<aside id="analytics-preferences" hidden class="analytics-panel" aria-label="Optional analytics" data-analytics-panel data-page="'+
-    analyticsPath(page)+'"><p>Allow optional analytics to help us understand how people use the site? See our <a href="/privacy-policy#analytics-privacy">Privacy Policy</a>.</p>'+
-    '<div><button type="button" data-choice="allow">Allow analytics</button> <button type="button" data-choice="decline">Decline analytics</button></div>'+
-    '<p role="status"></p></aside>':'');
   if(analytics&&page.id==='/privacy-policy')$('main').append(
-    '<section id="analytics-privacy" class="site-user-section"><h2>Optional website analytics</h2>'+
-    '<p>If you allow analytics, a random browser identifier and a short-lived session cookie help us count page views and successful site interactions with Google Analytics. '+
-    'The website sends general page categories, events, approximate active time, and broad device and referrer categories. It excludes form answers, verification tokens, full URLs, and your network address. '+
-    'You can change your choice using Analytics preferences in the footer.</p></section>');
+    '<section id="analytics-privacy" class="site-user-section" data-ga-consent><h2>Optional website analytics</h2>'+
+    '<p>Google Analytics helps us understand visits, device types, broad location, and how people find and use the website. '+
+    'If you allow it, Google uses browser cookies and processes your connection address to estimate location. '+
+    'The website excludes form answers, applicant information, and verification links from analytics. You can change your choice here anytime.</p>'+
+    '<button type="button" data-choice="allow">Allow analytics</button> <button type="button" data-choice="decline">Turn analytics off</button>'+
+    '<p role="status" aria-live="polite">Analytics is optional.</p></section>');
   const hero=$('main img[src="'+homeHero+'"]').filter((_,node)=>!$(node).is('[hidden]')).first();
   if(page.id==='/')hero.attr('data-home-hero','true');
   const heroHints=page.id==='/'&&!options.canvas&&hero.length;
@@ -241,5 +237,6 @@ export function buildPage(page, options = {}) {
     '<link rel="stylesheet" href="' + canvasBase + '/layout/' + (page.key??'home') + '.css"><link rel="stylesheet" href="' + canvasBase + '/site.css">' + style +
     (options.canvas || !schema.length ? '' : schema.map(block => '<script type="application/ld+json">' + json(block) + '</script>').join('')) +
     '</head><body class="responsive"' + (options.canvas ? ' data-canvas="true"' : '') + '><a class="site-skip" href="#' + e($('main').first().attr('id')) + '">Skip to content</a>' +
-    frameFix + script + (analytics?'<script src="/analytics.js" defer></script>':'') + '</body></html>';
+    frameFix + script + (analytics?'<script src="/analytics.js" data-ga-path="'+e(analyticsPath(page))+'" data-campaigns="'+
+      e((options.campaigns??[]).join(','))+'" defer></script>':'') + '</body></html>';
 }

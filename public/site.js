@@ -85,6 +85,7 @@ async function request(url, body) {
     const result = await response.json().catch(() => null);
     throw Error(result?.error || 'The form could not be submitted. Try again.');
   }
+  return response.json();
 }
 
 let captchaScript;
@@ -177,7 +178,8 @@ for (const form of document.querySelectorAll('form[data-contact], form[data-appl
     status.textContent = 'Submitting…';
     try {
       const endpoint = application ? (preview ? '/submit/application' : form.dataset.portal + '/api/public/membership-application') : '/submit/contact';
-      await request(endpoint, fields);
+      const result=await request(endpoint, fields);
+      if(!application&&!preview&&result.stored===true)document.dispatchEvent(new Event('tmc:contact-stored'));
       form.reset();
       form.querySelector('[data-minor]')?.setAttribute('hidden', '');
       if (application) form.elements.parentalPermissionAttested.required = false;

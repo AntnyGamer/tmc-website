@@ -9,7 +9,7 @@ import { mediaLibrary,ownerFile,referencedUploads } from './src/media-library.mj
 import { contentStore } from './src/store.mjs';
 import { contactDelivery,contactWorker } from './src/contact-delivery.mjs';
 import { registerForms } from './src/forms.mjs';
-import { registerAnalytics } from './src/analytics.mjs';
+import { analyticsCampaigns, registerAnalyticsPreferences } from './src/analytics.mjs';
 import { siteSettingsId } from './src/site-settings.mjs';
 import { livePage, pageCatalogue } from './src/pages.mjs';
 import { publicEvents, pageEvents } from './src/events.mjs';
@@ -29,22 +29,28 @@ const fonts = {
 
 const equal = (left, right) => timingSafeEqual(
   createHash('sha256').update(left).digest(), createHash('sha256').update(right).digest());
-export function createWebsite({ mode = 'preview', file = ':memory:', editorKey = '', previewKey = '', previewLocal = true, fetcher = fetch, delivery = null, analyticsSecret = '', analyticsFetcher = fetch, uploadDirectory = file===':memory:'?null:join(dirname(resolve(file)),'uploads') } = {}) {
+export function createWebsite({ mode = 'preview', file = ':memory:', editorKey = '', previewKey = '', previewLocal = true, fetcher = fetch, delivery = null, ga4 = false, campaigns = [], uploadDirectory = file===':memory:'?null:join(dirname(resolve(file)),'uploads') } = {}) {
   if (mode === 'production' && editorKey.length < 32) throw Error('Production requires a separate website editor service key');
   const app = express();
   const store=contentStore(file);
   const library=mediaLibrary(uploadDirectory,store,media,variantsAtStart);
   const getEvents = publicEvents(fetcher);
-  const homePages=new Map();
+  const publicPages=new Map();
+  let cachedRevision;
+  const gaEnabled=mode==='production'&&ga4;
   app.disable('x-powered-by');
   app.set('trust proxy', 'loopback');
   app.use(compression());
   app.use((req, res, next) => {
+    const analyticsOrigins=analyticsAvailable(req);
     res.set({
       'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin',
       'Permissions-Policy': 'camera=(), microphone=(), geolocation=()', 'X-Frame-Options': 'DENY',
-      'Content-Security-Policy': "default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: " +
-        portal + "; font-src 'self'; media-src 'self'; connect-src 'self' https://challenges.cloudflare.com " + portal +
+      'Content-Security-Policy': "default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://challenges.cloudflare.com" +
+        (analyticsOrigins?' https://www.googletagmanager.com':'') + "; style-src 'self' 'unsafe-inline'; img-src 'self' data: " +
+        portal + (analyticsOrigins?' https://*.google-analytics.com https://*.googletagmanager.com':'')+
+        "; font-src 'self'; media-src 'self'; connect-src 'self' https://challenges.cloudflare.com " + portal +
+        (analyticsOrigins?' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com':'')+
         "; frame-src https://www.youtube-nocookie.com https://challenges.cloudflare.com"
     });
     if (mode === 'preview') {
@@ -60,9 +66,10 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     next();
   });
   app.use(express.json({ limit: '512kb', strict: true }));
-  const analytics=registerAnalytics(app,{mode,secret:analyticsSecret,receiptKey:editorKey,store,fetcher:analyticsFetcher});
-  registerForms(app, { store, mode, origin: mode === 'production' ? contentOrigin : undefined, delivery, trackContact:analytics.trackContact });
-  registerEditor(app, { store, key: editorKey, allowLocal: mode === 'preview' && previewLocal, getEvents, library });
+  const analyticsAvailable=registerAnalyticsPreferences(app,{enabled:gaEnabled,receiptKey:editorKey,store});
+  registerForms(app, { store, mode, origin: mode === 'production' ? contentOrigin : undefined, delivery });
+  registerEditor(app, { store, key: editorKey, allowLocal: mode === 'preview' && previewLocal, getEvents, library,
+    invalidatePages:()=>publicPages.clear() });
   app.get('/healthz', (_req, res) => res.type('text').send('ok\n'));
   app.use('/layout', express.static(localPath('content/styles/'), { fallthrough: false, index: false, maxAge: mode === 'production' ? '5m' : 0 }));
   app.get('/fonts/:name', (req, res) => {
@@ -92,13 +99,17 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
   app.get(/.*/, async (req, res) => {
     const path = req.path === '/' ? '/' : req.path.replace(/\/+$/, '');
     const {id,documents}=store.published();
-    const analyticsEnabled=analytics.available(req);
-    if(req.path==='/'){
-      const cached=homePages.get(analyticsEnabled);
-      if(cached?.id===id){
-        if(cached.noindex)res.set('X-Robots-Tag','noindex');
-        return res.type('html').send(cached.html);
-      }
+    const analyticsEnabled=analyticsAvailable(req);
+    if(cachedRevision!==id){
+      cachedRevision=id;
+      publicPages.clear();
+    }
+    const cacheKey=(analyticsEnabled?'ga:':'plain:')+req.path;
+    const cached=publicPages.get(cacheKey);
+    if(cached!==undefined){
+      publicPages.delete(cacheKey);
+      publicPages.set(cacheKey,cached);
+      return res.type('html').send(cached);
     }
     const catalogue=pageCatalogue(seed,documents);
     const destination=catalogue.aliases.get(path);
@@ -113,8 +124,11 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     if(noindex)res.set('X-Robots-Tag','noindex');
     const events=page.id==='/events'?pageEvents(await getEvents()):{};
     const html=buildPage(page,{document:documents[page.id],siteSettings:documents[siteSettingsId],catalogue,library,mode,portal,
-      analytics:analyticsEnabled,contactKey:delivery?.siteKey,noindex:mode==='preview',...events});
-    if(req.path==='/')homePages.set(analyticsEnabled,{id,html,noindex});
+      analytics:analyticsEnabled&&!noindex,campaigns,contactKey:delivery?.siteKey,noindex:mode==='preview',...events});
+    if(!noindex&&page.id!=='/events'){
+      if(publicPages.size===16)publicPages.delete(publicPages.keys().next().value);
+      publicPages.set(cacheKey,html);
+    }
     res.status(status).type('html').send(html);
   });
   app.use((error, req, res, next) => {
@@ -143,7 +157,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   const delivery=mode==='production'&&process.env.TMC_CONTACT_DELIVERY_ENABLED==='true'?contactDelivery():null;
   const { app, store } = createWebsite({ mode, previewKey, previewLocal, delivery,
     editorKey,
-    analyticsSecret: process.env.NODE_ENV==='production'?(process.env.TMC_GA4_API_SECRET ?? ''):'',
+    ga4:process.env.NODE_ENV==='production'&&process.env.TMC_GA4_ENABLED==='true',
+    campaigns:analyticsCampaigns(process.env.TMC_GA4_CAMPAIGNS),
     file: process.env.TMC_WEBSITE_DATABASE || localPath('state/' + mode + '.sqlite')
   });
   const port = Number(process.env.PORT) || 4173;

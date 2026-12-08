@@ -23,7 +23,7 @@ const settingsPublish=z.strictObject({version,revision:version});
 const bad = message => Object.assign(Error(message), { status: 400 });
 
 
-export function registerEditor(app, { store, key, allowLocal, getEvents, library }) {
+export function registerEditor(app, { store, key, allowLocal, getEvents, library, invalidatePages }) {
   const router = Router();
   let receivingUpload=false;
   app.use('/_manage', router);
@@ -76,7 +76,12 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
     return res.sendFile(req.params.name,{root:library.directory,dotfiles:'deny'});
   });
   router.get('/media-library',(_req,res)=>res.json({assets:library.files(),uploads:library.enabled}));
-  router.post('/media-library',(req,res)=>{const {file,...fields}=parse(mediaEdit,req.body);res.json(library.update(file,fields));});
+  router.post('/media-library',(req,res)=>{
+    const {file,...fields}=parse(mediaEdit,req.body);
+    const updated=library.update(file,fields);
+    invalidatePages();
+    res.json(updated);
+  });
   router.post('/upload',(_req,res,next)=>{
     if(receivingUpload)return res.status(429).json({error:'Another upload is processing. Retry in a moment.'});
     receivingUpload=true;
@@ -87,7 +92,9 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
     if(name.length>600)throw bad('The asset name is too long.');
     let decoded;
     try{decoded=decodeURIComponent(name);}catch{throw bad('The asset name could not be read.');}
-    return res.status(201).json(await library.upload(req.body,req.get('content-type').split(';')[0].trim().toLowerCase(),decoded));
+    const uploaded=await library.upload(req.body,req.get('content-type').split(';')[0].trim().toLowerCase(),decoded);
+    invalidatePages();
+    return res.status(201).json(uploaded);
   });
   router.get('/index', (_req,res)=>{
     const published=store.published();
