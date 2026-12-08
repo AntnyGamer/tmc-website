@@ -591,3 +591,6 @@ body{margin:0;font:10px Arial,Helvetica,sans-serif}
 /* Center the Media page gallery heading, not just the gallery index. */
 #main_MF #comp-mulqy0u8 { width:100%; margin-inline:0; justify-self:center; text-align:center; }
 #main_MF #comp-mulqy0u8 h2 { text-align:center; }
+
+/* Article titles are not truncated; allow font descenders to paint fully. */
+h1.wixui-collapsible-text__text { overflow:visible; -webkit-line-clamp:unset; }
