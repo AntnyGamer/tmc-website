@@ -578,8 +578,8 @@ body{margin:0;font:10px Arial,Helvetica,sans-serif}
 /* Keep shared footer socials on one row and preserve desktop CTA typography. */
 #comp-mwwe14ye h1 { text-align: center; }
 @media (min-width: 1024px) { #comp-mwwe14ye h1 { position:relative; left:1.35vw; } }
-footer ._container_nclkt_13 { display:flex; flex-wrap:nowrap; justify-content:center; }
-footer ._container_nclkt_13 > li { min-width:0; flex-shrink:1; }
+#comp-kbgakxmn_r_comp-mu4d6v9t ._container_nclkt_13 { display:flex; flex-wrap:nowrap; justify-content:center; column-gap:clamp(8px, 1.5vw, 30px); }
+#comp-kbgakxmn_r_comp-mu4d6v9t ._container_nclkt_13 > li { min-width:0; flex-shrink:1; }
 @media (min-width: 1024px) {
   [id$="_comp-mu4obuao"] p { white-space:nowrap; }
   #comp-mu4d4bt7 .wixui-button__label { white-space:nowrap; }
