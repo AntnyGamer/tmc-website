@@ -25,6 +25,7 @@ const bad = message => Object.assign(Error(message), { status: 400 });
 
 export function registerEditor(app, { store, key, allowLocal, getEvents, library }) {
   const router = Router();
+  let receivingUpload=false;
   app.use('/_manage', router);
   router.use((req, res, next) => {
     res.set('Cache-Control', 'no-store');
@@ -64,6 +65,7 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
     try { buildPage(page, { document: doc, strict:true,library }); }
     catch (error) { throw bad(error.message); }
   };
+  router.get('/ready', (_req,res)=>res.sendStatus(204));
   router.get('/', (_req, res) => res.sendFile('index.html', { root: file('editor/') }));
   router.get('/editor.js', (_req, res) => res.sendFile('editor.js', { root: file('editor/') }));
   router.get('/editor.css', (_req, res) => res.sendFile('editor.css', { root: file('editor/') }));
@@ -75,7 +77,12 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
   });
   router.get('/media-library',(_req,res)=>res.json({assets:library.files(),uploads:library.enabled}));
   router.post('/media-library',(req,res)=>{const {file,...fields}=parse(mediaEdit,req.body);res.json(library.update(file,fields));});
-  router.post('/upload',raw({type:()=>true,limit:uploadLimit}),async(req,res)=>{
+  router.post('/upload',(_req,res,next)=>{
+    if(receivingUpload)return res.status(429).json({error:'Another upload is processing. Retry in a moment.'});
+    receivingUpload=true;
+    res.once('close',()=>{receivingUpload=false;});
+    next();
+  },raw({type:()=>true,limit:uploadLimit}),async(req,res)=>{
     const name=req.get('x-tmc-media-name')??'';
     if(name.length>600)throw bad('The asset name is too long.');
     let decoded;

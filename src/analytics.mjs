@@ -14,9 +14,17 @@ const receiptWindow=10*60_000;
 const cookieOptions={httpOnly:true,secure:true,sameSite:'lax',path:'/'};
 const paths=['/','/our-mission','/our-team','/10-moral-points','/apply','/events','/media','/event-galleries','/blog',
   '/blog/post','/blog/category','/privacy-policy','/terms-conditions','/404','/page'];
-const browserEvent=z.strictObject({
-  id:z.uuid(), name:z.enum(['page_view','donation_link_clicked']), page:z.enum(paths)
-});
+const referrers={
+  internal:origin,google:'https://www.google.com',bing:'https://www.bing.com',
+  facebook:'https://www.facebook.com',instagram:'https://www.instagram.com',linkedin:'https://www.linkedin.com'
+};
+const browserBase={id:z.uuid(),page:z.enum(paths)};
+const browserEvent=z.discriminatedUnion('name',[
+  z.strictObject({...browserBase,name:z.literal('page_view'),
+    referrer:z.enum([...Object.keys(referrers),'other']).optional()}),
+  z.strictObject({...browserBase,name:z.literal('donation_link_clicked')}),
+  z.strictObject({...browserBase,name:z.literal('site_engagement'),engagement:z.int().min(1000).max(1_800_000)})
+]);
 const consentChoice=z.strictObject({ choice:z.enum(['allow','decline']) });
 const verificationEvent=z.strictObject({ receipt:z.string().max(180) });
 const receiptPattern=/^v1\.(\d{13})\.([0-9a-f-]{36})\.([12])\.([a-f0-9]{64})$/;
@@ -52,6 +60,18 @@ export function analyticsPath(page){
   return paths.includes(page.path)?page.path:'/page';
 }
 
+function deviceCategory(agent){
+  const category=/iPad|Tablet|Android(?!.*Mobile)/i.test(agent)?'tablet':
+    /Mobile|iPhone|Android/i.test(agent)?'mobile':'desktop';
+  const operating_system=/iPhone|iPad|iPod/i.test(agent)?'iOS':/Android/i.test(agent)?'Android':
+    /Windows/i.test(agent)?'Windows':/CrOS/i.test(agent)?'Chrome OS':
+    /Macintosh|Mac OS/i.test(agent)?'Macintosh':/Linux/i.test(agent)?'Linux':undefined;
+  const browser=/Edg(?:e|A|iOS)?\//.test(agent)?'Edge':/OPR\//.test(agent)?'Opera':
+    /Firefox\/|FxiOS\//.test(agent)?'Firefox':/Chrome\/|CriOS\//.test(agent)?'Chrome':
+    /Safari\//.test(agent)?'Safari':undefined;
+  return {category,operating_system,browser};
+}
+
 export function registerAnalytics(app,{mode,secret='',receiptKey='',store,fetcher=fetch}){
   const enabled=mode==='production'&&/^[A-Za-z0-9_-]{16,150}$/.test(secret);
   const available=req=>enabled&&req.get('host')?.toLowerCase()===new URL(origin).host&&req.secure;
@@ -73,7 +93,7 @@ export function registerAnalytics(app,{mode,secret='',receiptKey='',store,fetche
     return ++record.hits>120;
   }
 
-  function track(req,res,page,names){
+  function track(req,res,page,names,{referrer,engagement=1}={}){
     if(!available(req)||pending>=16)return;
     const values=cookies(req);
     const clientId=values.get(clientCookie);
@@ -81,12 +101,14 @@ export function registerAnalytics(app,{mode,secret='',receiptKey='',store,fetche
     const previous=values.get(sessionCookie);
     const sessionId=sessionPattern.test(previous??'')?Number(previous):Math.floor(Date.now()/1000);
     res.cookie(sessionCookie,String(sessionId),{...cookieOptions,maxAge:sessionAge});
-    const events=names.map(name=>({name,params:{session_id:sessionId,engagement_time_msec:1,page_location:origin+page}}));
+    const events=names.map(name=>({name,params:{session_id:sessionId,engagement_time_msec:engagement,
+      page_location:origin+page,page_referrer:referrer&&referrers[referrer]}}));
     pending++;
     void Promise.resolve().then(()=>fetcher(endpoint,{
       method:'POST',redirect:'error',signal:AbortSignal.timeout(5500),
       headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({client_id:clientId,consent:{ad_user_data:'DENIED',ad_personalization:'DENIED'},events})
+      body:JSON.stringify({client_id:clientId,consent:{ad_user_data:'DENIED',ad_personalization:'DENIED'},
+        device:deviceCategory(req.get('user-agent')??''),events})
     })).then(async response=>{
       if(!response.ok)console.error('GA4 collection returned HTTP',response.status);
       await response.body?.cancel();
@@ -135,7 +157,7 @@ export function registerAnalytics(app,{mode,secret='',receiptKey='',store,fetche
     const client=cookies(req);
     if(optedIn(req,client)&&clientPattern.test(client.get(clientCookie)??'')&&
       store.claimAnalyticsEvent(transientHash('web:'+name+':'+id),Date.now())){
-      track(req,res,page,[name]);
+      track(req,res,page,[name],event.data);
     }
     return res.sendStatus(204);
   });

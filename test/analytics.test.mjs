@@ -70,7 +70,7 @@ test('GA4 honors consent, rejects untrusted fields and collects each real conver
  assert.equal(html('script[src="/analytics.js"]').length,1);
  assert.equal(html('[src*="googletagmanager.com"]').length,0);
  assert.equal((await request('/analytics/consent')).headers.getSetCookie().length,0);
- const page={id:randomUUID(),name:'page_view',page:'/apply'};
+ const page={id:randomUUID(),name:'page_view',page:'/apply',referrer:'google'};
  assert.equal((await request('/analytics/event',{body:page})).status,204);
  assert.deepEqual(calls,[]);
 
@@ -79,13 +79,22 @@ test('GA4 honors consent, rejects untrusted fields and collects each real conver
  remember(consent);
  assert.equal(await (await request('/analytics/consent')).json().then(body=>body.choice),'allow');
  assert.equal((await request('/analytics/event',{body:{...page,email:'applicant@example.test'}})).status,400);
+ assert.equal((await request('/analytics/event',{body:{...page,referrer:site+'/apply?email=applicant@example.test'}})).status,400);
  assert.equal((await request('/analytics/event',{body:{...page,page:'/apply?private=applicant@example.test'}})).status,400);
  assert.equal((await request('/analytics/event',{body:{...page,name:'newsletter_subscription_confirmed'}})).status,400);
  assert.equal((await request('/analytics/event',{body:page,requestOrigin:'https://elsewhere.example'})).status,403);
  assert.equal((await request('/analytics/event',{body:page})).status,204);
  assert.equal((await request('/analytics/event',{body:page})).status,204);
- const donation={...page,id:randomUUID(),name:'donation_link_clicked'};
+ const donation={page:page.page,id:randomUUID(),name:'donation_link_clicked'};
  assert.equal((await request('/analytics/event',{body:donation})).status,204);
+ const engagement={...donation,id:randomUUID(),name:'site_engagement',engagement:2400};
+ assert.equal((await request('/analytics/event',{body:{...engagement,engagement:10_000_000}})).status,400);
+ assert.equal((await request('/analytics/event',{body:engagement,headers:{
+   'User-Agent':'Mozilla/5.0 (iPhone) CriOS/123 private-device-fixture'
+ }})).status,204);
+ assert.deepEqual(calls[2].payload.device,{category:'mobile',operating_system:'iOS',browser:'Chrome'});
+ assert.equal(calls[2].payload.events[0].params.engagement_time_msec,2400);
+ assert.equal(calls[0].payload.events[0].params.page_referrer,'https://www.google.com');
 
  const form={key:randomUUID(),firstName:'Synthetic',lastName:'Visitor',email:'applicant@example.test',inquiry:'Other',
    message:'Sensitive fixture content',website:'',captcha:'test-verification'};
@@ -106,26 +115,28 @@ test('GA4 honors consent, rejects untrusted fields and collects each real conver
  assert.equal((await request('/analytics/event',{body:{...page,id:randomUUID()},headers:{'Sec-GPC':'1'}})).status,204);
 
  assert.deepEqual(calls.flatMap(item=>item.payload.events.map(event=>event.name)),[
-   'page_view','donation_link_clicked','contact_submission_completed','membership_application_completed',
+   'page_view','donation_link_clicked','site_engagement','contact_submission_completed','membership_application_completed',
    'newsletter_subscription_confirmed','membership_application_completed'
  ]);
  assert.ok(calls.every(({url})=>new URL(url).searchParams.get('measurement_id')==='G-ZEL3RRECJP'));
  for(const {headers,payload} of calls){
    assert.deepEqual(Object.keys(headers),['Content-Type']);
-   assert.deepEqual(Object.keys(payload),['client_id','consent','events']);
+   assert.deepEqual(Object.keys(payload),['client_id','consent','device','events']);
    assert.deepEqual(payload.consent,{ad_user_data:'DENIED',ad_personalization:'DENIED'});
    for(const event of payload.events){
-     assert.deepEqual(Object.keys(event.params),['session_id','engagement_time_msec','page_location']);
+     const expected=['session_id','engagement_time_msec','page_location'];
+     if(event.name==='page_view')expected.push('page_referrer');
+     assert.deepEqual(Object.keys(event.params),expected);
      assert.ok([site+'/',site+'/apply'].includes(event.params.page_location));
    }
  }
- assert.doesNotMatch(JSON.stringify(calls),/applicant|Sensitive fixture|test-verification/);
+ assert.doesNotMatch(JSON.stringify(calls),/applicant|Sensitive fixture|test-verification|private-device-fixture/);
 
  const declined=await request('/analytics/consent',{body:{choice:'decline'}});
  assert.match(declined.headers.getSetCookie().join(' '),/1970/);
  remember(declined);
  assert.equal((await request('/analytics/event',{body:{...page,id:randomUUID()}})).status,204);
- assert.equal(calls.length,5);
+ assert.equal(calls.length,6);
 });
 
 test('analytics stays disabled in previews, unconfigured production and alternate hostnames',async t=>{

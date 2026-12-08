@@ -94,7 +94,7 @@ body{margin:0;font:10px Arial,Helvetica,sans-serif}
 [data-canvas] .editor-hovered:not(.editor-selected){outline:1px dashed #1373e6;outline-offset:2px}
 .editor-resize{position:fixed;z-index:100000;width:15px;height:15px;border:2px solid white;border-radius:2px;background:#1373e6;cursor:nwse-resize;touch-action:none;padding:0}
 
-.analytics-panel{position:fixed;inset:auto 1rem 1rem;z-index:10;max-width:30rem;padding:1rem;margin-inline:auto;
+.analytics-panel{position:relative;max-width:30rem;padding:1rem;margin:.75rem auto 0;
   background:#fff;color:#2d2d3d;border:1px solid #655193;border-radius:.5rem;font:400 1rem/1.5 instrument-sans,sans-serif;box-shadow:0 4px 20px #2d2d3d37}
 .analytics-panel p{margin:0 0 .6rem}
 .analytics-panel p[role=status]:empty{margin:0}

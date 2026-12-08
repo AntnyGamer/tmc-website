@@ -1,4 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
+import { chmodSync } from 'node:fs';
 import { dirname,join,resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
@@ -133,14 +134,25 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   const mode = process.env.TMC_WEBSITE_MODE === 'production' ? 'production' : 'preview';
   const previewKey = process.env.TMC_WEBSITE_PREVIEW_PASSWORD ?? '';
   const previewLocal = !previewKey && process.env.TMC_WEBSITE_MANAGED !== 'true';
-  const delivery=mode==='production'?contactDelivery():null;
+  const socket=process.env.TMC_WEBSITE_EDITOR_SOCKET_PATH;
+  const editorKey=process.env.TMC_WEBSITE_EDITOR_KEY ?? '';
+  if(socket!==undefined&&(mode!=='preview'||previewLocal||editorKey.length<32||
+    socket!=='/run/tmc-website-editor-preview/editor.sock')){
+    throw Error('The editor socket requires a separately managed preview with its own service key');
+  }
+  const delivery=mode==='production'&&process.env.TMC_CONTACT_DELIVERY_ENABLED==='true'?contactDelivery():null;
   const { app, store } = createWebsite({ mode, previewKey, previewLocal, delivery,
-    editorKey: process.env.TMC_WEBSITE_EDITOR_KEY ?? '',
+    editorKey,
     analyticsSecret: process.env.NODE_ENV==='production'?(process.env.TMC_GA4_API_SECRET ?? ''):'',
     file: process.env.TMC_WEBSITE_DATABASE || localPath('state/' + mode + '.sqlite')
   });
   const port = Number(process.env.PORT) || 4173;
-  const server = app.listen(port, '127.0.0.1', () => console.log('TMC website (' + mode + ') at http://127.0.0.1:' + port));
+  const server=socket?app.listen(socket,()=>{
+    chmodSync(socket,0o660);
+    console.log('TMC website editor preview is listening on its private socket');
+  }):app.listen(port,'127.0.0.1',()=>{
+    console.log('TMC website ('+mode+') at http://127.0.0.1:'+port);
+  });
   let stopping = false, activeDelivery;
   const deliver = contactWorker(store,delivery,()=>stopping);
   function tick() {

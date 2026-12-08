@@ -11,6 +11,7 @@ Environment=NODE_ENV=production
 Environment=TMC_WEBSITE_MODE=production
 Environment=TMC_WEBSITE_MANAGED=true
 Environment=PORT=4174
+Environment=TMC_CONTACT_DELIVERY_ENABLED=false
 Environment=TMC_WEBSITE_DATABASE=/var/lib/tmc-website/website.sqlite
 EnvironmentFile=/etc/tmc-website.env
 StateDirectory=tmc-website
