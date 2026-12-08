@@ -460,15 +460,20 @@ function bindCanvas() {
   updateCanvas();
 }
 function keyboard(event) {
-  if (event.target.closest('input, textarea, select, [contenteditable]')) return;
+  if (event.target.closest?.('input, textarea, select, [contenteditable]')) return;
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
     event.preventDefault();
     if (event.shiftKey) travel(state.redo,state.history); else travel(state.history,state.redo);
   } else if (event.key === 'Escape') select(null);
 }
 function openFrame() { $('canvas').src = key(withPath('canvas') + '&base=true&interactive=' + String(state.preview)); }
-async function loadPage(path) {
+async function loadPage(path, preserveEdits = false) {
+  const before = preserveEdits ? toJson(state.doc) : null;
   const draft = await request(withPath('draft',path));
+  if (preserveEdits && before !== toJson(state.doc)) {
+    setStatus('Page not changed. New edits are unsaved.');
+    return;
+  }
   Object.assign(state,{path,doc:draft.document,pageSettings:draft.settings,version:draft.version,revision:draft.revision,selected:null,history:[],redo:[],saved:toJson(draft.document)});
   showPageSettings();
   $('page').value=path; change(); openFrame(); setStatus('Draft loaded');
@@ -511,7 +516,7 @@ $('viewport-width').addEventListener('change',() => {
 function changePage(path) {
   return task(async () => {
     if (state.dirty && !confirm('Discard unsaved changes on this page?')) { $('page').value=state.path; return; }
-    await loadPage(path);
+    await loadPage(path, true);
   });
 }
 $('page').addEventListener('change',()=>changePage($('page').value));
