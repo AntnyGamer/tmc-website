@@ -3,7 +3,7 @@
 const $ = id => document.getElementById(id);
 const widths = { desktop: 1440, tablet: 768, mobile: 390 };
 const styleFields = [
-  ['width','Width','320px, 75%, auto'],['height','Height','240px, auto'],['minWidth','Min width','0, 220px'],
+  ['translate','Position offset','0px 0px'],['width','Width','320px, 75%, auto'],['height','Height','240px, auto'],['minWidth','Min width','0, 220px'],
   ['maxWidth','Max width','100%, 800px'],['minHeight','Min height','0, 160px'],['maxHeight','Max height','600px, auto'],
   ['margin','Margin','16px'],['padding','Padding','16px'],['gap','Gap','12px'],['borderRadius','Corners','10px'],
   ['display','Display',['block','flex','grid']],['flexDirection','Layout direction',['row','row-reverse','column','column-reverse']],['columns','Grid columns',['1','2','3','4','5','6','7','8']],['textAlign','Text alignment',['start','center','end']],['fontFamily','Font',['inherit','gloock','instrument-sans']],
@@ -98,7 +98,7 @@ function positionHandle() {
   resizeHandle.hidden = box.width < 10 || box.bottom < 8 || box.right < 8 || box.top > canvasDoc.defaultView.innerHeight;
   resizeHandle.style.left = Math.max(0, box.right - 7) + 'px';
   resizeHandle.style.top = Math.max(0, box.bottom - 7) + 'px';
-  moveHandle.hidden = resizeHandle.hidden;
+  moveHandle.hidden = resizeHandle.hidden || box.top < 0 || box.left >= canvasDoc.defaultView.innerWidth;
   moveHandle.style.left = Math.max(0, box.left) + 'px';
   moveHandle.style.top = Math.max(0, box.top) + 'px';
 }
@@ -126,6 +126,7 @@ function appearanceRules() {
         if(name==='hidden')return raw?'display:none!important':'display:revert-layer!important';
         if(name==='columns')return 'display:grid!important;grid-template-columns:repeat('+raw+',minmax(0,1fr))!important';
         if (!/^[-#\/.% \w]+$/.test(String(raw))) return '';
+        if(name==='width')return 'width:'+raw+'!important;max-width:100%';
         return cssName(name) + ':' + raw + '!important';
       });
       return values.length ? '[data-component="' + CSS.escape(id) + '"]{' + values.join(';') + '}' : '';
@@ -258,6 +259,10 @@ function showProperties() {
   const message = document.createElement('p');
   message.textContent = state.view[0].toUpperCase() + state.view.slice(1) + ' settings. Empty fields inherit the page style.';
   fields.append(message);
+  const advanced = document.createElement('details'); advanced.className='advanced-styles';
+  const summary=document.createElement('summary'); summary.textContent='More appearance settings'; advanced.append(summary);
+  const extra=document.createElement('div'); extra.className='style-grid'; advanced.append(extra);
+  const primary=new Set(['translate','width','height','padding','margin','fontSize','textAlign','objectFit','hidden']);
   for (const [name, title, control] of styleFields) {
     const label = document.createElement('label'); label.textContent = title;
     const input = document.createElement(Array.isArray(control) ? 'select' : 'input');
@@ -278,8 +283,9 @@ function showProperties() {
         else overrides[name] = value;
       });
     });
-    label.append(input); fields.append(label);
+    label.append(input); (primary.has(name)?fields:extra).append(label);
   }
+  fields.append(advanced);
   const reset = button('Reset this viewport', () => edit(() => { if (getPatch().styles) delete getPatch().styles[state.view]; }));
   reset.className = 'inline'; fields.append(reset);
 }
@@ -335,11 +341,11 @@ function bindCanvas() {
     const point=e=>[x+e.clientX-startX,y+e.clientY-startY];
     moveHandle.setPointerCapture(event.pointerId);
     const move=e=>{node.style.setProperty('translate',translation(...point(e)),'important');positionHandle();};
-    const cleanup=()=>{moveHandle.removeEventListener('pointermove',move);moveHandle.removeEventListener('pointerup',done);moveHandle.removeEventListener('pointercancel',cancel);doc.removeEventListener('keydown',escape,true);node.style.setProperty('translate',original,priority);positionHandle();};
+    const cleanup=()=>{moveHandle.removeEventListener('pointermove',move);moveHandle.removeEventListener('pointerup',done);moveHandle.removeEventListener('pointercancel',cancel);moveHandle.removeEventListener('lostpointercapture',cancel);doc.removeEventListener('keydown',escape,true);node.style.setProperty('translate',original,priority);positionHandle();};
     const done=e=>{cleanup();if(e.clientX!==startX||e.clientY!==startY)commitMove(...point(e));};
     const cancel=()=>cleanup();
     const escape=e=>{if(e.key==='Escape'){e.stopPropagation();cancel();}};
-    moveHandle.addEventListener('pointermove',move);moveHandle.addEventListener('pointerup',done);moveHandle.addEventListener('pointercancel',cancel);doc.addEventListener('keydown',escape,true);
+    moveHandle.addEventListener('pointermove',move);moveHandle.addEventListener('pointerup',done);moveHandle.addEventListener('pointercancel',cancel);moveHandle.addEventListener('lostpointercapture',cancel);doc.addEventListener('keydown',escape,true);
   });
   moveHandle.addEventListener('keydown',event=>{
     const direction={ArrowRight:[1,0],ArrowLeft:[-1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[event.key];
@@ -369,15 +375,17 @@ function bindCanvas() {
       resizeHandle.removeEventListener('pointermove',move);
       resizeHandle.removeEventListener('pointerup',complete);
       resizeHandle.removeEventListener('pointercancel',cancel);
+      resizeHandle.removeEventListener('lostpointercapture',cancel);
       doc.removeEventListener('keydown',cancelKey,true);
       for(const [name,value,priority] of inline)node.style.setProperty(name,value,priority);
     }
-    function complete(e) { cleanup(); if (!cancelled) resize(node,...dimensions(e.clientX,e.clientY)); }
+    function complete(e) { cleanup(); if (!cancelled && (e.clientX!==start[0] || e.clientY!==start[1])) resize(node,...dimensions(e.clientX,e.clientY)); }
     function cancel() { cancelled = true; cleanup(); positionHandle(); }
     function cancelKey(e) { if (e.key === 'Escape') { e.stopPropagation(); cancel(); } }
     resizeHandle.addEventListener('pointermove',move);
     resizeHandle.addEventListener('pointerup',complete);
     resizeHandle.addEventListener('pointercancel',cancel);
+    resizeHandle.addEventListener('lostpointercapture',cancel);
     doc.addEventListener('keydown',cancelKey,true);
   });
   resizeHandle.addEventListener('keydown', event => {
@@ -390,6 +398,7 @@ function bindCanvas() {
     resize(node,box.width+direction[0]*step,box.height+direction[1]*step);
   });
   doc.addEventListener('scroll',positionHandle,true);
+  doc.defaultView.addEventListener('resize',positionHandle);
   doc.addEventListener('pointerover',event => {
     if (state.preview) return;
     const node = event.target.closest('[data-component]');
