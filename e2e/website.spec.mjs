@@ -119,6 +119,7 @@ test('a newer edit stays unsaved while an earlier draft request is in flight',as
  try {
   await page.getByRole('button',{name:'Save draft'}).click();
   await started;
+  await expect(page.locator('#page')).toBeDisabled();
   await text.fill('Second draft revision');
   await text.press('Tab');
   await expect(heading).toHaveText('Second draft revision');
