@@ -92,7 +92,7 @@ test('GA4 honors consent, rejects untrusted fields and collects each real conver
  assert.equal((await request('/analytics/event',{body:engagement,headers:{
    'User-Agent':'Mozilla/5.0 (iPhone) CriOS/123 private-device-fixture'
  }})).status,204);
- assert.deepEqual(calls[2].payload.device,{category:'mobile',operating_system:'iOS',browser:'Chrome'});
+ assert.deepEqual(calls[2].payload.device,{category:'mobile',operating_system:'iOS',browser:'Chrome',model:'Unspecified'});
  assert.equal(calls[2].payload.events[0].params.engagement_time_msec,2400);
  assert.equal(calls[0].payload.events[0].params.page_referrer,'https://www.google.com');
 

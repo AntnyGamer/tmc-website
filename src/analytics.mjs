@@ -69,7 +69,8 @@ function deviceCategory(agent){
   const browser=/Edg(?:e|A|iOS)?\//.test(agent)?'Edge':/OPR\//.test(agent)?'Opera':
     /Firefox\/|FxiOS\//.test(agent)?'Firefox':/Chrome\/|CriOS\//.test(agent)?'Chrome':
     /Safari\//.test(agent)?'Safari':undefined;
-  return {category,operating_system,browser};
+  // Google validates model and browser together. Keep the model generic rather than collecting hardware details.
+  return {category,operating_system,browser:browser??'Unspecified',model:'Unspecified'};
 }
 
 export function registerAnalytics(app,{mode,secret='',receiptKey='',store,fetcher=fetch}){
