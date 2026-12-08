@@ -114,7 +114,9 @@ function select(id, scroll = false) {
   }
   positionHandle();
   showProperties();
+  const focused = document.activeElement?.dataset.select;
   showTree();
+  if (focused) document.querySelector('[data-select="' + CSS.escape(focused) + '"]')?.focus({preventScroll:true});
   for (const control of document.querySelectorAll('[data-select]')) control.setAttribute('aria-pressed', String(control.dataset.select === state.selected));
 }
 function declared(node) {
@@ -210,7 +212,6 @@ function updateCanvas() {
   if ($('seo-title') !== document.activeElement) $('seo-title').value = state.doc.seo.title ?? '';
   if ($('seo-description') !== document.activeElement) $('seo-description').value = state.doc.seo.description ?? '';
   $('seo-indexable').checked = state.doc.seo.indexable !== false;
-  showTree();
   select(state.selected);
 }
 function sections() {
@@ -238,7 +239,7 @@ function showTree() {
     choose.dataset.select = node.dataset.component;
     choose.title = labelFor(node);
     const type = node.matches('img')?'Image':node.matches('video')?'Video':node.matches('a')?'Link':node.matches('h1,h2,h3,h4')?'Heading':node.matches('p')?'Text':node.matches('div')?'Group':'Element';
-    const depth = [...section.querySelectorAll('[data-component]')].filter(parent=>parent!==node&&parent.contains(node)).length;
+    let depth=0; for(let parent=node.parentElement;parent&&parent!==section;parent=parent.parentElement) if(parent.hasAttribute('data-component'))depth++;
     choose.style.paddingInlineStart = (8 + Math.min(depth,4)*10) + 'px';
     const kind=document.createElement('span'); kind.className='layer-kind'; kind.textContent=type;
     const name=document.createElement('span'); name.className='layer-name'; name.textContent=labelFor(node);
@@ -433,8 +434,7 @@ function bindCanvas() {
     const selected = event.target.closest('[data-component]');
     if (selected) select(selected.dataset.component);
     else select(null);
-    showTree();
-    select(state.selected);
+
   },true);
   doc.addEventListener('dblclick',event => {
     if (state.preview || event.target.closest('a')) return;
@@ -537,7 +537,7 @@ $('discard').addEventListener('click',() => task(async () => {
 $('history-refresh').addEventListener('click',() => task(history));
 $('parent').addEventListener('click',() => {
   const node=nodeFor(state.selected)?.parentElement.closest('[data-component]');
-  if (node) { select(node.dataset.component); showTree(); select(node.dataset.component); }
+  if (node) { select(node.dataset.component); }
 });
 for (const [input,name] of [['text','text'],['url','href'],['image','src'],['alt','alt']]) {
   $(input).addEventListener('change',() => edit(() => { if (input==='image' && !$(input).value) delete getPatch().src; else getPatch()[name]=$(input).value; }));
