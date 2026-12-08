@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { load } from 'cheerio';
 import { escape as e, homeHero, json, picture } from './html.mjs';
-import { renderSlot } from './widgets.mjs';
+import { eventCards, renderSlot } from './widgets.mjs';
 import { applySiteSettings } from './site-settings.mjs';
 import { analyticsPath } from './analytics.mjs';
 import { emptyDocument } from './document.mjs';
@@ -11,6 +11,8 @@ const root = new URL('../content/', import.meta.url);
 const read = path => readFileSync(new URL(path, root), 'utf8');
 export const seed = JSON.parse(read('site.json'));
 export const media = JSON.parse(read('media.json'));
+const imagePresentation = JSON.parse(read('image-presentation.json'));
+const interactionPresentation = JSON.parse(read('interaction-presentation.json'));
 const articleAvatar = '/media/341bf8_5da41766a9864e7c8802bc6522c5ac0f~mv2.png';
 const sources = new Map(Object.values(seed.pages).map(page => [page.key, read('pages/' + (page.key??'home') + '.html')]));
 const componentSelector = 'main section, main h1, main h2, main h3, main h4, main p, main img, main video, main a, main [data-testid="internal-container-content"]';
@@ -158,6 +160,17 @@ export function buildPage(page, options = {}) {
   insertSections($,registry,document,variants,options.library);
   const styles=applyChanges($,document,registry,{...options,variants});
   if (options.strict) return;
+  if (!options.canvas) for (const motion of interactionPresentation[page.key] ?? []) {
+    $(motion.selector).attr('data-wix-motion', [motion.type,motion.trigger,motion.duration,motion.delay,motion.threshold,motion.direction??''].join(','));
+  }
+  const authoredImages = imagePresentation[page.key] ?? {};
+  $('.migrated-image-element[id]').each((_, element) => {
+    const source = authoredImages[element.attribs.id];
+    const img = $(element).find('img').first();
+    if (!source || img.attr('src') !== source.photo) return;
+    if (source.fit) img.attr('data-wix-fit', source.fit);
+    if (source.crop) img.attr('src', source.crop).removeAttr('srcset sizes');
+  });
   $('[data-site-slot]').each((_, element) => {
     const node = $(element);
     node.html(renderSlot(node.attr('data-site-slot'), { ...options, cms: seed.cms, variants, upcoming: options.upcoming ?? [] }));
@@ -165,17 +178,20 @@ export function buildPage(page, options = {}) {
   });
   if (page.path === '/events' && options.past?.length) {
     const existing = new Set($('#comp-mukkyv651 h3').map((_,node) => $(node).text().trim().toLowerCase()).get());
-    const past = options.past.filter(item => !existing.has(item.title.trim().toLowerCase()));
-    const recaps = renderSlot('past',{ past });
-    const archive=$('#comp-mukkyv651');
-    if(recaps&&archive.length){
-      archive.after('<section class="site-event-history" data-live-recaps aria-label="More past events">'+recaps+'</section>');
-      $('main').addClass('site-flow').attr('data-site-flow','true');
-    }
+    const past = options.past.filter(item => item.recap?.trim() && !existing.has(item.title.trim().toLowerCase()));
+    $('#comp-mx25f23y ul').first().prepend(eventCards(past, true));
   }
   updateNavigation($,options.catalogue,options.siteSettings);
+  $('.tmc-mobile-menu').each((_, element) => {
+    const menu = $(element);
+    const links = menu.find('nav');
+    links.find('a').each((_, link) => {
+      if (link.attribs.href === page.path) $(link).attr('aria-current', 'page');
+    });
+    menu.html('<summary class="tmc-menu-toggle" aria-label="Menu"><span aria-hidden="true"></span></summary>' + $.html(links));
+  });
   const customDesign=applySiteSettings($,options.siteSettings);
-  updateBlog($,page,options.catalogue,seed);
+  updateBlog($,page,options.catalogue);
   const metadata = { ...page.meta };
   if(page.article&&page.managed){
     metadata['article:published_time']=page.article.date;
@@ -191,6 +207,9 @@ export function buildPage(page, options = {}) {
   const title = document.seo.title || page.title;
   const canvasBase = options.canvas ? options.canvasBase ?? '' : '';
   if (canvasBase) {
+    $('img[src^="/crops/"],img[src^="/posters/"],img[src^="/apply/"]').each((_, element) => {
+      $(element).attr('src', canvasBase + element.attribs.src);
+    });
     for (const node of $('img[src^="/media/"],video[poster^="/media/"],source[src^="/media/"],a[href^="/media/"]')) {
       for (const attr of ['src', 'poster', 'href']) {
         const element = $(node);
@@ -236,7 +255,9 @@ export function buildPage(page, options = {}) {
   const preload=heroHints?'<link rel="preload" as="image" fetchpriority="high"'+
     (srcset?' imagesrcset="'+e(srcset)+'" imagesizes="'+e(hero.attr('sizes'))+'"':' href="'+homeHero+'"')+'>'+
     '<link rel="preload" as="font" type="font/woff2" href="/fonts/gloock.woff2" crossorigin>':'';
-  const script = options.canvas && !options.interactive ? '' : '<script src="' + canvasBase + '/site.js" defer></script>';
+  const script = options.canvas && !options.interactive ? '' :
+    (page.path === '/apply' && !options.canvas ? '<script src="/apply/phone.js" defer></script>' : '') +
+    '<script src="' + canvasBase + '/site.js" defer></script>';
   const style=styles||customDesign?'<style>'+styles+'\n'+customDesign+'</style>':'';
   const frameFix = '<div id="SITE_CONTAINER">' + $('#main_MF').prop('outerHTML') + '</div>';
   const head = Object.entries(metadata).map(([name, value]) =>

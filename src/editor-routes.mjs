@@ -71,6 +71,9 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
   router.get('/editor.css', (_req, res) => res.sendFile('editor.css', { root: file('editor/') }));
   router.get('/sortable.js', (_req, res) => res.sendFile('Sortable.min.js', { root: file('node_modules/sortablejs/') }));
   router.use('/assets/media', serveStatic(file('public/media/'), { index:false, redirect:false, fallthrough:false }));
+  for (const assets of ['crops', 'posters', 'apply']) {
+    router.use('/assets/' + assets, serveStatic(file('public/' + assets + '/'), { index:false, redirect:false, fallthrough:false }));
+  }
   router.get('/assets/uploads/:name',(req,res)=>{
     if(!library.record(req.params.name))return res.sendStatus(404);
     return res.sendFile(req.params.name,{root:library.directory,dotfiles:'deny'});

@@ -77,7 +77,7 @@ export function updateArticle($, page, variants) {
   if(article.tags.length)heading.parent().after('<ul class="managed-tags" aria-label="Article tags">'+article.tags.map(tag=>'<li>'+e(tag)+'</li>').join('')+'</ul>');
 }
 
-export function updateBlog($,page,catalogue,seed){
+export function updateBlog($,page,catalogue){
   if(page.id!=='/blog'&&!page.id?.startsWith('/blog/category/'))return;
   const category=page.id==='/blog'?null:page.id.slice('/blog/category/'.length);
   const listing=catalogue??{byId:new Map()};
@@ -90,8 +90,8 @@ export function updateBlog($,page,catalogue,seed){
       }else link.attr('href',item.path);
     }
   }
-  const posts=listing.byId.size?[...listing.byId.values()].filter(item=>item.article&&item.visibility==='public'&&(!category||item.article.categories.includes(category))).map(item=>({path:item.path,title:item.heading,date:item.article.date})):
-    seed.posts.filter(item=>!category||item.categoryIds.includes(seed.categories.find(group=>group.slug===category)?.id)).map(item=>({path:'/blog/post/'+item.slug,title:item.title,date:item.firstPublishedDate??''}));
+  const posts=[...listing.byId.values()].filter(item=>item.article&&item.managed&&item.visibility==='public'&&
+    (!category||item.article.categories.includes(category))).map(item=>({path:item.path,title:item.heading,date:item.article.date}));
   const shown=new Set($('main a[href^="/blog/post/"]').map((_,element)=>element.attribs.href).get());
   const archive=posts.filter(post=>!shown.has(post.path)).sort((left,right)=>right.date.localeCompare(left.date));
   if(archive.length)$('main').append('<section class="blog-archive"><h2>More posts</h2><ul>'+archive.map(post=>

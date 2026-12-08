@@ -1,12 +1,73 @@
 'use strict';
 
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const frames = {
+    FadeIn: [{ opacity:0 }, { opacity:1 }],
+    FloatIn: [{ opacity:0, translate:'0 30px' }, { opacity:1, translate:'0 0' }],
+    BlurIn: [{ opacity:0, filter:'blur(18px)' }, { opacity:1, filter:'blur(0)' }],
+    SlideIn: [{ opacity:0, translate:'0 35px' }, { opacity:1, translate:'0 0' }],
+    RevealIn: [{ clipPath:'inset(0 100% 0 0)' }, { clipPath:'inset(0 0 0 0)' }]
+  };
+  const observers = new Map();
+  for (const node of document.querySelectorAll('[data-wix-motion]')) {
+    const [type,trigger,duration,delay,threshold]=node.dataset.wixMotion.split(',');
+    if (type === 'BgReveal' && trigger === 'viewProgress') {
+      node.classList.add('wix-bg-reveal');
+      continue;
+    }
+    if (!frames[type] || trigger !== 'viewEnter') continue;
+    if (!observers.has(threshold)) {
+      observers.set(threshold,new IntersectionObserver((entries,observer)=>{
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          const [effect,,length,wait]=entry.target.dataset.wixMotion.split(',');
+          observer.unobserve(entry.target);
+          entry.target.animate(frames[effect],{duration:Number(length),delay:Number(wait),fill:'backwards',easing:'ease-out'});
+        }
+      },{threshold:Number(threshold)}));
+    }
+    observers.get(threshold).observe(node);
+  }
+}
+
 function shift(panel, direction) {
+  const track = panel.querySelector('.team-pages');
   const slides = [...panel.querySelectorAll('[data-slide]')];
-  const active = slides.findIndex(slide => !slide.hidden);
+  const active = slides.findIndex(slide => track ? slide.dataset.active === 'true' : !slide.hidden);
   const index = (active + direction + slides.length) % slides.length;
   if (active < 0 || slides.length < 2) return;
-  slides[active].hidden = true;
-  slides[index].hidden = false;
+  if (track) {
+    for (const slide of slides) delete slide.dataset.exiting;
+    slides[active].dataset.active = 'false';
+    slides[active].setAttribute('aria-hidden', 'true');
+    track.dataset.direction = direction < 0 ? 'previous' : 'next';
+    slides[active].dataset.exiting = 'true';
+    slides[index].dataset.active = 'true';
+    slides[index].setAttribute('aria-hidden', 'false');
+    slides[index].addEventListener('animationend', () => {
+      if (slides[index].dataset.active === 'true') {
+        delete slides[active].dataset.exiting;
+        delete track.dataset.direction;
+      }
+    }, { once: true });
+  } else {
+    const cover = panel.querySelector('.album-cover');
+    cover.querySelector('.album-leaving')?.remove();
+    const exiting = slides[active].cloneNode(true);
+    exiting.removeAttribute('data-slide');
+    exiting.querySelector('[data-gallery-photo]').removeAttribute('data-gallery-photo');
+    exiting.classList.add('album-leaving');
+    exiting.inert = true;
+    exiting.setAttribute('aria-hidden', 'true');
+    slides[active].hidden = true;
+    slides[index].hidden = false;
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      cover.prepend(exiting);
+      const timing = { duration:280, easing:'ease-in-out' };
+      slides[index].animate([{ translate:direction * 100 + '%' }, { translate:'0' }], timing);
+      exiting.animate([{ translate:'0' }, { translate:direction * -100 + '%' }], timing).onfinish = () => exiting.remove();
+    }
+  }
   panel.querySelector('[data-counter]').textContent = String(index + 1) + ' / ' + slides.length;
   return slides[index];
 }
@@ -14,47 +75,153 @@ function shift(panel, direction) {
 let activePhoto;
 let photoOpener;
 let photoPanel;
+let photoIndex;
 const showPhoto = anchor => {
   const photo = anchor.querySelector('img');
   activePhoto.querySelector('img').src = anchor.href;
   activePhoto.querySelector('img').alt = photo.alt;
-  activePhoto.querySelector('[data-caption]').textContent = anchor.closest('figure').querySelector('figcaption')?.textContent || photo.alt;
+  const album = photoPanel.querySelector('h2').textContent;
+  const position = (photoIndex + 1) + ' / ' + photoPanel.querySelectorAll('[data-gallery-photo]').length;
+  activePhoto.setAttribute('aria-label', album + ' photo viewer');
+  activePhoto.querySelector('[data-caption]').textContent = [album, position, anchor.dataset.caption].filter(Boolean).join(' · ');
+  const description = activePhoto.querySelector('[data-description]');
+  description.textContent = anchor.dataset.description;
+  description.hidden = !description.textContent;
 };
 function movePhoto(increment) {
-  const slide = shift(photoPanel, increment);
-  if (slide) showPhoto(slide.querySelector('[data-gallery-photo]'));
+  const photos = [...photoPanel.querySelectorAll('[data-gallery-photo]')];
+  photoIndex = (photoIndex + increment + photos.length) % photos.length;
+  showPhoto(photos[photoIndex]);
 }
 
+let playingVideo;
+function playVideo(video, autoplay = false) {
+  const player = video.closest('.video-player');
+  if (playingVideo && !autoplay) {
+    const [previous, poster] = playingVideo;
+    previous.replaceChildren(poster);
+    previous.parentElement.querySelector('.video-external')?.remove();
+  }
+  const frame = document.createElement('iframe');
+  frame.src = 'https://www.youtube-nocookie.com/embed/' + video.dataset.youtube + '?autoplay=1&rel=0' + (autoplay ? '&mute=1' : '');
+  frame.title = video.dataset.videoTitle || 'Video';
+  frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+  frame.allowFullscreen = true;
+  frame.referrerPolicy = 'strict-origin-when-cross-origin';
+  video.replaceWith(frame);
+  const watch = document.createElement('a');
+  watch.className = 'video-external';
+  watch.href = video.href;
+  watch.target = '_blank';
+  watch.rel = 'noopener noreferrer';
+  watch.textContent = 'Watch on YouTube';
+  player.after(watch);
+  if (!autoplay) {
+    playingVideo = [player, video];
+    frame.focus();
+  }
+}
+
+const featured = document.querySelector('[data-featured-video]');
+if (featured && !matchMedia('(prefers-reduced-motion: reduce)').matches && !document.body.matches('[data-canvas]')) {
+  const observer = new IntersectionObserver(entries => {
+    if (!entries[0].isIntersecting) return;
+    observer.disconnect();
+    const video = featured.querySelector('[data-youtube]');
+    if (video) playVideo(video, true);
+  });
+  observer.observe(featured);
+}
+
+const fallbackMenu = document.querySelector('details.tmc-mobile-menu');
+if (fallbackMenu) {
+  const replacement = document.createElement('div');
+  replacement.className = 'tmc-mobile-menu';
+  replacement.innerHTML = '<button class="tmc-menu-toggle" type="button" aria-label="Menu" aria-haspopup="dialog" aria-controls="tmc-mobile-drawer"><span aria-hidden="true"></span></button>' +
+    '<dialog class="tmc-mobile-drawer" id="tmc-mobile-drawer" aria-label="Site menu"><form method="dialog"><button type="submit" class="tmc-menu-close" aria-label="Close menu" autofocus>×</button></form></dialog>';
+  replacement.querySelector('dialog').append(fallbackMenu.querySelector('nav'));
+  fallbackMenu.replaceWith(replacement);
+}
+
+for (const faq of document.querySelectorAll('[data-faq]')) {
+  const categories = [...faq.querySelectorAll('[data-faq-category]')];
+  const controls = button => document.getElementById(button.getAttribute('aria-controls'));
+  function open(question, expanded) {
+    question.setAttribute('aria-expanded', String(expanded));
+    question.lastElementChild.textContent = expanded ? '−' : '+';
+    controls(question).setAttribute('aria-hidden', String(!expanded));
+  }
+  function category(selected) {
+    for (const button of categories) {
+      button.setAttribute('aria-pressed', String(button === selected));
+      controls(button).hidden = button !== selected;
+    }
+    controls(selected).querySelectorAll('[aria-expanded]').forEach((question, index) => open(question, index === 0));
+  }
+  const requested = new URLSearchParams(location.search).get('categoryId');
+  const selected = categories.find(button => button.dataset.faqCategory === requested);
+  if (selected) category(selected);
+  faq.addEventListener('click', event => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    if (button.hasAttribute('data-faq-category')) category(button);
+    else if (button.hasAttribute('aria-expanded')) {
+      const expanded = button.getAttribute('aria-expanded') === 'true';
+      button.closest('.faq-questions').querySelectorAll('[aria-expanded]').forEach(question => open(question, question === button && !expanded));
+    }
+  });
+}
+
+document.addEventListener('keydown', event => {
+  const carousel = event.target.closest('[data-carousel], [data-gallery]');
+  if (!carousel || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+  event.preventDefault();
+  shift(carousel, event.key === 'ArrowLeft' ? -1 : 1);
+});
+
 document.addEventListener('click', event => {
+  const menu = event.target.closest('.tmc-menu-toggle');
+  if (menu) document.getElementById(menu.getAttribute('aria-controls')).showModal();
+  const contactLink = event.target.closest('#comp-mulqnkrw, #comp-mulqnktv');
+  if (contactLink) {
+    const inquiry = document.querySelector('[data-contact] [name=inquiry]');
+    if (inquiry) inquiry.value = contactLink.id === 'comp-mulqnkrw' ? 'Volunteer' : 'Partnership';
+  }
+  const details = event.target.closest('a[href^="#tmc-event-details-"]');
+  if (details) {
+    const dialog = document.getElementById(details.hash.slice(1));
+    if (dialog instanceof HTMLDialogElement) {
+      event.preventDefault();
+      dialog.showModal();
+    }
+  }
   const step = event.target.closest('[data-step]');
   if (step) shift(step.closest('[data-gallery],[data-carousel]'), Number(step.dataset.step));
   const video = event.target.closest('[data-youtube]');
   if (video && /^[\w-]{11}$/.test(video.dataset.youtube)) {
     event.preventDefault();
-    const frame = document.createElement('iframe');
-    frame.src = 'https://www.youtube-nocookie.com/embed/' + video.dataset.youtube + '?autoplay=1&rel=0';
-    frame.title = video.dataset.videoTitle || 'Video';
-    frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
-    frame.referrerPolicy = 'strict-origin-when-cross-origin';
-    video.replaceWith(frame);
-    frame.focus();
+    playVideo(video);
   }
   const photo = event.target.closest('[data-gallery-photo]');
   if (photo && typeof HTMLDialogElement !== 'undefined') {
     event.preventDefault();
     photoOpener = photo;
     photoPanel = photo.closest('[data-gallery]');
+    photoIndex = [...photoPanel.querySelectorAll('[data-gallery-photo]')].indexOf(photo);
     if (!activePhoto) {
       activePhoto = document.createElement('dialog');
-      activePhoto.className = 'gallery-dialog';
-      activePhoto.setAttribute('aria-label', 'Photo viewer');
-      activePhoto.innerHTML = '<button type="button" data-close autofocus>Close viewer</button> <button type="button" data-previous>Previous</button> <button type="button" data-next>Next</button><img alt=""><p aria-live="polite" data-caption></p>';
+      activePhoto.className = 'album-viewer';
+      activePhoto.innerHTML = '<div class="album-viewerContent"><button type="button" class="album-close" data-close aria-label="Close photo viewer" autofocus>×</button>' +
+        '<div class="album-fullPhoto"><img alt=""><button type="button" class="album-previous" data-previous aria-label="Previous photo">‹</button>' +
+        '<button type="button" class="album-next" data-next aria-label="Next photo">›</button></div>' +
+        '<p class="album-viewerCaption" aria-live="polite" data-caption></p><p class="album-viewerCaption" data-description hidden></p></div>';
       activePhoto.querySelector('[data-close]').addEventListener('click', () => activePhoto.close());
       activePhoto.querySelector('[data-previous]').addEventListener('click', () => movePhoto(-1));
       activePhoto.querySelector('[data-next]').addEventListener('click', () => movePhoto(1));
       activePhoto.addEventListener('close', () => {
-        (photoPanel?.querySelector('[data-slide]:not([hidden]) [data-gallery-photo]') || photoOpener)?.focus();
+        photoOpener?.focus();
       });
+      activePhoto.addEventListener('click', event => { if (event.target === activePhoto) activePhoto.close(); });
       activePhoto.addEventListener('keydown', event => {
         if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
           event.preventDefault();
@@ -68,6 +235,18 @@ document.addEventListener('click', event => {
     activePhoto.showModal();
   }
 });
+
+document.querySelector('.tmc-mobile-drawer')?.addEventListener('close', () => {
+  document.querySelector('.tmc-menu-toggle')?.focus();
+});
+
+function eventFromHash() {
+  if (!location.hash.startsWith('#tmc-event-details-')) return;
+  const dialog = document.getElementById(location.hash.slice(1));
+  if (dialog instanceof HTMLDialogElement && !dialog.open) dialog.showModal();
+}
+eventFromHash();
+window.addEventListener('hashchange', eventFromHash);
 
 const conditions = '2026-11-28-v8';
 const nyFormat = new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short', timeZone: 'America/New_York' });
@@ -106,9 +285,93 @@ if (app) {
   birthday.addEventListener('input', () => {
     const age = ageAt(birthday.value);
     const required = age !== null && age >= 13 && age < 18;
+    if (required !== !minor.hidden) app.elements.acceptTerms.checked = false;
     minor.hidden = !required;
-    app.elements.parentalPermissionAttested.required = required;
     birthday.setCustomValidity(age !== null && age < 13 ? 'Applicants must be at least 13.' : '');
+  });
+  const picker = app.querySelector('[data-country-picker]');
+  const trigger = picker.querySelector('button');
+  const panel = picker.querySelector('.signup-countryPanel');
+  const search = panel.querySelector('input');
+  const options = panel.querySelector('.signup-countryOptions');
+  let download;
+  function closeCountryPicker() {
+    panel.hidden = true;
+    trigger.setAttribute('aria-expanded', 'false');
+  }
+  const filterCountries = () => {
+    const query = search.value.trim().toLowerCase();
+    for (const option of options.querySelectorAll('button')) {
+      option.hidden = !(option.textContent.toLowerCase().includes(query) || option.dataset.countryOption.toLowerCase().includes(query));
+    }
+  };
+  trigger.addEventListener('click', async () => {
+    if (!panel.hidden) return closeCountryPicker();
+    panel.hidden = false;
+    trigger.setAttribute('aria-expanded', 'true');
+    search.value = '';
+    search.focus();
+    download ??= fetch('/apply/countries.json').then(response => {
+      if (!response.ok) throw Error('Countries unavailable');
+      return response.json();
+    }).then(rows => {
+      for (const [code, name, dial, flag] of rows) {
+        const option = document.createElement('button');
+        option.type = 'button';
+        option.dataset.countryOption = code;
+        const icon = document.createElement('img');
+        icon.className = 'signup-flag';
+        icon.alt = '';
+        if (flag) icon.src = flag;
+        const country = document.createElement('span');
+        country.textContent = name;
+        const prefix = document.createElement('span');
+        prefix.textContent = '+' + dial;
+        option.append(icon, country, prefix);
+        option.addEventListener('click', () => {
+          app.elements.phoneCountry.value = code;
+          trigger.firstElementChild.src = flag || '/apply/us.svg';
+          trigger.children[1].textContent = prefix.textContent;
+          trigger.setAttribute('aria-label', 'Country code: ' + name + ' ' + prefix.textContent);
+          closeCountryPicker();
+          trigger.focus();
+        });
+        options.append(option);
+      }
+    }).catch(() => {
+      download = undefined;
+      options.textContent = 'Country codes could not load. Close and retry or enter a phone number starting with +.';
+    });
+    await download;
+    filterCountries();
+  });
+  search.addEventListener('input', filterCountries);
+  picker.addEventListener('keydown', event => {
+    if (panel.hidden) return;
+    const optionsVisible = [...options.querySelectorAll('button:not([hidden])')];
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeCountryPicker();
+      trigger.focus();
+    } else if (event.key === 'Enter' && event.target === search) {
+      event.preventDefault();
+      optionsVisible[0]?.click();
+    } else if (['ArrowDown', 'ArrowUp'].includes(event.key) && optionsVisible.length) {
+      event.preventDefault();
+      const index = optionsVisible.indexOf(document.activeElement);
+      const offset = event.key === 'ArrowDown' ? 1 : -1;
+      optionsVisible[(index < 0 ? offset === 1 ? 0 : optionsVisible.length - 1 :
+        (index + offset + optionsVisible.length) % optionsVisible.length)].focus();
+    }
+  });
+  picker.addEventListener('focusout', event => { if (!picker.contains(event.relatedTarget)) closeCountryPicker(); });
+  document.addEventListener('pointerdown', event => { if (!picker.contains(event.target)) closeCountryPicker(); });
+  app.addEventListener('reset', () => {
+    closeCountryPicker();
+    app.elements.phoneCountry.value = 'US';
+    trigger.firstElementChild.src = '/apply/us.svg';
+    trigger.children[1].textContent = '+1';
+    trigger.setAttribute('aria-label', 'Country code: United States +1');
   });
 }
 
@@ -201,17 +464,27 @@ for (const form of document.querySelectorAll('form[data-contact], form[data-appl
     }
     const fields = Object.fromEntries(new FormData(form));
     if (application) {
-      const referral = new URLSearchParams(location.search).get('ref')?.toUpperCase();
-      fields.phone = fields.phone.replace(/[\s().-]/g, '');
-      if (/^[2-9]\d{9}$/.test(fields.phone)) fields.phone = '+1' + fields.phone;
+      const referral = new URLSearchParams(location.search).get('ref')?.trim().toUpperCase();
+      fields.phone = fields.phone.trim();
+      if (fields.phone) {
+        const parsed = globalThis.libphonenumber?.parsePhoneNumberFromString(fields.phone,
+          {defaultCountry:fields.phoneCountry,extract:false});
+        if (globalThis.libphonenumber && (!parsed?.country || !parsed.isValid() || parsed.ext)) {
+          showValidation(form.elements.phone, 'Enter a valid phone number including the country code.');
+          return;
+        }
+        fields.phone = parsed?.number ?? fields.phone.replace(/[\s().-]/g, '');
+      }
+      delete fields.phoneCountry;
       if (fields.phone && !/^\+[1-9]\d{6,14}$/.test(fields.phone)) {
         showValidation(form.elements.phone, 'Enter a valid phone number including the country code.');
         return;
       }
       fields.acceptTerms = conditions;
-      fields.parentalPermissionAttested = form.elements.parentalPermissionAttested.checked;
+      fields.parentalPermissionAttested = !form.querySelector('[data-minor]').hidden && form.elements.acceptTerms.checked;
       fields.subscribe = form.elements.subscribe.checked;
       fields.referral = /^[2-9A-HJ-NP-Z]{8}$/.test(referral || '') ? referral : null;
+      fields.captcha = '';
     }
     if (captcha) {
       if (!captcha.token) {
@@ -231,7 +504,6 @@ for (const form of document.querySelectorAll('form[data-contact], form[data-appl
       if(!application&&!preview&&result.stored===true)document.dispatchEvent(new Event('tmc:contact-stored'));
       form.reset();
       form.querySelector('[data-minor]')?.setAttribute('hidden', '');
-      if (application) form.elements.parentalPermissionAttested.required = false;
       key = undefined;
       status.textContent = preview ? 'Your sample submission was saved in the preview.' :
         application ? 'Check your email to verify your application.' : 'Your message was received.';

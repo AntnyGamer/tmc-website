@@ -78,6 +78,8 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     return res.type('woff2').sendFile(fonts[req.params.name], { root: localPath('node_modules/'), maxAge: '1d' });
   });
   app.get('/favicon.ico', (_req, res) => res.redirect(302, '/media/341bf8_5da41766a9864e7c8802bc6522c5ac0f~mv2.png'));
+  app.get('/apply/phone.js', (_req, res) => res.type('js').sendFile(
+    'libphonenumber-js/bundle/libphonenumber-min.js', {root:localPath('node_modules/'),maxAge:'1d'}));
   app.use(express.static(localPath('public/'), { index: false, redirect: false, maxAge: mode === 'production' ? '5m' : 0 }));
   app.get('/uploads/:name',(req,res)=>{
     const owner=ownerFile(req.params.name);
