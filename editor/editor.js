@@ -114,6 +114,7 @@ function select(id, scroll = false) {
   }
   positionHandle();
   showProperties();
+  showTree();
   for (const control of document.querySelectorAll('[data-select]')) control.setAttribute('aria-pressed', String(control.dataset.select === state.selected));
 }
 function declared(node) {
@@ -230,11 +231,18 @@ function showTree() {
   const layerBox = $('layers');
   layerBox.replaceChildren();
   const section = nodeFor(state.selected)?.closest('[data-page-section]') || sections()[0];
+  $('component-label').textContent = section ? 'Elements in ' + labelFor(section) : 'Elements';
   for (const node of section?.querySelectorAll('[data-component]:not([hidden])') ?? []) {
     if (node.closest('[hidden]')) continue;
     const choose = button(labelFor(node), () => select(node.dataset.component, true));
     choose.dataset.select = node.dataset.component;
     choose.title = labelFor(node);
+    const type = node.matches('img')?'Image':node.matches('video')?'Video':node.matches('a')?'Link':node.matches('h1,h2,h3,h4')?'Heading':node.matches('p')?'Text':node.matches('div')?'Group':'Element';
+    const depth = [...section.querySelectorAll('[data-component]')].filter(parent=>parent!==node&&parent.contains(node)).length;
+    choose.style.paddingInlineStart = (8 + Math.min(depth,4)*10) + 'px';
+    const kind=document.createElement('span'); kind.className='layer-kind'; kind.textContent=type;
+    const name=document.createElement('span'); name.className='layer-name'; name.textContent=labelFor(node);
+    choose.replaceChildren(kind,name);
     layerBox.append(choose);
   }
 }
