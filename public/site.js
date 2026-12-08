@@ -203,7 +203,11 @@ document.addEventListener('click', event => {
   const contactLink = event.target.closest('#comp-mulqnkrw, #comp-mulqnktv');
   if (contactLink) {
     const inquiry = document.querySelector('[data-contact] [name=inquiry]');
-    if (inquiry) inquiry.value = contactLink.id === 'comp-mulqnkrw' ? 'Volunteer' : 'Partnership';
+    if (inquiry) {
+      event.preventDefault();
+      inquiry.value = contactLink.id === 'comp-mulqnkrw' ? 'Volunteer' : 'Partnership';
+      inquiry.closest('form').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+    }
   }
   const details = event.target.closest('a[href^="#tmc-event-details-"]');
   if (details) {

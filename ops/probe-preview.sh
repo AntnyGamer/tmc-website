@@ -4,7 +4,7 @@ base=http://127.0.0.1:4173
 limit=12600
 fail() { printf '%s\n' "$*" >&2; exit 1; }
 systemctl is-active --quiet tmc-website-preview.service || fail 'Website preview service is inactive.'
-[[ "$(curl -fsS --max-time 5 "$base/healthz")" == ok ]] || fail 'Website health response is incorrect.'
+[[ "$(curl -fsS --max-time 5 "$base/health")" == ok ]] || fail 'Website health response is incorrect.'
 headers=$(curl -fsSI --max-time 8 "$base/")
 grep -qi '^x-robots-tag: noindex' <<<"$headers" || fail 'Website preview is missing its noindex header.'
 [[ "$(curl -sS --max-time 5 -o /dev/null -w '%{http_code}' "$base/_manage/")" == 404 ]] || fail 'Direct website editor access is unexpectedly available.'

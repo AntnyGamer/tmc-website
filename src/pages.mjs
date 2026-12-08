@@ -4,7 +4,7 @@ import { z } from 'zod';
 const origin = 'https://www.themoralcoalition.org';
 const articleRoot = '/blog/post/';
 const essential = new Set(['/','/apply','/blog','/events','/privacy-policy','/terms-conditions','/error404']);
-const reservedRoute = /^\/(?:_|api(?:\/|$)|analytics(?:\/|$)|submit(?:\/|$)|media\/|assets(?:\/|$)|uploads(?:\/|$)|layout(?:\/|$)|fonts(?:\/|$)|healthz(?:\/|$)|error404(?:\/|$)|robots(?:\/|$)|sitemap(?:\/|$))/i;
+const reservedRoute = /^\/(?:_|api(?:\/|$)|analytics(?:\/|$)|submit(?:\/|$)|media\/|assets(?:\/|$)|uploads(?:\/|$)|layout(?:\/|$)|fonts(?:\/|$)|health(?:\/|$)|error404(?:\/|$)|robots(?:\/|$)|sitemap(?:\/|$))/i;
 const address = z.string().max(180).regex(/^\/(?:[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*)?$/);
 const mediaPath = /^\/(?:media|uploads)\/[a-z0-9_~.-]+\.(?:png|avif|gif|jpe?g|svg|webp)$/i;
 const text = z.string().trim().min(1).max(180);
