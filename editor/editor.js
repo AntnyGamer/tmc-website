@@ -89,9 +89,9 @@ function setupViewport(view, value = widths[view]) {
 }
 function positionHandle() {
   const node = nodeFor(state.selected);
-  if (moveHandle) moveHandle.hidden = true;
   if (!resizeHandle || !node || state.preview || !['DIV','SECTION','IMG','A','P','H1','H2','H3','H4'].includes(node.tagName)) {
     if (resizeHandle) resizeHandle.hidden = true;
+    if (moveHandle) moveHandle.hidden = true;
     return;
   }
   const box = node.getBoundingClientRect();
@@ -323,7 +323,8 @@ function bindCanvas() {
   doc.body.append(resizeHandle,moveHandle,hint);
   const offset = node => {
     const value = doc.defaultView.getComputedStyle(node).translate;
-    return value === 'none' ? [0,0] : value.split(' ').slice(0,2).map(parseFloat).concat(0).slice(0,2);
+    const [x=0,y=0] = value==='none'?[]:value.split(' ').map(parseFloat);
+    return [x,y];
   };
   const translation = (x,y) => [x,y].map(n=>Math.round(Math.max(-9999,Math.min(9999,n)))+'px').join(' ');
   const commitMove = (x,y) => edit(() => {

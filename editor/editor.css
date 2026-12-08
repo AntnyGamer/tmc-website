@@ -16,7 +16,7 @@ button:disabled{cursor:default;opacity:.5}
 .toolbar label{display:flex;align-items:center;gap:4px}
 .toolbar select{max-width:180px}
 #viewport-width{width:76px}
-.workspace{display:grid;grid-template-columns:220px minmax(0,1fr) 244px;min-height:calc(100vh - 68px)}
+.workspace{display:grid;--left-width:220px;--right-width:244px;grid-template-columns:var(--left-width) minmax(0,1fr) var(--right-width);min-height:calc(100vh - 68px)}
 aside{background:var(--paper);min-width:0}
 aside:first-child{border-inline-end:1px solid var(--line)}
 aside:last-child{border-inline-start:1px solid var(--line)}
@@ -52,10 +52,10 @@ iframe{display:block;border:none;width:100%;height:calc(100vh - 100px);min-heigh
 #history li{margin-bottom:6px}
 #error,.error{color:#9d2525!important}
 .visually-hidden{position:absolute;overflow:hidden;clip-path:inset(50%);width:1px;height:1px;white-space:nowrap}
-@media(max-width:1100px){.workspace{grid-template-columns:170px minmax(0,1fr) 205px}}
+@media(max-width:1100px){.workspace{--left-width:170px;--right-width:205px}}
 @media(max-width:760px){.workspace{display:flex;flex-direction:column}.stage{order:-1}.stage,iframe{min-height:420px}.toolbar label{display:grid}.workspace aside{border:0}}
 
-.workspace.left-collapsed{grid-template-columns:0 minmax(0,1fr) 244px}.workspace.right-collapsed{grid-template-columns:220px minmax(0,1fr) 0}.workspace.left-collapsed.right-collapsed{grid-template-columns:0 minmax(0,1fr) 0}@media(max-width:1100px){.workspace.left-collapsed{grid-template-columns:0 minmax(0,1fr) 205px}.workspace.right-collapsed{grid-template-columns:170px minmax(0,1fr) 0}.workspace.left-collapsed.right-collapsed{grid-template-columns:0 minmax(0,1fr) 0}}
+.workspace.left-collapsed{--left-width:0px}.workspace.right-collapsed{--right-width:0px}
 
 @media(min-width:761px){#left-panel{grid-column:1;grid-row:1}.stage{grid-column:2;grid-row:1}#right-panel{grid-column:3;grid-row:1}}
 .workspace{--panel-line:#e2e7ef}body>header{position:sticky;top:0;z-index:5;box-shadow:0 1px 5px #24314b0d}
