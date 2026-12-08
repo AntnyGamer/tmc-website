@@ -571,3 +571,6 @@ body{margin:0;font:10px Arial,Helvetica,sans-serif}
     grid-template-columns: 1fr;
   }
 }
+
+.editor-move{position:fixed;z-index:100001;width:24px;height:24px;border:2px solid white;border-radius:3px;background:#1373e6;color:white;cursor:move;touch-action:none;padding:0;font:16px/20px system-ui}
+.editor-move[hidden]{display:none!important}

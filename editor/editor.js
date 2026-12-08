@@ -16,7 +16,7 @@ const styleFields = [
 const cssName = name => name.replace(/[A-Z]/g, c => '-' + c.toLowerCase());
 const state = { path:'/', doc:null, version:0, revision:0, pages:[], media:[], pageSettings:null, categories:[], selected:null, history:[], redo:[], saved:'', dirty:false, view:'desktop', preview:false, busy:false };
 let creationKind,creationFrom,selectedAsset,assetList=[];
-let canvasStyle, resizeHandle, hover, baseline, baselineSections, canvasDoc, sectionSortable, arrangedSections;
+let canvasStyle, resizeHandle, moveHandle, hover, baseline, baselineSections, canvasDoc, sectionSortable, arrangedSections;
 
 const toJson = JSON.stringify;
 const key = name => './' + name;
@@ -89,6 +89,7 @@ function setupViewport(view, value = widths[view]) {
 }
 function positionHandle() {
   const node = nodeFor(state.selected);
+  if (moveHandle) moveHandle.hidden = true;
   if (!resizeHandle || !node || state.preview || !['DIV','SECTION','IMG','A','P','H1','H2','H3','H4'].includes(node.tagName)) {
     if (resizeHandle) resizeHandle.hidden = true;
     return;
@@ -97,6 +98,9 @@ function positionHandle() {
   resizeHandle.hidden = box.width < 10 || box.bottom < 8 || box.right < 8 || box.top > canvasDoc.defaultView.innerHeight;
   resizeHandle.style.left = Math.max(0, box.right - 7) + 'px';
   resizeHandle.style.top = Math.max(0, box.bottom - 7) + 'px';
+  moveHandle.hidden = resizeHandle.hidden;
+  moveHandle.style.left = Math.max(0, box.left) + 'px';
+  moveHandle.style.top = Math.max(0, box.top) + 'px';
 }
 function select(id, scroll = false) {
   state.selected = nodeFor(id) ? id : null;
@@ -305,7 +309,45 @@ function bindCanvas() {
   resizeHandle.type='button'; resizeHandle.className='editor-resize'; resizeHandle.hidden=true;
   resizeHandle.setAttribute('aria-label','Resize selected component'); resizeHandle.setAttribute('aria-describedby','canvas-resize-hint');
   const hint = doc.createElement('div'); hint.id='canvas-resize-hint'; hint.hidden=true; hint.textContent=$('resize-hint').textContent;
-  doc.body.append(resizeHandle,hint);
+  moveHandle = doc.createElement('button');
+  moveHandle.type = 'button'; moveHandle.className = 'editor-move'; moveHandle.hidden = true;
+  moveHandle.textContent = '↔'; moveHandle.setAttribute('aria-label','Move selected component');
+  doc.body.append(resizeHandle,moveHandle,hint);
+  const offset = node => {
+    const value = doc.defaultView.getComputedStyle(node).translate;
+    return value === 'none' ? [0,0] : value.split(' ').slice(0,2).map(parseFloat).concat(0).slice(0,2);
+  };
+  const translation = (x,y) => [x,y].map(n=>Math.round(Math.max(-9999,Math.min(9999,n)))+'px').join(' ');
+  const commitMove = (x,y) => edit(() => {
+    const styles = getPatch().styles ??= {};
+    (styles[state.view] ??= {}).translate = translation(x,y);
+    // Keep narrower layouts unchanged unless explicitly moved there.
+    for (const view of (state.view==='desktop'?['tablet','mobile']:state.view==='tablet'?['mobile']:[])) {
+      (styles[view] ??= {}).translate ??= '0px 0px';
+    }
+  });
+  moveHandle.addEventListener('pointerdown', event => {
+    if(event.button!==0) return;
+    event.preventDefault(); event.stopPropagation();
+    const node=nodeFor(state.selected); if(!node)return;
+    const [x,y]=offset(node), startX=event.clientX,startY=event.clientY;
+    const original=node.style.getPropertyValue('translate'), priority=node.style.getPropertyPriority('translate');
+    const point=e=>[x+e.clientX-startX,y+e.clientY-startY];
+    moveHandle.setPointerCapture(event.pointerId);
+    const move=e=>{node.style.setProperty('translate',translation(...point(e)),'important');positionHandle();};
+    const cleanup=()=>{moveHandle.removeEventListener('pointermove',move);moveHandle.removeEventListener('pointerup',done);moveHandle.removeEventListener('pointercancel',cancel);doc.removeEventListener('keydown',escape,true);node.style.setProperty('translate',original,priority);positionHandle();};
+    const done=e=>{cleanup();if(e.clientX!==startX||e.clientY!==startY)commitMove(...point(e));};
+    const cancel=()=>cleanup();
+    const escape=e=>{if(e.key==='Escape'){e.stopPropagation();cancel();}};
+    moveHandle.addEventListener('pointermove',move);moveHandle.addEventListener('pointerup',done);moveHandle.addEventListener('pointercancel',cancel);doc.addEventListener('keydown',escape,true);
+  });
+  moveHandle.addEventListener('keydown',event=>{
+    const direction={ArrowRight:[1,0],ArrowLeft:[-1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[event.key];
+    const node=nodeFor(state.selected);if(!direction||!node)return;
+    event.preventDefault();event.stopPropagation();
+    const [x,y]=offset(node),step=event.shiftKey?25:10;
+    commitMove(x+direction[0]*step,y+direction[1]*step);
+  });
   resizeHandle.addEventListener('pointerdown', event => {
     if (event.button !== 0) return;
     event.stopPropagation(); event.preventDefault();
@@ -314,13 +356,13 @@ function bindCanvas() {
     const box = node.getBoundingClientRect();
     const start = [event.clientX,event.clientY];
     const dimensions = (x,y) => [box.width+x-start[0],box.height+y-start[1]];
-    const inline = [node.style.width,node.style.height];
+    const inline = ['width','height'].map(name=>[name,node.style.getPropertyValue(name),node.style.getPropertyPriority(name)]);
     let cancelled = false;
     resizeHandle.setPointerCapture(event.pointerId);
     const move = e => {
       const [width,height] = dimensions(e.clientX,e.clientY);
-      node.style.width = Math.min(node.parentElement.clientWidth,Math.max(24,width)) + 'px';
-      node.style.height = Math.max(24,height) + 'px';
+      node.style.setProperty('width',Math.min(node.parentElement.clientWidth,Math.max(24,width))+'px','important');
+      node.style.setProperty('height',Math.max(24,height)+'px','important');
       positionHandle();
     };
     function cleanup() {
@@ -328,7 +370,7 @@ function bindCanvas() {
       resizeHandle.removeEventListener('pointerup',complete);
       resizeHandle.removeEventListener('pointercancel',cancel);
       doc.removeEventListener('keydown',cancelKey,true);
-      [node.style.width,node.style.height] = inline;
+      for(const [name,value,priority] of inline)node.style.setProperty(name,value,priority);
     }
     function complete(e) { cleanup(); if (!cancelled) resize(node,...dimensions(e.clientX,e.clientY)); }
     function cancel() { cancelled = true; cleanup(); positionHandle(); }
@@ -365,7 +407,7 @@ function bindCanvas() {
       else if (next.hash) doc.getElementById(decodeURIComponent(next.hash.slice(1)))?.scrollIntoView();
       return;
     }
-    if (event.target === resizeHandle || event.target.closest('[contenteditable]')) return;
+    if ((event.target === resizeHandle || event.target === moveHandle) || event.target.closest('[contenteditable]')) return;
     event.preventDefault(); event.stopPropagation();
     const selected = event.target.closest('[data-component]');
     if (selected) select(selected.dataset.component);
@@ -785,3 +827,12 @@ task(async () => {
   });
   await loadPage('/');
 });
+
+for(const side of ['left','right']){
+  const toggle=$('toggle-'+side), panel=$(side+'-panel');
+  toggle.addEventListener('click',()=>{
+    panel.hidden=!panel.hidden;
+    toggle.setAttribute('aria-expanded',String(!panel.hidden));
+    document.querySelector('.workspace').classList.toggle(side+'-collapsed',panel.hidden);
+  });
+}
