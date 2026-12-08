@@ -599,6 +599,8 @@ function editablePage(){
 }
 function pageOptions(){
   const names={'/':'Home','/10-moral-points':'10 Moral Points','/apply':'Apply to Join','/our-mission':'Our Mission','/our-team':'Our Team','/events':'Events','/media':'Media'};
+  const menuOrder=['/','/our-mission','/our-team','/10-moral-points','/events','/media','/blog'];
+  const rank=item=>menuOrder.includes(item.value)?menuOrder.indexOf(item.value):menuOrder.length;
   const groups=new Map();
   for(const page of state.pages){
     const group=page.visibility==='trash'?'Trash':page.path.startsWith('/blog/post/')?'Blog posts':page.path.startsWith('/blog/category/')?'Blog categories':page.path==='/error404'?'System pages':'Site pages';
@@ -611,7 +613,7 @@ function pageOptions(){
   $('page').replaceChildren(...['Site pages','Blog categories','Blog posts','System pages','Trash'].filter(group=>groups.has(group)).map(group=>{
     const section=document.createElement('optgroup');
     section.label=group;
-    section.append(...groups.get(group).sort((a,b)=>a.value==='/'?-1:b.value==='/'?1:a.text.localeCompare(b.text)));
+    section.append(...groups.get(group).sort((a,b)=>rank(a)-rank(b)||a.text.localeCompare(b.text)));
     return section;
   }));
   $('page').value=state.path;
