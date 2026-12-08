@@ -351,6 +351,11 @@ test('workspace tools preserve responsive edits, formatting and cross-page clipb
  await page.getByRole('button',{name:'Insert',exact:true}).click();
  await page.getByRole('button',{name:'Save selected section'}).click();
  await expect(page.getByRole('status')).toHaveText('Section saved in this browser');
+ await page.getByRole('button',{name:'Actions',exact:true}).press('Shift+F10');
+ await expect(page.getByRole('menu',{name:'Element actions'})).toBeVisible();
+ await page.keyboard.press('Escape');
+ await expect(page.getByRole('button',{name:'Actions',exact:true})).toBeFocused();
+ await expect(page.locator('#selection')).toHaveText('Reusable welcome');
  await page.getByRole('button',{name:'Actions',exact:true}).click();
  await page.getByRole('menuitem',{name:/^Copy Ctrl C$/}).click();
  await page.getByRole('button',{name:'Save draft',exact:true}).click();

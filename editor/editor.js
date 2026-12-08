@@ -1272,6 +1272,14 @@ $('component-menu').addEventListener('click',event=>{
   if(state.selected)$('layer-menu').focus({preventScroll:true});
 });
 $('component-menu').addEventListener('keydown',event=>{
+  if(event.key==='Escape'){
+    event.preventDefault();
+    event.stopPropagation();
+    $('component-menu').hidePopover();
+    if($('right-panel').hidden)$('canvas').focus();
+    else $('layer-menu').focus({preventScroll:true});
+    return;
+  }
   if(!['ArrowUp','ArrowDown','Home','End'].includes(event.key))return;
   const items=[...$('component-menu').querySelectorAll('button:not(:disabled)')];
   if(!items.length)return;
