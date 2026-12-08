@@ -576,8 +576,22 @@ function editablePage(){
   return state.doc.page;
 }
 function pageOptions(){
-  const list=state.pages.toSorted((a,b)=>a.path.localeCompare(b.path));
-  $('page').replaceChildren(...list.map(page=>option(page.path+' · '+page.title+(page.visibility==='trash'?' (Trash)':''),page.id)));
+  const names={'/':'Home','/10-moral-points':'10 Moral Points','/apply':'Apply to Join','/our-mission':'Our Mission','/our-team':'Our Team','/events':'Events','/media':'Media'};
+  const groups=new Map();
+  for(const page of state.pages){
+    const group=page.visibility==='trash'?'Trash':page.path.startsWith('/blog/post/')?'Blog posts':page.path.startsWith('/blog/category/')?'Blog categories':page.path==='/error404'?'System pages':'Site pages';
+    const label=names[page.path]??page.title.replace(/\s*\|\s*The Moral Coalition\s*$/i,'');
+    const item=option(label,page.id);
+    item.title=page.path;
+    if(!groups.has(group))groups.set(group,[]);
+    groups.get(group).push(item);
+  }
+  $('page').replaceChildren(...['Site pages','Blog categories','Blog posts','System pages','Trash'].filter(group=>groups.has(group)).map(group=>{
+    const section=document.createElement('optgroup');
+    section.label=group;
+    section.append(...groups.get(group).sort((a,b)=>a.value==='/'?-1:b.value==='/'?1:a.text.localeCompare(b.text)));
+    return section;
+  }));
   $('page').value=state.path;
 }
 async function reloadIndex(){
