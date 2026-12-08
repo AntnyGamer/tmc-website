@@ -167,7 +167,6 @@ for (const faq of document.querySelectorAll('[data-faq]')) {
   const controls = button => document.getElementById(button.getAttribute('aria-controls'));
   function open(question, expanded) {
     question.setAttribute('aria-expanded', String(expanded));
-    question.lastElementChild.textContent = expanded ? '−' : '+';
     controls(question).setAttribute('aria-hidden', String(!expanded));
   }
   function category(selected) {

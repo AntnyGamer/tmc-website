@@ -25,8 +25,9 @@ function faq(rows) {
       list.map((item, question) => {
         const id = 'faq-answer-' + index + '-' + question;
         return '<div class="faq-question"><h3><button type="button" aria-expanded="' + (question === 0) +
-          '" aria-controls="' + id + '"><span>' + e(item.title) + '</span><span class="faq-chevron" aria-hidden="true">' +
-          (question ? '+' : '−') + '</span></button></h3><div class="faq-answerPanel" id="' + id + '" aria-hidden="' +
+          '" aria-controls="' + id + '"><span>' + e(item.title) + '</span>' +
+          '<svg class="faq-chevron" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="m4 7 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
+          '</button></h3><div class="faq-answerPanel" id="' + id + '" aria-hidden="' +
           (question !== 0) + '"><div class="faq-answerClip"><p class="faq-answer">' + e(item.answer) + '</p></div></div></div>';
       }).join('') + '</div>').join('') + '</section>';
 }

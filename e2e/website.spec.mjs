@@ -27,9 +27,12 @@ test('the original FAQ and team controls preserve their visible and keyboard sta
  const panel=faq.getByRole('region',{name:'Contact questions'});
  const questions=panel.getByRole('button');
  await expect(questions.first()).toHaveAttribute('aria-expanded','true');
+ await expect(questions.first().locator('.faq-chevron')).toHaveCSS('transform','matrix(-1, 0, 0, -1, 0, 0)');
+ await expect(questions.last().locator('.faq-chevron')).toHaveCSS('transform','none');
  await questions.last().click();
  await expect(questions.last()).toHaveAttribute('aria-expanded','true');
  await expect(questions.first()).toHaveAttribute('aria-expanded','false');
+ await expect(questions.last().locator('.faq-chevron')).toHaveCSS('transform','matrix(-1, 0, 0, -1, 0, 0)');
  await page.goto('/our-team');
  const team=page.getByRole('region',{name:'Key volunteers'});
  const next=team.getByRole('button',{name:'Next team profiles'});
@@ -38,17 +41,23 @@ test('the original FAQ and team controls preserve their visible and keyboard sta
  await expect(team.getByRole('group',{name:/Slide 2 of/})).toBeVisible();
 });
 
-test('the mobile navigation opens as a dismissible full-screen menu',async({page})=>{
- await page.setViewportSize({width:390,height:844});
- await page.goto('/');
- const opener=page.getByRole('button',{name:'Menu',exact:true});
- await opener.press('Enter');
- const drawer=page.getByRole('dialog',{name:'Site menu'});
- await expect(drawer.getByRole('link',{name:'Home',exact:true})).toHaveAttribute('aria-current','page');
- await expect(drawer.getByRole('link',{name:'Our Team',exact:true})).toBeVisible();
- await page.keyboard.press('Escape');
- await expect(drawer).not.toBeVisible();
- await expect(opener).toBeFocused();
+test('the centered hamburger opens a dismissible full-screen menu on mobile and tablet',async({page})=>{
+ for(const width of [390,768]){
+  await page.setViewportSize({width,height:844});
+  await page.goto('/');
+  const opener=page.getByRole('button',{name:'Menu',exact:true});
+  const icon=await opener.locator('span').boundingBox();
+  const container=await page.locator('.tmc-mobile-menu').boundingBox();
+  expect(icon.x+icon.width/2).toBeCloseTo(container.x+container.width/2,0);
+  expect(icon.y+icon.height/2).toBeCloseTo(container.y+container.height/2,0);
+  await opener.press('Enter');
+  const drawer=page.getByRole('dialog',{name:'Site menu'});
+  await expect(drawer.getByRole('link',{name:'Home',exact:true})).toHaveAttribute('aria-current','page');
+  await expect(drawer.getByRole('link',{name:'Our Team',exact:true})).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(drawer).not.toBeVisible();
+  await expect(opener).toBeFocused();
+ }
 });
 
 test('the application supports the original country search and a formatted phone number',async({page})=>{
