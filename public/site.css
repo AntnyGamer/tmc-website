@@ -57,6 +57,8 @@ body :focus-visible{outline:2px solid var(--tmc-focus);outline-offset:3px}
 .form-grid :is(input:not([type=checkbox]),select,textarea){border:1px solid #6e6585;border-radius:.25rem;background:white;color:#2d2d3d;padding:.5rem .65rem;min-width:0;font:400 1rem instrument-sans,sans-serif}
 .form-grid .full-field{grid-column:1/-1}
 .form-grid .check-field{display:flex;gap:.5rem;font-weight:400}
+.form-grid [aria-invalid="true"]{outline:2px solid #9c2235;outline-offset:2px}
+.form-validation{color:#8d1e30;font-weight:600}
 .site-honeypot{position:absolute!important;left:-9999px}
 .preview-note{font-size:.85rem}
 .site-events,.site-user-section,.blog-archive{padding:clamp(1rem,4vw,3.5rem);box-sizing:border-box}

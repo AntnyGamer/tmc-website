@@ -1,5 +1,22 @@
 import { expect,test } from '@playwright/test';
 
+test('contact and application validation describes and focuses the field to correct',async({page})=>{
+ for(const [path,formName] of [['/events','contact'],['/apply','application']]){
+  await page.goto(path);
+  const form=page.locator('form[data-'+formName+']');
+  const name=form.getByRole('textbox',{name:'First name'});
+  const error=form.locator('[data-validation-error]');
+  await form.getByRole('button',{name:formName==='contact'?'Submit':'Apply to Join',exact:true}).press('Enter');
+  await expect(name).toBeFocused();
+  await expect(name).toHaveAttribute('aria-invalid','true');
+  await expect(name).toHaveAccessibleDescription(/fill out|required/i);
+  await expect(error).toBeVisible();
+  await name.fill('Sample');
+  await expect(name).not.toHaveAttribute('aria-invalid','true');
+  await expect(error).toBeHidden();
+ }
+});
+
 test('desktop, tablet, mobile and an intermediate width render SSR without Wix traffic',async({browser})=>{
  for(const width of [1440,1024,768,390]){
   const page=await browser.newPage({javaScriptEnabled:false,viewport:{width,height:900}});

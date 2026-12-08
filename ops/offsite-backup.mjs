@@ -97,7 +97,7 @@ async function save(source,releaseDirectory,config,serviceFile,statusDirectory){
     }
     const data=JSON.stringify({version:1,createdAt:new Date().toISOString(),release,revision,files});
     const encrypted=gpg(home,['--trust-model','always','--recipient',recipient,'--encrypt'],Buffer.from(data));
-    const result=await drive.upload({database:group,bytes:encrypted});
+    const result=await drive.upload({database:group,bytes:encrypted,snapshotKey:recipient.toLowerCase()});
     if(group!=='tmc_website_rehearsal'){
       const marker=join(statusDirectory,'latest.next');
       await writeFile(marker,JSON.stringify({id:result.id,createdAt:new Date().toISOString(),release,revision})+'\n',{mode:0o600});

@@ -99,7 +99,6 @@ function turnstileScript() {
   return captchaScript;
 }
 const app = document.querySelector('[data-application]');
-const applicationState = { token: '', widget: null };
 if (app) {
   const birthday = app.elements.birthdate;
   const minor = app.querySelector('[data-minor]');
@@ -111,67 +110,117 @@ if (app) {
     app.elements.parentalPermissionAttested.required = required;
     birthday.setCustomValidity(age !== null && age < 13 ? 'Applicants must be at least 13.' : '');
   });
-  if (app.dataset.application === 'production') {
-    const submit = app.querySelector('button[type=submit]');
-    const status = app.querySelector('[data-form-status]');
-    submit.disabled = true;
-    prepareCaptcha().catch(() => { status.textContent = 'Applications are temporarily unavailable. Please try again later.'; });
-    async function prepareCaptcha() {
-      const response = await fetch(app.dataset.portal + '/api/public/membership-application', { credentials: 'omit', signal: AbortSignal.timeout(7000) });
-      const config = await response.json();
-      if (!response.ok || !config.enabled || !config.siteKey) throw Error('Intake unavailable');
-      await turnstileScript();
-      applicationState.widget = window.turnstile.render(app.querySelector('[data-captcha]'), {
-        sitekey: config.siteKey, action: 'membership_apply', size: 'flexible', 'response-field': false,
-        callback: token => { applicationState.token = token; submit.disabled = false; },
-        'expired-callback': () => { applicationState.token = ''; submit.disabled = true; },
-        'error-callback': () => { applicationState.token = ''; submit.disabled = true; status.textContent = 'The security check failed. Reload the page to try again.'; }
-      });
-    }
+}
+
+async function membershipCaptchaKey(form) {
+  const response = await fetch(form.dataset.portal + '/api/public/membership-application', {
+    credentials: 'omit', signal: AbortSignal.timeout(7000)
+  });
+  if (!response.ok) throw Error('Intake unavailable');
+  const config = await response.json();
+  if (!config.enabled || !config.siteKey) throw Error('Intake unavailable');
+  return config.siteKey;
+}
+
+function prepareCaptcha(form, challenge, application, status) {
+  const initial = 'The security check is loading. Try again in a moment.';
+  const failed = 'The security check is unavailable. Reload the page to try again.';
+  const incomplete = 'Complete the security check before submitting.';
+  const state = { token: '', widget: null, message: initial };
+  const setMessage = message => {
+    if (status.textContent === state.message || (message === failed && !status.textContent)) status.textContent = message;
+    state.message = message;
+  };
+  async function mount() {
+    const siteKey = application ? await membershipCaptchaKey(form) : challenge.dataset.contactCaptcha;
+    await turnstileScript();
+    setMessage(incomplete);
+    state.widget = window.turnstile.render(challenge, {
+      sitekey: siteKey, action: application ? 'membership_apply' : 'contact_submit',
+      size: 'flexible', 'response-field': false,
+      callback: token => { state.token = token; setMessage(''); },
+      'expired-callback': () => { state.token = ''; setMessage(incomplete); },
+      'error-callback': () => { state.token = ''; setMessage(failed); }
+    });
   }
+  state.reset = () => {
+    if (state.widget === null) return;
+    state.token = '';
+    state.message = incomplete;
+    window.turnstile.reset(state.widget);
+  };
+  mount().catch(() => setMessage(failed));
+  return state;
 }
 
 for (const form of document.querySelectorAll('form[data-contact], form[data-application]')) {
+  if (document.body.hasAttribute('data-canvas')) continue;
   let key;
   let active = false;
-  const challenge = form.querySelector('[data-contact-captcha]');
-  let contactToken='', contactWidget=null;
-  if (challenge) {
-    const button=form.querySelector('button[type=submit]');
-    button.disabled=true;
-    turnstileScript().then(()=>{
-      contactWidget=window.turnstile.render(challenge,{
-        sitekey:challenge.dataset.contactCaptcha,action:'contact_submit',size:'flexible','response-field':false,
-        callback:token=>{contactToken=token;button.disabled=false;},
-        'expired-callback':()=>{contactToken='';button.disabled=true;}
-      });
-    }).catch(()=>{form.querySelector('[data-form-status]').textContent='The security check is unavailable. Try again later.';});
+  let invalidField;
+  let previousDescription;
+  const status = form.querySelector('[data-form-status]');
+  const validation = form.querySelector('[data-validation-error]');
+  const button = form.querySelector('button[type=submit]');
+  const application = form.hasAttribute('data-application');
+  const preview = (form.dataset.application || form.dataset.contact) === 'preview';
+  const challenge = form.querySelector(application && !preview ? '[data-captcha]' : '[data-contact-captcha]');
+  const captcha = challenge ? prepareCaptcha(form, challenge, application, status) : null;
+  form.noValidate = true;
+
+  function clearValidation() {
+    if (!invalidField) return;
+    invalidField.removeAttribute('aria-invalid');
+    if (previousDescription === null) invalidField.removeAttribute('aria-describedby');
+    else invalidField.setAttribute('aria-describedby', previousDescription);
+    invalidField = undefined;
+    validation.hidden = true;
+    validation.textContent = '';
   }
-  form.addEventListener('input', () => { if (!active) key = undefined; });
+  function showValidation(field, message) {
+    invalidField = field;
+    previousDescription = field.getAttribute('aria-describedby');
+    validation.textContent = message;
+    validation.hidden = false;
+    field.setAttribute('aria-invalid', 'true');
+    field.setAttribute('aria-describedby', [previousDescription, validation.id].filter(Boolean).join(' '));
+    field.focus();
+  }
+  form.addEventListener('input', event => {
+    if (!active) key = undefined;
+    if (event.target === invalidField) clearValidation();
+  });
   form.addEventListener('submit', async event => {
     event.preventDefault();
-    if (active || document.body.hasAttribute('data-canvas')) return;
-    const status = form.querySelector('[data-form-status]');
-    const button = form.querySelector('button[type=submit]');
-    const application = form.hasAttribute('data-application');
-    const preview = (form.dataset.application || form.dataset.contact) === 'preview';
+    if (active) return;
+    clearValidation();
+    const invalid = Array.from(form.elements).find(field => field.willValidate && !field.validity.valid);
+    if (invalid) {
+      showValidation(invalid, invalid.validationMessage);
+      return;
+    }
     const fields = Object.fromEntries(new FormData(form));
     if (application) {
       const referral = new URLSearchParams(location.search).get('ref')?.toUpperCase();
       fields.phone = fields.phone.replace(/[\s().-]/g, '');
       if (/^[2-9]\d{9}$/.test(fields.phone)) fields.phone = '+1' + fields.phone;
       if (fields.phone && !/^\+[1-9]\d{6,14}$/.test(fields.phone)) {
-        status.textContent = 'Enter a valid phone number including the country code.';
-        status.focus();
+        showValidation(form.elements.phone, 'Enter a valid phone number including the country code.');
         return;
       }
       fields.acceptTerms = conditions;
       fields.parentalPermissionAttested = form.elements.parentalPermissionAttested.checked;
       fields.subscribe = form.elements.subscribe.checked;
       fields.referral = /^[2-9A-HJ-NP-Z]{8}$/.test(referral || '') ? referral : null;
-      fields.captcha = applicationState.token;
     }
-    if (challenge) fields.captcha=contactToken;
+    if (captcha) {
+      if (!captcha.token) {
+        status.textContent = captcha.message;
+        status.focus();
+        return;
+      }
+      fields.captcha = captcha.token;
+    }
     if (!application || preview) fields.key = key ??= crypto.randomUUID();
     active = true;
     button.disabled = true;
@@ -190,12 +239,8 @@ for (const form of document.querySelectorAll('form[data-contact], form[data-appl
       status.textContent = error.message || 'Could not submit the form.';
     } finally {
       active = false;
-      if (application && !preview) {
-        applicationState.token = '';
-        if (applicationState.widget !== null) window.turnstile.reset(applicationState.widget);
-      } else if (contactWidget!==null) {
-        contactToken='';window.turnstile.reset(contactWidget);
-      } else button.disabled = false;
+      button.disabled = false;
+      captcha?.reset();
       status.focus();
     }
   });

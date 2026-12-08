@@ -55,6 +55,7 @@ function galleries(rows, variants) {
 }
 
 const inputs = (label, options) => '<label>' + e(label) + '<input ' + options + '></label>';
+const formValidation = id => '<p class="form-validation" id="' + id + '" data-validation-error hidden></p>';
 
 function contact(contactKey) {
   return '<div class="site-form-wrap"><h2>Contact us</h2><div class="form-grid">' +
@@ -64,7 +65,8 @@ function contact(contactKey) {
     '<label>Inquiry type <select name="inquiry"><option value="">Select</option><option>General inquiry</option><option>Volunteer</option><option>Partnership</option><option>Other</option></select></label>' +
     '<label class="full-field">Write a message <textarea name="message" rows="4" required maxlength="5000"></textarea></label>' +
     '<label class="site-honeypot" aria-hidden="true">Website <input name="website" tabindex="-1" autocomplete="off"></label>' +
-    '</div>' + (contactKey ? '<div data-contact-captcha="' + e(contactKey) + '"></div>' : '') +
+    '</div>' + formValidation('contact-validation-error') +
+    (contactKey ? '<div data-contact-captcha="' + e(contactKey) + '"></div>' : '') +
     '<button type="submit">Submit</button><p role="status" tabindex="-1" data-form-status></p></div>';
 }
 
@@ -81,6 +83,7 @@ function application(mode, portal) {
     '<label class="full-field check-field" hidden data-minor><input name="parentalPermissionAttested" type="checkbox"> I have permission from my parent or legal guardian.</label>' +
     '<label class="full-field check-field"><input type="checkbox" name="acceptTerms" required> <span>I accept the <a href="/terms-conditions">Terms &amp; Conditions</a> and acknowledge the <a href="/privacy-policy">Privacy Policy</a>.</span></label>' +
     '<label class="full-field check-field"><input type="checkbox" name="subscribe"> Email me news from The Moral Coalition.</label></div>' +
+    formValidation('application-validation-error') +
     '<div data-captcha></div><button type="submit">Apply to Join</button><p role="status" tabindex="-1" data-form-status></p>' +
     (mode === 'preview' ? '<p class="preview-note">Preview form. Use sample information. A confirmation email will not be sent.</p>' : '') + '</form>';
 }
