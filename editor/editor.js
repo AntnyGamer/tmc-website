@@ -256,6 +256,8 @@ function showProperties() {
   $('component-actions').hidden = !node;
   $('parent').disabled = !node?.parentElement.closest('[data-component]');
   $('delete').disabled = !node;
+  $('copy').disabled=$('duplicate').disabled=!node||!state.doc.sections.some(section=>section.id===state.selected||section.blocks.some(block=>block.id===state.selected));
+  $('paste').disabled=!clipboard;
   $('block-tools').hidden=!node?.closest('.site-user-section');
   $('block-arrange').hidden=!node||!findBlock(node.dataset.component);
   $('styles-panel').hidden = !node;
@@ -460,6 +462,12 @@ function bindCanvas() {
 }
 function keyboard(event) {
   if (event.target.closest?.('input, textarea, select, [contenteditable]')) return;
+  if ((event.ctrlKey || event.metaKey) && !state.preview && state.doc) {
+    const key=event.key.toLowerCase();
+    if(key==='c'&&copySelection()){event.preventDefault();return;}
+    if(key==='v'&&pasteSelection()){event.preventDefault();return;}
+    if(key==='d'&&!$('duplicate').disabled){event.preventDefault();duplicateSelection();return;}
+  }
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
     event.preventDefault();
     if (event.shiftKey) travel(state.redo,state.history); else travel(state.history,state.redo);
@@ -697,21 +705,59 @@ function findBlock(id){
   }
   return null;
 }
-for(const [id,direction] of [['block-up',-1],['block-down',1],['block-copy',0]]){
+let clipboard;
+function copySelection(){
+  const section=state.doc.sections.find(item=>item.id===state.selected);
+  const found=findBlock(state.selected);
+  if(!section&&!found)return false;
+  const value=structuredClone(section??found.section.blocks[found.index]);
+  const ids=section?[value.id,...value.blocks.map(block=>block.id)]:[value.id];
+  clipboard={section:Boolean(section),value,changes:Object.fromEntries(ids.filter(id=>state.doc.changes[id]).map(id=>[id,structuredClone(state.doc.changes[id])]))};
+  $('paste').disabled=false;
+  return true;
+}
+function pasteSelection(){
+  if(!clipboard||!state.doc||state.preview)return false;
+  const value=structuredClone(clipboard.value);
+  const found=findBlock(state.selected);
+  const destination=found?.section??state.doc.sections.find(item=>item.id===state.selected);
+  if(clipboard.section?state.doc.sections.length>=60:!destination||destination.blocks.length>=50)return false;
+  edit(()=>{
+    const rekey=item=>{
+      const old=item.id;
+      item.id='new-'+crypto.randomUUID();
+      if(clipboard.changes[old])state.doc.changes[item.id]=structuredClone(clipboard.changes[old]);
+    };
+    rekey(value);
+    if(clipboard.section){
+      value.blocks.forEach(rekey);
+      const order=sections().map(node=>node.dataset.pageSection);
+      const selected=nodeFor(state.selected)?.closest('[data-page-section]')?.dataset.pageSection;
+      order.splice(selected?order.indexOf(selected)+1:order.length,0,value.id);
+      state.doc.sections.push(value);
+      state.doc.order=order;
+    }else destination.blocks.splice(found?found.index+1:destination.blocks.length,0,value);
+    state.selected=value.id;
+  });
+  return true;
+}
+function duplicateSelection(){
+  const previous=clipboard;
+  if(copySelection())pasteSelection();
+  clipboard=previous;
+  $('paste').disabled=!clipboard;
+}
+$('copy').addEventListener('click',()=>{if(copySelection())setStatus('Copied selection');});
+$('paste').addEventListener('click',pasteSelection);
+$('duplicate').addEventListener('click',duplicateSelection);
+for(const [id,direction] of [['block-up',-1],['block-down',1]]){
   $(id).addEventListener('click',()=>{
     const found=findBlock(state.selected);
     if(!found)return;
     const {section,index}=found,blocks=section.blocks;
     if(direction&&!blocks[index+direction])return;
     edit(()=>{
-      if(direction){
-        [blocks[index+direction],blocks[index]]=[blocks[index],blocks[index+direction]];
-      }else{
-        const original=blocks[index],copy={...original,id:'new-'+crypto.randomUUID()};
-        blocks.splice(index+1,0,copy);
-        if(state.doc.changes[original.id])state.doc.changes[copy.id]=structuredClone(state.doc.changes[original.id]);
-        state.selected=copy.id;
-      }
+      [blocks[index+direction],blocks[index]]=[blocks[index],blocks[index+direction]];
     });
   });
 }
