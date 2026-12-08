@@ -162,7 +162,7 @@ test('selecting, resizing, editing, undo, publishing and restoring on the canvas
  await page.getByRole('button',{name:'Publish',exact:true}).click();
  await expect(page.getByRole('status')).toHaveText('Page published');
  expect(await (await page.request.get('/')).text()).toContain('A draft from the visual canvas');
- await page.getByText('Publishing history',{exact:true}).click();
+ await page.getByRole('button',{name:'History',exact:true}).click();
  await page.getByRole('button',{name:'Refresh history'}).click();
  await page.getByRole('button',{name:'Original migration'}).click();
  await expect(page.getByRole('status')).toHaveText('Published version restored');
@@ -239,7 +239,7 @@ test('create and preview a page, set its menu visibility, and publish through th
  page.on('pageerror',error=>errors.push(error.message));
  await page.goto('/_manage/');
  await expect(page.frameLocator('#canvas').locator('main h1')).toBeVisible();
- await page.getByText('Pages and articles',{exact:true}).click();
+ await page.getByRole('button',{name:'Pages',exact:true}).click();
  await page.getByRole('button',{name:'New page',exact:true}).click();
  const dialog=page.getByRole('dialog',{name:'New page'});
  await dialog.getByLabel('Name',{exact:true}).fill('Community links');
@@ -249,6 +249,7 @@ test('create and preview a page, set its menu visibility, and publish through th
  await expect(canvas.locator('main h1')).toHaveText('Community links');
  await page.getByText('Page settings',{exact:true}).click();
  await page.getByRole('checkbox',{name:'Show in navigation'}).check();
+ await page.getByRole('button',{name:'Layer list',exact:true}).click();
  await page.getByRole('button',{name:/Add section/}).click();
  await expect(canvas.locator('main .site-user-section')).toHaveCount(2);
  await expect(canvas.locator('main h1')).toHaveText('Community links');
@@ -299,4 +300,118 @@ test('visual movement, resizing and independent panels persist in a draft',async
  await page.getByRole('button',{name:'Layers',exact:true}).click();
  await expect(page.locator('#left-panel')).toBeVisible();
  await expect(page.locator('#right-panel')).toBeHidden();
+});
+
+test('workspace tools preserve responsive edits, formatting and cross-page clipboard content',async({page})=>{
+ await page.setViewportSize({width:1440,height:900});
+ await page.goto('/_manage/');
+ const canvas=page.frameLocator('#canvas');
+ await expect(canvas.locator('main h1')).toBeVisible();
+ await page.getByRole('button',{name:'Pages',exact:true}).click();
+ await page.getByLabel('Find a page').fill('mission');
+ await expect(page.locator('#page-results button').first()).toContainText('Mission');
+ await page.getByRole('button',{name:'New page',exact:true}).click();
+ const create=page.getByRole('dialog',{name:'New page'});
+ await create.getByLabel('Name',{exact:true}).fill('Workspace fixture');
+ await create.getByLabel('URL',{exact:true}).fill('/workspace-fixture');
+ await create.getByRole('button',{name:'Create draft'}).click();
+ await expect(canvas.locator('main h1')).toHaveText('Workspace fixture');
+ const sourceId=await page.locator('#page').inputValue();
+
+ await page.getByRole('button',{name:'Insert',exact:true}).click();
+ await page.getByRole('button',{name:'Insert section',exact:true}).click();
+ const inserted=canvas.locator('.site-user-section').filter({has:canvas.getByRole('heading',{name:'Welcome',exact:true})});
+ const sectionId=await inserted.getAttribute('data-component');
+ const section=canvas.locator('[data-component="'+sectionId+'"]');
+ await expect(section).toBeVisible();
+ await page.getByLabel('Layer name').fill('Reusable welcome');
+ await page.getByLabel('Layer name').press('Tab');
+ await page.getByLabel('Find a layer').fill('Reusable welcome');
+ await expect(page.locator('#sections button:visible')).toHaveCount(1);
+ await page.getByLabel('Find a layer').clear();
+
+ await page.getByRole('button',{name:'Lock',exact:true}).click();
+ await expect(page.locator('#text')).toBeDisabled();
+ await page.getByRole('button',{name:'Unlock',exact:true}).click();
+ await page.getByRole('button',{name:'Hide',exact:true}).click();
+ await expect(section).toBeHidden();
+ await page.getByRole('button',{name:'Show',exact:true}).click();
+ await expect(section).toBeVisible();
+
+ await page.getByRole('button',{name:'Format selected text',exact:true}).click();
+ const dialog=page.getByRole('dialog',{name:'Format text'});
+ const text=dialog.getByRole('textbox',{name:'Formatted text'});
+ await text.fill('Editable welcome');
+ await text.press('Home');
+ await text.press('Control+Shift+ArrowRight');
+ await dialog.getByRole('button',{name:'Bold',exact:true}).click();
+ await dialog.getByRole('button',{name:'Apply formatting'}).click();
+ await expect(section.locator('h2 strong')).toContainText('Editable');
+
+ await page.getByRole('button',{name:'Insert',exact:true}).click();
+ await page.getByRole('button',{name:'Save selected section'}).click();
+ await expect(page.getByRole('status')).toHaveText('Section saved in this browser');
+ await page.getByRole('button',{name:'Actions',exact:true}).click();
+ await page.getByRole('menuitem',{name:/^Copy Ctrl C$/}).click();
+ await page.getByRole('button',{name:'Save draft',exact:true}).click();
+ await expect(page.getByRole('status')).toHaveText('Draft saved');
+
+ await page.locator('#page').selectOption('/our-mission');
+ await expect(page.getByRole('status')).toHaveText('Draft loaded');
+ await canvas.locator('main h1').click({button:'right'});
+ await page.getByRole('menuitem',{name:/^Paste Ctrl V$/}).click();
+ await expect(canvas.locator('.site-user-section h2 strong')).toContainText('Editable');
+ await page.getByRole('button',{name:'Save draft',exact:true}).click();
+ await expect(page.getByRole('status')).toHaveText('Draft saved');
+ const source=await (await page.request.get('/_manage/draft?path='+encodeURIComponent(sourceId))).json();
+ const destination=await (await page.request.get('/_manage/draft?path=/our-mission')).json();
+ const copied=source.document.sections.find(s=>source.document.changes[s.id]?.layerName==='Reusable welcome');
+ const pasted=destination.document.sections.find(s=>destination.document.changes[s.id]?.layerName==='Reusable welcome');
+ expect(pasted.id).not.toBe(copied.id);
+ expect(destination.document.changes[pasted.id].richText).toEqual(source.document.changes[copied.id].richText);
+ expect(await(await page.request.get('/our-mission')).text()).not.toContain('Editable welcome');
+
+ await page.getByRole('button',{name:'Insert',exact:true}).click();
+ await page.locator('#block-type').selectOption('list');
+ await page.getByRole('button',{name:'Add element',exact:true}).click();
+ await page.getByLabel('List items, one per line').fill('First fixture item\nSecond fixture item');
+ await page.getByLabel('List items, one per line').press('Tab');
+ await page.getByRole('checkbox',{name:'Numbered list'}).check();
+ await expect(canvas.locator('.site-user-section ol li')).toHaveCount(2);
+ await page.locator('#block-type').selectOption('gallery');
+ await page.getByRole('button',{name:'Add element',exact:true}).click();
+ for(const index of [1,2]){
+  await page.getByRole('combobox',{name:'Gallery image',exact:true}).selectOption({index});
+  await page.getByRole('button',{name:'Add photo',exact:true}).click();
+ }
+ await page.getByLabel('Photo 2 alt text').fill('Second gallery photo');
+ await page.getByLabel('Photo 2 alt text').press('Tab');
+ await page.getByRole('button',{name:'Up photo 2'}).click();
+ const gallery=canvas.getByRole('group',{name:'Photo gallery'});
+ await expect(gallery.locator('img').first()).toHaveAttribute('alt','Second gallery photo');
+ page.on('dialog',prompt=>prompt.accept());
+ await page.getByRole('button',{name:'Publish',exact:true}).click();
+ await expect(page.getByRole('status')).toHaveText('Page published');
+ const publicPage=await page.request.get('/our-mission');
+ await expect(publicPage).toBeOK();
+ expect(await publicPage.text()).toContain('aria-label="Open photo: Second gallery photo"');
+});
+
+test('shared footer design stays private until it is published',async({page})=>{
+ await page.goto('/_manage/');
+ const canvas=page.frameLocator('#canvas');
+ await expect(canvas.locator('main h1')).toBeVisible();
+ await page.getByRole('button',{name:'Design',exact:true}).click();
+ const design=page.getByRole('dialog',{name:'Site appearance'});
+ await design.getByText('Footer and social links',{exact:true}).click();
+ const href='https://www.youtube.com/@TMCWorkspaceFixture';
+ await design.getByLabel('YouTube',{exact:true}).fill(href);
+ await design.getByRole('button',{name:'Save and preview'}).click();
+ await expect(canvas.locator('footer a[href="'+href+'"]')).toHaveCount(1);
+ expect(await(await page.request.get('/')).text()).not.toContain(href);
+ const draft=await(await page.request.get('/_manage/site-settings')).json();
+ expect(draft.settings.socials.youtube).toBe(href);
+ const denied=await page.request.post('/_manage/site-settings',{headers:{origin:new URL(page.url()).origin},
+   data:{version:draft.version,settings:{socials:{youtube:'javascript:test'}}}});
+ expect(denied.status()).toBe(400);
 });

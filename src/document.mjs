@@ -15,7 +15,16 @@ const look = z.strictObject({
   fontWeight: z.enum(['400', '500', '600', '700']).optional(),
   alignSelf: z.enum(['start', 'center', 'end', 'stretch']).optional(),
   justifySelf: z.enum(['start', 'center', 'end', 'stretch']).optional(),
+  alignItems: z.enum(['start','center','end','stretch']).optional(),
+  justifyContent: z.enum(['start','center','end','space-between','space-around','space-evenly']).optional(),
   objectFit: z.enum(['contain', 'cover', 'fill', 'scale-down']).optional(),
+  objectPosition: z.enum(['center','center top','center bottom','left center','right center']).optional(),
+  position: z.enum(['static','relative','absolute','sticky','fixed']).optional(),
+  top: length.optional(), left: length.optional(),
+  zIndex: z.number().int().min(-10).max(100).optional(),
+  overflow: z.enum(['visible','hidden','clip','auto']).optional(),
+  borderWidth: bounded.optional(), borderColor: color.optional(), borderStyle: z.enum(['none','solid','dashed','dotted']).optional(),
+  boxShadow: z.enum(['none','0 2px 8px #00000022','0 6px 20px #00000033','0 12px 36px #00000040']).optional(),
   opacity: z.number().min(0).max(1).optional(), aspectRatio: z.enum(['auto', '1 / 1', '4 / 3', '16 / 9', '3 / 2']).optional(),
   lineHeight: z.number().min(1).max(3).optional(),
   letterSpacing: z.string().regex(/^(?:0|-?[0-4](?:\.[05])?px)$/).optional(),
@@ -27,10 +36,16 @@ const look = z.strictObject({
   hidden: z.boolean().optional()
 });
 const link = z.string().max(1800).refine(value => address(value, 'https://www.themoralcoalition.org'));
+const richText = z.array(z.strictObject({
+  text:z.string().max(10000),
+  marks:z.array(z.enum(['strong','em','u','s'])).max(4).optional(),
+  href:link.optional()
+})).max(160).refine(runs=>runs.reduce((total,run)=>total+run.text.length,0)<=10000,'Formatted text is too long');
 const image = z.string().regex(/^\/(?:media|uploads)\/[a-z0-9_~.-]+\.(?:png|avif|gif|jpe?g|svg|webp)$/i);
 const video = z.string().regex(/^\/(?:media|uploads)\/[a-z0-9_~.-]+\.mp4$/i);
 const patch = z.strictObject({
-  text: z.string().max(10000).optional(), href: link.optional(), src: z.union([image,video]).optional(), alt: z.string().max(350).optional(),
+  text: z.string().max(10000).optional(), richText:richText.optional(), href: link.optional(), src: z.union([image,video]).optional(), alt: z.string().max(350).optional(),
+  layerName: z.string().trim().min(1).max(100).optional(), locked: z.boolean().optional(),
   styles: z.strictObject({ desktop: look.optional(), tablet: look.optional(), mobile: look.optional() }).optional(),
   removed: z.boolean().optional()
 });
@@ -38,7 +53,11 @@ const block = z.discriminatedUnion('type', [
   z.strictObject({ id: z.string().regex(idPattern), type: z.enum(['heading','paragraph']), text: z.string().max(10000) }),
   z.strictObject({ id: z.string().regex(idPattern), type: z.enum(['link','button']), text: z.string().max(500), href: link }),
   z.strictObject({ id: z.string().regex(idPattern), type: z.literal('image'), src: image, alt: z.string().max(350) }),
-  z.strictObject({id:z.string().regex(idPattern),type:z.literal('video'),src:video,alt:z.string().max(350)})
+  z.strictObject({id:z.string().regex(idPattern),type:z.literal('list'),ordered:z.boolean(),items:z.array(z.string().max(350)).max(30)}),
+  z.strictObject({id:z.string().regex(idPattern),type:z.literal('gallery'),
+    images:z.array(z.strictObject({src:image,alt:z.string().max(350)})).max(12)}),
+  z.strictObject({id:z.string().regex(idPattern),type:z.literal('video'),src:video,alt:z.string().max(350)}),
+  z.strictObject({id:z.string().regex(idPattern),type:z.enum(['divider','spacer'])})
 ]);
 const sections = z.array(z.strictObject({
   id: z.string().regex(idPattern), title: z.string().min(1).max(180), blocks: z.array(block).max(50)

@@ -24,6 +24,18 @@ The portal checks its existing session and administrator role before forwarding 
 
 Saving never advances the publication pointer. Publishing snapshots all page documents in a SQLite transaction and updates the pointer only after the revision exists. Conflicting versions return 409. History and export require administrator access. The data store requires a private directory, and backups must exclude public web access.
 
+### Editor workspace
+
+Use the tools rail to switch between layers, pages, insertion, media, site design and publication history. Fit shows the full canvas width while keeping the selected device's layout width. The width field tests exact widths between 320 and 1920 pixels. The two panels can collapse independently.
+
+Search for layers by name or type. Expand groups, rename a layer, or lock it to prevent accidental canvas edits. Layer names and locks belong to the editor. Visibility and styling changes use the selected viewport. Desktop sets the base style, tablet overrides apply through 1023 pixels, and mobile overrides apply through 600 pixels.
+
+The Actions menu supports copying, cutting, duplicating and pasting managed content, and copying viewport appearance independently. To paste an element, first select a managed section on the destination page. Supported Wix-imported text, links and media can be copied into managed sections. Complex imported sections retain their source grid and cannot be duplicated as editable managed markup.
+
+Insert a starter section or add elements to a managed section. Save a reusable section to the current browser and insert it on another page. Galleries use local optimized media and open the originals as links. Properties edits the photo order, descriptions and semantic numbered or bulleted lists. Double-click for plain inline text editing, or choose Format selected text for mixed emphasis and links.
+
+Design opens the shared colors, typography and spacing settings. Select the canvas header or footer to open its design controls directly. Logo, navigation and social link drafts are visible only inside the authenticated editor until separately published.
+
 For the isolated shared portal preview, the example ops/tmc-website-editor-preview.service.example uses a Unix socket with no network connections. It needs a dedicated tmc-website-editor-preview service user, the existing tmc-preview-app group, a root-readable environment file containing a new fixture-only service key, and its own empty state directory. Matching TMC_WEBSITE_EDITOR_SOCKET_PATH and TMC_WEBSITE_EDITOR_KEY settings in the preview portal enable authenticated forwarding. Do not reuse the production or SSH-only preview key or database. Before enabling the shared preview integration, verify that administrator access succeeds, member access is denied, and changes reach only the fixture database.
 
 ## Private Oracle preview and rollback

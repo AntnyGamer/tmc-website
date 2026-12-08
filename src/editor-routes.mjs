@@ -166,6 +166,7 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
   router.post('/site-settings',(req,res)=>{
     if(Object.hasOwn(req.body??{},'settings')){
       const payload=parse(settingsDraft,req.body);
+      if(payload.settings.logo&&!library.isImage(payload.settings.logo))throw bad('The shared logo is unavailable.');
       return res.json(store.save(siteSettingsId,payload.version,payload.settings,req.siteActor));
     }
     const payload=parse(settingsPublish,req.body);
@@ -183,7 +184,7 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
     res.set('Content-Security-Policy', "default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'self'; form-action 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://portal.themoralcoalition.org; media-src 'self'; frame-src https://www.youtube-nocookie.com");
     res.type('html').send(buildPage(page, {
       document: req.query.base === 'true' ? null : store.draft(page.id).document, canvas: true, interactive: req.query.interactive === 'true',
-      catalogue:pageCatalogue(seed,store.published().documents),siteSettings:store.published().documents[siteSettingsId],library,canvasBase: req.portal ? '/api/website/assets' : '', noindex: true, mode: 'preview', ...events
+      catalogue:pageCatalogue(seed,store.published().documents),siteSettings:store.draft(siteSettingsId).document??store.published().documents[siteSettingsId],library,canvasBase: req.portal ? '/api/website/assets' : '', noindex: true, mode: 'preview', ...events
     }));
   });
   router.use((_req, res) => res.sendStatus(404));

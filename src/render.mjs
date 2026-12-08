@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { load } from 'cheerio';
-import { escape as e, homeHero, json, picture } from './html.mjs';
+import { address, escape as e, homeHero, json, picture } from './html.mjs';
 import { eventCards, renderSlot } from './widgets.mjs';
 import { applySiteSettings } from './site-settings.mjs';
 import { analyticsPath } from './analytics.mjs';
@@ -58,17 +58,33 @@ function insertSections($, registry, document, variants,library) {
     for (const block of section.blocks) {
       if(block.type==='image'&&!isAsset(block.src,'image',library))throw Error('Image is unavailable');
       if(block.type==='video'&&!isAsset(block.src,'video',library))throw Error('Video is unavailable');
-      const node = block.type==='video'? $('<video controls preload="metadata" playsinline>').attr({src:block.src,'aria-label':block.alt||'Video'}):
+      const node = block.type==='gallery'?galleryBlock($,block.images,variants,library):
+        block.type==='list'?$(block.ordered?'<ol>':'<ul>').append(block.items.map(item=>$('<li>').text(item))):
+        block.type==='video'? $('<video controls preload="metadata" playsinline>').attr({src:block.src,'aria-label':block.alt||'Video'}):
         block.type === 'image' ? $(picture(block.src, block.alt, variants)) :
-        $('<' + { heading: 'h3', paragraph: 'p', link: 'a', button: 'a' }[block.type] + '>').text(block.text);
+        $('<' + { heading:'h3', paragraph:'p', link:'a', button:'a', divider:'hr', spacer:'div' }[block.type] + '>').text(block.text ?? '');
       if(block.href)node.attr('href',block.href);
       if(block.type==='button')node.addClass('button site-action');
+      if(block.type==='spacer')node.attr({style:'height:24px','aria-hidden':'true'});
       node.attr('data-component', block.id).appendTo(element);
       registry.set(block.id, { ...block, label: block.text || block.alt || 'Image', parent: section.id, element: node,
-        tag:node[0]?.name,editableText:!['image','video'].includes(block.type) });
+        tag:node[0]?.name,editableText:['heading','paragraph','button','link'].includes(block.type) });
     }
     main.append(element);
   }
+}
+
+function galleryBlock($,images,variants,library) {
+  const grid=$('<div>').attr({role:'group','aria-label':'Photo gallery',
+    style:'display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:12px'});
+  images.forEach(({src,alt},index)=>{
+    if(!isAsset(src,'image',library))throw Error('Gallery image is unavailable.');
+    const link=$('<a>').attr({href:src,target:'_blank',rel:'noopener','aria-label':alt?'Open photo: '+alt:'Open photo '+(index+1)});
+    const photo=$(picture(src,alt,variants)).attr({'data-size-hint':'(max-width:600px) 100vw, 33vw',
+      style:'display:block;width:100%;aspect-ratio:4/3;object-fit:cover'});
+    grid.append(link.append(photo));
+  });
+  return grid;
 }
 
 const variants = () => {
@@ -95,6 +111,17 @@ function renderAppearance(styles, id, level, rules) {
   rules.push(level === 0 ? rule : '@media ' + panels[level] + '{' + rule + '}');
 }
 
+function richMarkup(runs) {
+  return runs.map(run=>{
+    let markup=e(run.text).replaceAll('\n','<br>');
+    for(const mark of new Set(run.marks)) {
+      if(['strong','em','u','s'].includes(mark))markup='<'+mark+'>'+markup+'</'+mark+'>';
+    }
+    const href=address(run.href,'https://www.themoralcoalition.org');
+    return href?'<a href="'+e(href)+'">'+markup+'</a>':markup;
+  }).join('');
+}
+
 function applyChanges($,doc,registry,{strict,library,variants}) {
   const order = $('main').first().children('[data-page-section]').toArray();
   const lookup = new Map(order.map(element => [$(element).attr('data-page-section'), element]));
@@ -109,7 +136,10 @@ function applyChanges($,doc,registry,{strict,library,variants}) {
       const { element } = item;
       if (level === 0) {
         if (change.removed) element.remove();
-        if (change.text !== undefined && item.editableText) (item.target ?? element).text(change.text);
+        if (item.editableText) {
+          if(change.richText&&item.tag!=='a')(item.target??element).html(richMarkup(change.richText));
+          else if(change.text!==undefined)(item.target??element).text(change.text);
+        }
         if (change.href !== undefined && item.tag === 'a') element.attr('href', change.href);
         if(change.src!==undefined&&['img','video'].includes(item.tag)){
           const kind=item.tag==='img'?'image':'video';
@@ -194,7 +224,7 @@ export function buildPage(page, options = {}) {
     });
     menu.html('<summary class="tmc-menu-toggle" aria-label="Menu"><span aria-hidden="true"></span></summary>' + $.html(links));
   });
-  const customDesign=applySiteSettings($,options.siteSettings);
+  const customDesign=applySiteSettings($,options.siteSettings,variants);
   updateBlog($,page,options.catalogue);
   $('main video[data-hook="cover-media-first-frame"],main video[data-hook="react-player-file"]').each((_, element) => {
     const video = $(element);
