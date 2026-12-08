@@ -587,3 +587,7 @@ body{margin:0;font:10px Arial,Helvetica,sans-serif}
 }
 /* Snap advocate separators to a uniform one-pixel stroke. */
 #comp-mu4d2ki72 .wixui-line .line { border:0; height:1px; background:var(--wst-base-2-color,#2d2d3d); }
+
+/* Center the Media page gallery heading, not just the gallery index. */
+#main_MF #comp-mulqy0u8 { width:100%; margin-inline:0; justify-self:center; text-align:center; }
+#main_MF #comp-mulqy0u8 h2 { text-align:center; }
