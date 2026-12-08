@@ -115,6 +115,25 @@ test('gallery controls open the photo viewer and restore keyboard focus',async({
  await expect(album.locator('[data-slide]:not([hidden]) [data-gallery-photo]')).toBeFocused();
 });
 
+test('original blog video covers load local posters and play on demand',async({page})=>{
+ await page.goto('/blog/category/member-spotlight-monday');
+ const play=page.locator('[data-hook=cover-media-play]').first();
+ const clip=page.locator('main video[data-hook=cover-media-first-frame]').first();
+ const poster=await clip.getAttribute('poster');
+ expect(poster).toMatch(/^\/posters\/.+\.webp$/);
+ expect((await page.request.get(poster)).ok()).toBe(true);
+ expect(await clip.evaluate(node=>node.readyState)).toBe(0);
+ await expect(play).toHaveAccessibleName('Play video');
+ await play.click();
+ await expect.poll(()=>clip.evaluate(node=>node.currentTime)).toBeGreaterThan(0);
+ await expect(clip).toHaveJSProperty('controls',true);
+ await expect(play).toBeHidden();
+ await page.goto('/error404');
+ const seal=page.locator('main img[data-wix-fit=none]');
+ await expect(seal).toHaveCSS('object-fit','none');
+ await expect(seal).not.toHaveAttribute('srcset');
+});
+
 test('selecting, resizing, editing, undo, publishing and restoring on the canvas',async({page})=>{
  const original='Saving the world from indecency, one step at a time.';
  await page.goto('/_manage/');

@@ -18,7 +18,7 @@ for (const [route, { key }] of Object.entries(pages)) {
     const info = JSON.parse(node.attr('data-image-info') || '{}');
     const { uri, crop } = info.imageData ?? {};
     if (!uri || !/^[a-z0-9_.~-]+\.(?:jpe?g|webp|png|avif|gif)$/i.test(uri)) continue;
-    const fit = { fit:'contain', fill:'cover', stretch:'fill' }[info.displayMode ?? info.imageData.displayMode];
+    const fit = { fit:'contain', fill:'cover', stretch:'fill', original_size:'none' }[info.displayMode ?? info.imageData.displayMode];
     if (!fit && !crop) continue;
     const entry = { photo:'/media/' + uri, ...(fit ? { fit } : {}) };
     if (crop) {

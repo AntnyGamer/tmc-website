@@ -25,7 +25,8 @@ const fonts = {
   'gloock.woff2': '@fontsource/gloock/files/gloock-latin-400-normal.woff2',
   'instrument-sans.woff2': '@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2',
   'instrument-sans-italic.woff2': '@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-italic.woff2',
-  'ibm-plex-sans.woff2': '@fontsource-variable/ibm-plex-sans/files/ibm-plex-sans-latin-wght-normal.woff2'
+  'ibm-plex-sans.woff2': '@fontsource-variable/ibm-plex-sans/files/ibm-plex-sans-latin-wght-normal.woff2',
+  'wix-madefor-display.woff2': '@fontsource-variable/wix-madefor-display/files/wix-madefor-display-latin-wght-normal.woff2'
 };
 
 const equal = (left, right) => timingSafeEqual(

@@ -14,6 +14,11 @@ export const media = JSON.parse(read('media.json'));
 const imagePresentation = JSON.parse(read('image-presentation.json'));
 const interactionPresentation = JSON.parse(read('interaction-presentation.json'));
 const articleAvatar = '/media/341bf8_5da41766a9864e7c8802bc6522c5ac0f~mv2.png';
+const spotlightVideoPosters = new Set([
+  '341bf8_134bfa5414c9453b8a8f6a2b6c73a80f',
+  '341bf8_2f519b1160b4471da405962d46d844b8',
+  '341bf8_b03f3da1a4c7427896d461c2cc259612'
+]);
 const sources = new Map(Object.values(seed.pages).map(page => [page.key, read('pages/' + (page.key??'home') + '.html')]));
 const componentSelector = 'main section, main h1, main h2, main h3, main h4, main p, main img, main video, main a, main [data-testid="internal-container-content"]';
 
@@ -169,6 +174,7 @@ export function buildPage(page, options = {}) {
     const img = $(element).find('img').first();
     if (!source || img.attr('src') !== source.photo) return;
     if (source.fit) img.attr('data-wix-fit', source.fit);
+    if (source.fit === 'none') img.removeAttr('srcset sizes');
     if (source.crop) img.attr('src', source.crop).removeAttr('srcset sizes');
   });
   $('[data-site-slot]').each((_, element) => {
@@ -192,6 +198,22 @@ export function buildPage(page, options = {}) {
   });
   const customDesign=applySiteSettings($,options.siteSettings);
   updateBlog($,page,options.catalogue);
+  $('main video[data-hook="cover-media-first-frame"],main video[data-hook="react-player-file"]').each((_, element) => {
+    const video = $(element);
+    const src = video.attr('src') ?? video.find('source').first().attr('src');
+    const id = src?.match(/^\/media\/([a-z0-9_]+)-\d+p\.mp4$/i)?.[1];
+    if (!spotlightVideoPosters.has(id)) return;
+    video.attr('poster', '/posters/' + id + '.webp');
+    if (video.attr('data-hook') === 'react-player-file') {
+      video.attr('preload', 'metadata');
+    } else {
+      const button = video.siblings('[data-hook="cover-media-play"]');
+      button.replaceWith($('<a>').attr({
+        class: button.attr('class'), href: src, 'aria-label': 'Play video', 'data-cover-video': 'true',
+        'data-hook': 'cover-media-play'
+      }).append(button.contents()));
+    }
+  });
   const metadata = { ...page.meta };
   if(page.article&&page.managed){
     metadata['article:published_time']=page.article.date;
@@ -210,7 +232,10 @@ export function buildPage(page, options = {}) {
     $('img[src^="/crops/"],img[src^="/posters/"],img[src^="/apply/"]').each((_, element) => {
       $(element).attr('src', canvasBase + element.attribs.src);
     });
-    for (const node of $('img[src^="/media/"],video[poster^="/media/"],source[src^="/media/"],a[href^="/media/"]')) {
+    $('video[poster^="/posters/"]').each((_, element) => {
+      $(element).attr('poster', canvasBase + element.attribs.poster);
+    });
+    for (const node of $('img[src^="/media/"],video[src^="/media/"],video[poster^="/media/"],source[src^="/media/"],a[href^="/media/"]')) {
       for (const attr of ['src', 'poster', 'href']) {
         const element = $(node);
         if (element.attr(attr)?.startsWith('/media/')) element.attr(attr, canvasBase + element.attr(attr));

@@ -139,5 +139,11 @@
       "photo": "/media/341bf8_99241caed0e5458fb8e8ffb4cef00bc2~mv2.png",
       "fit": "cover"
     }
+  },
+  "error404": {
+    "bgImg_comp-mupwdh1l": {
+      "photo": "/media/341bf8_5fdecaa0ae634cae8c20b5919a7dc19d~mv2.webp",
+      "fit": "none"
+    }
   }
 }
