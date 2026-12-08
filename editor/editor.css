@@ -105,3 +105,18 @@ aside details{border-color:var(--line)}
 }
 @media(max-width:1100px){.workspace{--left-width:180px;--right-width:220px}.toolbar{justify-content:flex-start}.toolbar-group+.toolbar-group{padding-inline-start:8px}}
 @media(max-width:760px){.toolbar{justify-content:flex-start;gap:8px}.toolbar-group+.toolbar-group{border:0;padding:0}.panel-heading{padding:8px 12px}.left-collapsed .left-heading,.right-collapsed .right-heading{justify-content:flex-start}.stage{padding:10px}}
+
+/* Layer navigator: compact rows rather than a wall of buttons. */
+#left-panel .panel-help{margin:0 14px 12px;color:var(--muted);font-size:.78rem}
+.layer-label{padding:8px 14px 5px;color:var(--muted);font-size:.72rem;font-weight:700;overflow-wrap:anywhere}
+#left-panel .layers{gap:1px;padding:0 8px 10px;max-height:42vh}
+#left-panel #sections{padding:0 8px}
+#left-panel #sections li{gap:2px;margin:0}
+#left-panel .layers button,#left-panel #sections button{border:0;border-radius:5px;background:transparent;padding:7px 8px;font-size:.8rem;min-width:0}
+#left-panel .layers button{display:flex;align-items:center;gap:6px}
+#left-panel .layer-kind{flex:none;font-size:.68rem;color:var(--muted);width:44px}
+#left-panel .layer-name{overflow:hidden;text-overflow:ellipsis;min-width:0}
+#left-panel .layers button:hover,#left-panel #sections button:hover{background:var(--surface)}
+#left-panel .layers button[aria-pressed=true],#left-panel #sections button[aria-pressed=true]{background:#e3edf8;color:var(--primary)}
+#left-panel .actions button{font-size:.8rem;box-shadow:none}
+#left-panel #section-add{width:100%;border-style:dashed;color:var(--primary)}

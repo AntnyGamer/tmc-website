@@ -32,7 +32,7 @@ function edit(mutator) {
   state.redo.length = 0;
   change();
   updateCanvas();
-  setStatus('Unsaved changes');
+  setStatus(state.dirty ? 'Unsaved changes' : 'Draft up to date');
 }
 function travel(from, to) {
   if (!from.length) return;
@@ -59,6 +59,7 @@ async function task(fn) {
   try { await fn(); } catch (error) { setStatus(error.message, true); }
   finally {
     state.busy = false;
+    $('page').value = state.path;
     $('page').disabled = !state.doc;
   }
 }
@@ -113,6 +114,9 @@ function select(id, scroll = false) {
   }
   positionHandle();
   showProperties();
+  const focused = document.activeElement?.dataset.select;
+  showTree();
+  if (focused) document.querySelector('[data-select="' + CSS.escape(focused) + '"]')?.focus({preventScroll:true});
   for (const control of document.querySelectorAll('[data-select]')) control.setAttribute('aria-pressed', String(control.dataset.select === state.selected));
 }
 function declared(node) {
@@ -208,7 +212,6 @@ function updateCanvas() {
   if ($('seo-title') !== document.activeElement) $('seo-title').value = state.doc.seo.title ?? '';
   if ($('seo-description') !== document.activeElement) $('seo-description').value = state.doc.seo.description ?? '';
   $('seo-indexable').checked = state.doc.seo.indexable !== false;
-  showTree();
   select(state.selected);
 }
 function sections() {
@@ -229,11 +232,18 @@ function showTree() {
   const layerBox = $('layers');
   layerBox.replaceChildren();
   const section = nodeFor(state.selected)?.closest('[data-page-section]') || sections()[0];
+  $('component-label').textContent = section ? 'Elements in ' + labelFor(section) : 'Elements';
   for (const node of section?.querySelectorAll('[data-component]:not([hidden])') ?? []) {
     if (node.closest('[hidden]')) continue;
     const choose = button(labelFor(node), () => select(node.dataset.component, true));
     choose.dataset.select = node.dataset.component;
     choose.title = labelFor(node);
+    const type = node.matches('img')?'Image':node.matches('video')?'Video':node.matches('a')?'Link':node.matches('h1,h2,h3,h4')?'Heading':node.matches('p')?'Text':node.matches('div')?'Group':'Element';
+    let depth=0; for(let parent=node.parentElement;parent&&parent!==section;parent=parent.parentElement) if(parent.hasAttribute('data-component'))depth++;
+    choose.style.paddingInlineStart = (8 + Math.min(depth,4)*10) + 'px';
+    const kind=document.createElement('span'); kind.className='layer-kind'; kind.textContent=type;
+    const name=document.createElement('span'); name.className='layer-name'; name.textContent=labelFor(node);
+    choose.replaceChildren(kind,name);
     layerBox.append(choose);
   }
 }
@@ -424,8 +434,7 @@ function bindCanvas() {
     const selected = event.target.closest('[data-component]');
     if (selected) select(selected.dataset.component);
     else select(null);
-    showTree();
-    select(state.selected);
+
   },true);
   doc.addEventListener('dblclick',event => {
     if (state.preview || event.target.closest('a')) return;
@@ -451,7 +460,7 @@ function bindCanvas() {
   updateCanvas();
 }
 function keyboard(event) {
-  if (event.target.matches('input, textarea, select, [contenteditable]')) return;
+  if (event.target.closest('input, textarea, select, [contenteditable]')) return;
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
     event.preventDefault();
     if (event.shiftKey) travel(state.redo,state.history); else travel(state.history,state.redo);
@@ -528,7 +537,7 @@ $('discard').addEventListener('click',() => task(async () => {
 $('history-refresh').addEventListener('click',() => task(history));
 $('parent').addEventListener('click',() => {
   const node=nodeFor(state.selected)?.parentElement.closest('[data-component]');
-  if (node) { select(node.dataset.component); showTree(); select(node.dataset.component); }
+  if (node) { select(node.dataset.component); }
 });
 for (const [input,name] of [['text','text'],['url','href'],['image','src'],['alt','alt']]) {
   $(input).addEventListener('change',() => edit(() => { if (input==='image' && !$(input).value) delete getPatch().src; else getPatch()[name]=$(input).value; }));
@@ -548,7 +557,7 @@ $('block-add').addEventListener('click',() => {
   const section=state.doc.sections.find(item => item.id===nodeFor(state.selected)?.closest('.site-user-section')?.dataset.component);
   if (!section) return;
   const type=$('block-type').value, id='new-' + crypto.randomUUID();
-  const asset=assetList.find(item=>!item.archived&&item.kind===type);
+  const asset=assetList.find(item=>!item.archived&&item.kind===type&&item.file===selectedAsset)??assetList.find(item=>!item.archived&&item.kind===type);
   if(['image','video'].includes(type)&&!asset){setStatus('Upload or select an asset in the media library first.',true);return;}
   const block=asset?{id,type,src:asset.path,alt:asset.alt}:
     ['link','button'].includes(type) ? {id,type,text:type==='button'?'New button':'New link',href:'/'} : {id,type,text:type==='heading'?'New heading':'New paragraph'};
@@ -576,8 +585,22 @@ function editablePage(){
   return state.doc.page;
 }
 function pageOptions(){
-  const list=state.pages.toSorted((a,b)=>a.path.localeCompare(b.path));
-  $('page').replaceChildren(...list.map(page=>option(page.path+' · '+page.title+(page.visibility==='trash'?' (Trash)':''),page.id)));
+  const names={'/':'Home','/10-moral-points':'10 Moral Points','/apply':'Apply to Join','/our-mission':'Our Mission','/our-team':'Our Team','/events':'Events','/media':'Media'};
+  const groups=new Map();
+  for(const page of state.pages){
+    const group=page.visibility==='trash'?'Trash':page.path.startsWith('/blog/post/')?'Blog posts':page.path.startsWith('/blog/category/')?'Blog categories':page.path==='/error404'?'System pages':'Site pages';
+    const label=names[page.path]??page.title.replace(/\s*\|\s*The Moral Coalition\s*$/i,'');
+    const item=option(label,page.id);
+    item.title=page.path;
+    if(!groups.has(group))groups.set(group,[]);
+    groups.get(group).push(item);
+  }
+  $('page').replaceChildren(...['Site pages','Blog categories','Blog posts','System pages','Trash'].filter(group=>groups.has(group)).map(group=>{
+    const section=document.createElement('optgroup');
+    section.label=group;
+    section.append(...groups.get(group).sort((a,b)=>a.value==='/'?-1:b.value==='/'?1:a.text.localeCompare(b.text)));
+    return section;
+  }));
   $('page').value=state.path;
 }
 async function reloadIndex(){
