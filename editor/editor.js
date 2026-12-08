@@ -73,7 +73,6 @@ const nodeFor = id => id ? canvasDoc?.querySelector('[data-component="' + CSS.es
 const editable = node => node.matches('.site-user-section[data-component^="new-"]') ||
   (node.matches('h1,h2,h3,h4,p,a')&&!node.querySelector('a,img,svg'));
 const target = node => node.matches('.site-user-section') ? (node.querySelector('h2') ?? node) : node;
-const protectsHeading = node => Boolean(node?.matches('h1') || node?.querySelector('h1'));
 const labelFor = node => node.matches('section') ? node.querySelector('h1,h2,h3')?.textContent.trim() || 'Section' :
   node.matches('img') ? node.alt || 'Image' : node.matches('div') ? 'Layout group' : node.textContent.trim() || node.tagName.toLowerCase();
 const mediaUrl = path => new URL('./assets'+path,location.href).href;
@@ -186,7 +185,7 @@ function updateCanvas() {
   for (const node of main.querySelectorAll('[data-component]')) {
     const previous = baseline.get(node.dataset.component);
     const patch = state.doc.changes[node.dataset.component] || {};
-    node.hidden = Boolean(patch.removed) && !protectsHeading(node);
+    node.hidden = Boolean(patch.removed);
     if (editable(node)) {
       const text = target(node);
       const restored = declared(node);
@@ -256,7 +255,7 @@ function showProperties() {
   $('image-field').hidden=$('alt-field').hidden=!node?.matches('img,video');
   $('component-actions').hidden = !node;
   $('parent').disabled = !node?.parentElement.closest('[data-component]');
-  $('delete').disabled = !node || protectsHeading(node);
+  $('delete').disabled = !node;
   $('block-tools').hidden=!node?.closest('.site-user-section');
   $('block-arrange').hidden=!node||!findBlock(node.dataset.component);
   $('styles-panel').hidden = !node;
@@ -548,7 +547,7 @@ for (const [input,name] of [['text','text'],['url','href'],['image','src'],['alt
   $(input).addEventListener('change',() => edit(() => { if (input==='image' && !$(input).value) delete getPatch().src; else getPatch()[name]=$(input).value; }));
 }
 $('delete').addEventListener('click',() => {
-  if (!state.selected || protectsHeading(nodeFor(state.selected))) return;
+  if (!state.selected) return;
   edit(() => { getPatch().removed=true; state.selected=null; });
 });
 $('move-up').addEventListener('click',() => orderSection(-1));

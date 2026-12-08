@@ -67,8 +67,8 @@ test('draft isolation, version checks, atomic publish and rollback',async()=>{
   const hero=initial('main h1').closest('[data-page-section]').attr('data-page-section');
   const hidden=emptyDocument();
   hidden.changes[hero]={removed:true};
-  assert.equal((await post('/_manage/draft',{path:'/',version:0,document:hidden})).status,400);
-  const request={path:'/',version:0,document:doc};
+  assert.equal((await post('/_manage/draft',{path:'/',version:0,document:hidden})).status,200);
+  const request={path:'/',version:1,document:doc};
   assert.equal((await post('/_manage/draft',request,'https://example.test')).status,403);
   assert.equal((await post('/_manage/draft',request)).status,200);
   assert.equal((await post('/_manage/draft',request)).status,409);
@@ -76,7 +76,7 @@ test('draft isolation, version checks, atomic publish and rollback',async()=>{
   const canvas=await get('/_manage/canvas?path=%2F');
   assert.match(await canvas.text(),/Preview draft &lt;strong&gt;literal text&lt;\/strong&gt;/);
   assert.equal((await post('/_manage/publish',{path:'/',version:0,revision:0})).status,409);
-  const first=await (await post('/_manage/publish',{path:'/',version:1,revision:0})).json();
+  const first=await (await post('/_manage/publish',{path:'/',version:2,revision:0})).json();
   assert.ok(first.id > 0);
   assert.match(await (await get('/')).text(),/Preview draft/);
   const restored=await (await post('/_manage/restore',{version:first.id,revision:0})).json();

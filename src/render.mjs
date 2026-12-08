@@ -107,11 +107,7 @@ function applyChanges($,doc,registry,{strict,library,variants}) {
       }
       const { element } = item;
       if (level === 0) {
-        if (change.removed) {
-          if (element.is('h1') || element.find('h1').length) {
-            if (strict) throw Error('Keep the section containing the page heading.');
-          } else element.remove();
-        }
+        if (change.removed) element.remove();
         if (change.text !== undefined && item.editableText) (item.target ?? element).text(change.text);
         if (change.href !== undefined && item.tag === 'a') element.attr('href', change.href);
         if(change.src!==undefined&&['img','video'].includes(item.tag)){
