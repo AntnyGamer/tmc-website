@@ -593,4 +593,4 @@ body{margin:0;font:10px Arial,Helvetica,sans-serif}
 #main_MF #comp-mulqy0u8 h2 { text-align:center; }
 
 /* Article titles are not truncated; allow font descenders to paint fully. */
-h1.wixui-collapsible-text__text { overflow:visible; -webkit-line-clamp:unset; }
+#main_MF h1.wixui-collapsible-text__text { overflow:visible; -webkit-line-clamp:unset; }
