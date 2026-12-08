@@ -275,7 +275,7 @@ function showProperties() {
     input.value = value ?? '';
     input.addEventListener('change', () => {
       const value = input.value.trim();
-      if (value && !/^[-#\/.% \w]+$/.test(value)) { setStatus('Enter a valid value for ' + title.toLowerCase() + '.',true); return; }
+      if (value && (!/^[-#\/.% \w]+$/.test(value) || (name==='translate' && !/^-?\d{1,4}px -?\d{1,4}px$/.test(value)))) { setStatus('Enter a valid value for ' + title.toLowerCase() + '.',true); return; }
       edit(() => {
         const styles = (getPatch().styles ??= {});
         const overrides = (styles[state.view] ??= {});
@@ -296,7 +296,7 @@ function resize(node, width, height) {
     const styles = (getPatch().styles ??= {});
     const view = (styles[state.view] ??= {});
     view.width = Math.max(24,Math.min(node.parentElement.clientWidth,Math.round(width / 8) * 8)) + 'px';
-    if (!view.aspectRatio || view.aspectRatio === 'auto') view.height = Math.max(24,Math.min(2000,Math.round(height / 8) * 8)) + 'px';
+    if (node.ownerDocument.defaultView.getComputedStyle(node).aspectRatio === 'auto') view.height = Math.max(24,Math.min(2000,Math.round(height / 8) * 8)) + 'px';
   });
 }
 function bindCanvas() {
