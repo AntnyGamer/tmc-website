@@ -20,6 +20,7 @@ const spotlightVideoPosters = new Set([
   '341bf8_b03f3da1a4c7427896d461c2cc259612'
 ]);
 const sources = new Map(Object.values(seed.pages).map(page => [page.key, read('pages/' + (page.key??'home') + '.html')]));
+const sharedFooter = load(sources.get('home'))('footer').toString();
 const componentSelector = 'main section, main h1, main h2, main h3, main h4, main p, main img, main video, main a, main [data-testid="internal-container-content"]';
 
 function identify($) {
@@ -107,11 +108,7 @@ function applyChanges($,doc,registry,{strict,library,variants}) {
       }
       const { element } = item;
       if (level === 0) {
-        if (change.removed) {
-          if (element.is('h1') || element.find('h1').length) {
-            if (strict) throw Error('Keep the section containing the page heading.');
-          } else element.remove();
-        }
+        if (change.removed) element.remove();
         if (change.text !== undefined && item.editableText) (item.target ?? element).text(change.text);
         if (change.href !== undefined && item.tag === 'a') element.attr('href', change.href);
         if(change.src!==undefined&&['img','video'].includes(item.tag)){
@@ -157,6 +154,7 @@ export function buildPage(page, options = {}) {
   const variants=options.library?{...variantsAtStart,...options.library.variants()}:variantsAtStart;
   if(page.article?.cover&&!isAsset(page.article.cover,'image',options.library))throw Error('Cover image is unavailable');
   const $ = load(sources.get(page.key??'home'));
+  if (!$('footer').length) $('main').after(sharedFooter);
   if(page.custom&&!page.key)insertGenericPage($,page,variants);
   updateArticle($,page,variants);
   $('a[href="/home"]').attr('href', '/');

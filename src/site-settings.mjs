@@ -20,10 +20,10 @@ export const siteSettingsSchema=z.strictObject({
 
 export function applySiteSettings($,settings={}){
   if(settings.header!==undefined){
-    $('header p').filter((_,node)=>$(node).text().trim()==='Support our mission to restore moral standards in our communities.').text(settings.header);
+    $('header [id$="_r_comp-mu4obuao"] p').text(settings.header);
   }
   if(settings.footer!==undefined){
-    $('footer p').filter((_,node)=>$(node).text().trim()==='Saving the world from indecency, one step at a time.').text(settings.footer);
+    $('footer [id$="_r_comp-mu4d6v7e"] p').text(settings.footer);
   }
   const roots=[];
   for(const [input,variable] of [['brand','--wst-accent-1-color'],['surface','--wst-base-1-color'],['text','--wst-base-2-color']]){
