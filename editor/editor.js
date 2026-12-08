@@ -95,10 +95,11 @@ function positionHandle() {
     return;
   }
   const box = node.getBoundingClientRect();
-  resizeHandle.hidden = box.width < 10 || box.bottom < 8 || box.right < 8 || box.top > canvasDoc.defaultView.innerHeight;
+  const {innerWidth,innerHeight}=canvasDoc.defaultView;
+  resizeHandle.hidden = box.width < 10 || box.bottom < 8 || box.right < 8 || box.right > innerWidth+7 || box.bottom > innerHeight+7;
   resizeHandle.style.left = Math.max(0, box.right - 7) + 'px';
   resizeHandle.style.top = Math.max(0, box.bottom - 7) + 'px';
-  moveHandle.hidden = resizeHandle.hidden || box.top < 0 || box.left >= canvasDoc.defaultView.innerWidth;
+  moveHandle.hidden = box.width < 10 || box.top < 0 || box.top >= innerHeight || box.left >= innerWidth || box.right < 8;
   moveHandle.style.left = Math.max(0, box.left) + 'px';
   moveHandle.style.top = Math.max(0, box.top) + 'px';
 }
@@ -255,11 +256,12 @@ function showProperties() {
    $('alt').value=patch.alt??node.getAttribute('alt')??node.getAttribute('aria-label')??'';
   assetOptions($('image'),node.matches('video')?'video':'image',patch.src??node.dataset.mediaSource??'','Current asset');
   const fields = $('styles');
+  const advancedOpen = fields.querySelector('.advanced-styles')?.open ?? false;
   fields.replaceChildren();
   const message = document.createElement('p');
   message.textContent = state.view[0].toUpperCase() + state.view.slice(1) + ' settings. Empty fields inherit the page style.';
   fields.append(message);
-  const advanced = document.createElement('details'); advanced.className='advanced-styles';
+  const advanced = document.createElement('details'); advanced.className='advanced-styles'; advanced.open=advancedOpen;
   const summary=document.createElement('summary'); summary.textContent='More appearance settings'; advanced.append(summary);
   const extra=document.createElement('div'); extra.className='style-grid'; advanced.append(extra);
   const primary=new Set(['translate','width','height','padding','margin','fontSize','textAlign','objectFit','hidden']);
@@ -317,7 +319,7 @@ function bindCanvas() {
   const hint = doc.createElement('div'); hint.id='canvas-resize-hint'; hint.hidden=true; hint.textContent=$('resize-hint').textContent;
   moveHandle = doc.createElement('button');
   moveHandle.type = 'button'; moveHandle.className = 'editor-move'; moveHandle.hidden = true;
-  moveHandle.textContent = '↔'; moveHandle.setAttribute('aria-label','Move selected component');
+  moveHandle.textContent = '\u2725'; moveHandle.setAttribute('aria-label','Move selected component');
   doc.body.append(resizeHandle,moveHandle,hint);
   const offset = node => {
     const value = doc.defaultView.getComputedStyle(node).translate;
