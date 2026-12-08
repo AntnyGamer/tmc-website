@@ -1,5 +1,90 @@
 import { expect,test } from '@playwright/test';
 
+test('contact and application validation describes and focuses the field to correct',async({page})=>{
+ for(const [path,formName] of [['/events','contact'],['/apply','application']]){
+  await page.goto(path);
+  const form=page.locator('form[data-'+formName+']');
+  const name=form.getByRole('textbox',{name:formName==='contact'?'First name':'Email'});
+  const error=form.locator('[data-validation-error]');
+  await form.getByRole('button',{name:formName==='contact'?'Submit':'Submit application',exact:true}).press('Enter');
+  await expect(name).toBeFocused();
+  await expect(name).toHaveAttribute('aria-invalid','true');
+  await expect(name).toHaveAccessibleDescription(/fill out|required/i);
+  await expect(error).toBeVisible();
+  await name.fill(formName==='contact'?'Sample':'sample@example.test');
+  await expect(name).not.toHaveAttribute('aria-invalid','true');
+  await expect(error).toBeHidden();
+ }
+});
+
+test('the original FAQ and team controls preserve their visible and keyboard states',async({page})=>{
+ await page.goto('/');
+ const faq=page.getByRole('region',{name:'Common questions'});
+ await expect(faq.getByRole('button',{name:'Membership',exact:true})).toHaveAttribute('aria-pressed','true');
+ const contact=faq.getByRole('button',{name:'Contact',exact:true});
+ await contact.click();
+ await expect(contact).toHaveAttribute('aria-pressed','true');
+ const panel=faq.getByRole('region',{name:'Contact questions'});
+ const questions=panel.getByRole('button');
+ await expect(questions.first()).toHaveAttribute('aria-expanded','true');
+ await expect(questions.first().locator('.faq-chevron')).toHaveCSS('transform','matrix(-1, 0, 0, -1, 0, 0)');
+ await expect(questions.last().locator('.faq-chevron')).toHaveCSS('transform','none');
+ await questions.last().click();
+ await expect(questions.last()).toHaveAttribute('aria-expanded','true');
+ await expect(questions.first()).toHaveAttribute('aria-expanded','false');
+ await expect(questions.last().locator('.faq-chevron')).toHaveCSS('transform','matrix(-1, 0, 0, -1, 0, 0)');
+ await page.goto('/our-team');
+ const team=page.getByRole('region',{name:'Key volunteers'});
+ const next=team.getByRole('button',{name:'Next team profiles'});
+ await next.press('ArrowRight');
+ await expect(team.getByRole('status')).toContainText('2 /');
+ await expect(team.getByRole('group',{name:/Slide 2 of/})).toBeVisible();
+});
+
+test('the centered hamburger opens a dismissible full-screen menu on mobile and tablet',async({page})=>{
+ for(const width of [390,768]){
+  await page.setViewportSize({width,height:844});
+  await page.goto('/');
+  const opener=page.getByRole('button',{name:'Menu',exact:true});
+  const icon=await opener.locator('span').boundingBox();
+  const container=await page.locator('.tmc-mobile-menu').boundingBox();
+  expect(icon.x+icon.width/2).toBeCloseTo(container.x+container.width/2,0);
+  expect(icon.y+icon.height/2).toBeCloseTo(container.y+container.height/2,0);
+  await opener.press('Enter');
+  const drawer=page.getByRole('dialog',{name:'Site menu'});
+  await expect(drawer.getByRole('link',{name:'Home',exact:true})).toHaveAttribute('aria-current','page');
+  await expect(drawer.getByRole('link',{name:'Our Team',exact:true})).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(drawer).not.toBeVisible();
+  await expect(opener).toBeFocused();
+ }
+});
+
+test('the application supports the original country search and a formatted phone number',async({page})=>{
+ await page.goto('/apply');
+ const form=page.locator('[data-application]');
+ const country=form.getByRole('button',{name:/Country code: United States/});
+ await country.click();
+ const search=form.getByRole('searchbox',{name:'Search countries'});
+ await search.fill('United Kingdom');
+ await form.getByRole('button',{name:/United Kingdom/}).click();
+ await expect(form.getByRole('button',{name:/Country code: United Kingdom/})).toBeFocused();
+ for(const [name,value] of Object.entries({email:'sample@example.test',firstName:'Sample',lastName:'Person',
+  birthdate:'1990-04-02',phone:'020 7946 0018',reason:'Preview design acceptance fixture.'})){
+  await form.locator('[name='+name+']').fill(value);
+ }
+ await form.locator('[name=acceptTerms]').check();
+ let requestBody;
+ await page.route('**/submit/application',route=>{
+  requestBody=route.request().postDataJSON();
+  return route.fulfill({status:202,json:{preview:true}});
+ });
+ await form.getByRole('button',{name:'Submit application'}).click();
+ await expect(form.getByRole('status')).toHaveText('Your sample submission was saved in the preview.');
+ expect(requestBody.phone).toBe('+442079460018');
+ expect(requestBody).not.toHaveProperty('phoneCountry');
+});
+
 test('desktop, tablet, mobile and an intermediate width render SSR without Wix traffic',async({browser})=>{
  for(const width of [1440,1024,768,390]){
   const page=await browser.newPage({javaScriptEnabled:false,viewport:{width,height:900}});
@@ -32,11 +117,30 @@ test('gallery controls open the photo viewer and restore keyboard focus',async({
  await album.getByRole('button',{name:'Next photo'}).click();
  await expect(album.getByRole('status')).toContainText('2 /');
  await album.locator('[data-slide]:not([hidden]) [data-gallery-photo]').click();
- await expect(page.getByRole('dialog',{name:'Photo viewer'})).toBeVisible();
+ await expect(page.getByRole('dialog',{name:/photo viewer/i})).toBeVisible();
  await page.keyboard.press('ArrowRight');
  await page.keyboard.press('Escape');
- await expect(page.getByRole('dialog',{name:'Photo viewer'})).not.toBeVisible();
+ await expect(page.getByRole('dialog',{name:/photo viewer/i})).not.toBeVisible();
  await expect(album.locator('[data-slide]:not([hidden]) [data-gallery-photo]')).toBeFocused();
+});
+
+test('original blog video covers load local posters and play on demand',async({page})=>{
+ await page.goto('/blog/category/member-spotlight-monday');
+ const play=page.locator('[data-hook=cover-media-play]').first();
+ const clip=page.locator('main video[data-hook=cover-media-first-frame]').first();
+ const poster=await clip.getAttribute('poster');
+ expect(poster).toMatch(/^\/posters\/.+\.webp$/);
+ expect((await page.request.get(poster)).ok()).toBe(true);
+ expect(await clip.evaluate(node=>node.readyState)).toBe(0);
+ await expect(play).toHaveAccessibleName('Play video');
+ await play.click();
+ await expect.poll(()=>clip.evaluate(node=>node.currentTime)).toBeGreaterThan(0);
+ await expect(clip).toHaveJSProperty('controls',true);
+ await expect(play).toBeHidden();
+ await page.goto('/error404');
+ const seal=page.locator('main img[data-wix-fit=none]');
+ await expect(seal).toHaveCSS('object-fit','none');
+ await expect(seal).not.toHaveAttribute('srcset');
 });
 
 test('selecting, resizing, editing, undo, publishing and restoring on the canvas',async({page})=>{
@@ -119,6 +223,7 @@ test('a newer edit stays unsaved while an earlier draft request is in flight',as
  try {
   await page.getByRole('button',{name:'Save draft'}).click();
   await started;
+  await expect(page.locator('#page')).toBeDisabled();
   await text.fill('Second draft revision');
   await text.press('Tab');
   await expect(heading).toHaveText('Second draft revision');

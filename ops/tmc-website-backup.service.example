@@ -11,6 +11,8 @@ EnvironmentFile=/etc/tmc-backup/backup.env
 Environment=PATH=/opt/tmc-node/node-v26.14.0-linux-arm64/bin:/usr/bin:/bin
 Environment=TMC_BACKUP_MODE=production
 Environment=TMC_BACKUP_MEDIA_ARCHIVE=/var/lib/tmc-website-backup/bundled-media.tar
+Environment=TMC_BACKUP_RECIPIENT=/etc/tmc-backup/website-recovery/recipient
+Environment=TMC_BACKUP_PUBLIC_KEY=/etc/tmc-backup/website-recovery/recovery-public.asc
 LoadCredential=drive-auth:/etc/tmc-backup/drive-auth.json
 StateDirectory=tmc-website-backup
 StateDirectoryMode=0700

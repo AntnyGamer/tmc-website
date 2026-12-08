@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { load } from 'cheerio';
 import { escape as e, homeHero, json, picture } from './html.mjs';
-import { renderSlot } from './widgets.mjs';
+import { eventCards, renderSlot } from './widgets.mjs';
 import { applySiteSettings } from './site-settings.mjs';
 import { analyticsPath } from './analytics.mjs';
 import { emptyDocument } from './document.mjs';
@@ -11,7 +11,14 @@ const root = new URL('../content/', import.meta.url);
 const read = path => readFileSync(new URL(path, root), 'utf8');
 export const seed = JSON.parse(read('site.json'));
 export const media = JSON.parse(read('media.json'));
+const imagePresentation = JSON.parse(read('image-presentation.json'));
+const interactionPresentation = JSON.parse(read('interaction-presentation.json'));
 const articleAvatar = '/media/341bf8_5da41766a9864e7c8802bc6522c5ac0f~mv2.png';
+const spotlightVideoPosters = new Set([
+  '341bf8_134bfa5414c9453b8a8f6a2b6c73a80f',
+  '341bf8_2f519b1160b4471da405962d46d844b8',
+  '341bf8_b03f3da1a4c7427896d461c2cc259612'
+]);
 const sources = new Map(Object.values(seed.pages).map(page => [page.key, read('pages/' + (page.key??'home') + '.html')]));
 const componentSelector = 'main section, main h1, main h2, main h3, main h4, main p, main img, main video, main a, main [data-testid="internal-container-content"]';
 
@@ -158,6 +165,18 @@ export function buildPage(page, options = {}) {
   insertSections($,registry,document,variants,options.library);
   const styles=applyChanges($,document,registry,{...options,variants});
   if (options.strict) return;
+  if (!options.canvas) for (const motion of interactionPresentation[page.key] ?? []) {
+    $(motion.selector).attr('data-wix-motion', [motion.type,motion.trigger,motion.duration,motion.delay,motion.threshold,motion.direction??''].join(','));
+  }
+  const authoredImages = imagePresentation[page.key] ?? {};
+  $('.migrated-image-element[id]').each((_, element) => {
+    const source = authoredImages[element.attribs.id];
+    const img = $(element).find('img').first();
+    if (!source || img.attr('src') !== source.photo) return;
+    if (source.fit) img.attr('data-wix-fit', source.fit);
+    if (source.fit === 'none') img.removeAttr('srcset sizes');
+    if (source.crop) img.attr('src', source.crop).removeAttr('srcset sizes');
+  });
   $('[data-site-slot]').each((_, element) => {
     const node = $(element);
     node.html(renderSlot(node.attr('data-site-slot'), { ...options, cms: seed.cms, variants, upcoming: options.upcoming ?? [] }));
@@ -165,17 +184,36 @@ export function buildPage(page, options = {}) {
   });
   if (page.path === '/events' && options.past?.length) {
     const existing = new Set($('#comp-mukkyv651 h3').map((_,node) => $(node).text().trim().toLowerCase()).get());
-    const past = options.past.filter(item => !existing.has(item.title.trim().toLowerCase()));
-    const recaps = renderSlot('past',{ past });
-    const archive=$('#comp-mukkyv651');
-    if(recaps&&archive.length){
-      archive.after('<section class="site-event-history" data-live-recaps aria-label="More past events">'+recaps+'</section>');
-      $('main').addClass('site-flow').attr('data-site-flow','true');
-    }
+    const past = options.past.filter(item => item.recap?.trim() && !existing.has(item.title.trim().toLowerCase()));
+    $('#comp-mx25f23y ul').first().prepend(eventCards(past, true));
   }
   updateNavigation($,options.catalogue,options.siteSettings);
+  $('.tmc-mobile-menu').each((_, element) => {
+    const menu = $(element);
+    const links = menu.find('nav');
+    links.find('a').each((_, link) => {
+      if (link.attribs.href === page.path) $(link).attr('aria-current', 'page');
+    });
+    menu.html('<summary class="tmc-menu-toggle" aria-label="Menu"><span aria-hidden="true"></span></summary>' + $.html(links));
+  });
   const customDesign=applySiteSettings($,options.siteSettings);
-  updateBlog($,page,options.catalogue,seed);
+  updateBlog($,page,options.catalogue);
+  $('main video[data-hook="cover-media-first-frame"],main video[data-hook="react-player-file"]').each((_, element) => {
+    const video = $(element);
+    const src = video.attr('src') ?? video.find('source').first().attr('src');
+    const id = src?.match(/^\/media\/([a-z0-9_]+)-\d+p\.mp4$/i)?.[1];
+    if (!spotlightVideoPosters.has(id)) return;
+    video.attr('poster', '/posters/' + id + '.webp');
+    if (video.attr('data-hook') === 'react-player-file') {
+      video.attr('preload', 'metadata');
+    } else {
+      const button = video.siblings('[data-hook="cover-media-play"]');
+      button.replaceWith($('<a>').attr({
+        class: button.attr('class'), href: src, 'aria-label': 'Play video', 'data-cover-video': 'true',
+        'data-hook': 'cover-media-play'
+      }).append(button.contents()));
+    }
+  });
   const metadata = { ...page.meta };
   if(page.article&&page.managed){
     metadata['article:published_time']=page.article.date;
@@ -191,7 +229,13 @@ export function buildPage(page, options = {}) {
   const title = document.seo.title || page.title;
   const canvasBase = options.canvas ? options.canvasBase ?? '' : '';
   if (canvasBase) {
-    for (const node of $('img[src^="/media/"],video[poster^="/media/"],source[src^="/media/"],a[href^="/media/"]')) {
+    $('img[src^="/crops/"],img[src^="/posters/"],img[src^="/apply/"]').each((_, element) => {
+      $(element).attr('src', canvasBase + element.attribs.src);
+    });
+    $('video[poster^="/posters/"]').each((_, element) => {
+      $(element).attr('poster', canvasBase + element.attribs.poster);
+    });
+    for (const node of $('img[src^="/media/"],video[src^="/media/"],video[poster^="/media/"],source[src^="/media/"],a[href^="/media/"]')) {
       for (const attr of ['src', 'poster', 'href']) {
         const element = $(node);
         if (element.attr(attr)?.startsWith('/media/')) element.attr(attr, canvasBase + element.attr(attr));
@@ -212,16 +256,22 @@ export function buildPage(page, options = {}) {
     $('[srcset]').each((_,node)=>$(node).attr('srcset',$(node).attr('srcset').replaceAll('/uploads/',uploadBase+'/uploads/')));
   }
   const analytics=options.analytics&&!options.canvas;
-  if(analytics)$('footer').first().append('<button type="button" class="analytics-options" data-analytics-options>Analytics preferences</button>');
-  const choicePanel=analytics?'<aside hidden class="analytics-panel" aria-label="Optional analytics" data-analytics-panel data-page="'+
-    analyticsPath(page)+'"><p>Allow optional analytics to help us understand how people use the site? See our <a href="/privacy-policy#analytics-privacy">Privacy Policy</a>.</p>'+
-    '<div><button type="button" data-choice="allow">Allow analytics</button> <button type="button" data-choice="decline">Decline analytics</button></div>'+
-    '<p role="status"></p></aside>':'';
+  const controls='<button type="button" data-choice="allow">Allow analytics</button> '+
+    '<button type="button" data-choice="decline">Turn analytics off</button>';
+  const prompt=analytics&&page.id!=='/privacy-policy'?
+    '<aside hidden data-ga-consent data-ga-prompt aria-label="Optional website analytics">'+
+    '<p>Allow optional Google Analytics to help us understand how people use the site? '+
+    '<a href="/privacy-policy#analytics-privacy">Privacy Policy</a></p>'+controls+
+    '<p role="status" aria-live="polite"></p></aside>':'';
   if(analytics&&page.id==='/privacy-policy')$('main').append(
-    '<section id="analytics-privacy" class="site-user-section"><h2>Optional website analytics</h2>'+
-    '<p>If you allow analytics, a random browser identifier and a short-lived session cookie help us count page views and successful site interactions with Google Analytics. '+
-    'The website sends general page categories and event names. Form answers, verification tokens, and full URLs are excluded. '+
-    'You can change your choice using Analytics preferences in the footer.</p></section>');
+    '<section id="analytics-privacy" class="site-user-section" data-ga-consent><h2>Optional website analytics</h2>'+
+    '<p>Google Analytics helps us understand visits, device types, broad location, and how people find and use the website. '+
+    'For ordinary browsing from a verified U.S. connection, analytics can start automatically. For other visits, we wait for you to choose. '+
+    'Google uses browser cookies and processes your connection address to estimate location. '+
+    'The website excludes form answers, applicant information, and verification links from analytics. You can change your choice here anytime. '+
+    'Approximate country lookup uses <a href="https://db-ip.com/db/lite.php">IP Geolocation by DB-IP</a>.</p>'+
+    controls+
+    '<p role="status" aria-live="polite">Analytics is optional.</p></section>');
   const hero=$('main img[src="'+homeHero+'"]').filter((_,node)=>!$(node).is('[hidden]')).first();
   if(page.id==='/')hero.attr('data-home-hero','true');
   const heroHints=page.id==='/'&&!options.canvas&&hero.length;
@@ -230,7 +280,9 @@ export function buildPage(page, options = {}) {
   const preload=heroHints?'<link rel="preload" as="image" fetchpriority="high"'+
     (srcset?' imagesrcset="'+e(srcset)+'" imagesizes="'+e(hero.attr('sizes'))+'"':' href="'+homeHero+'"')+'>'+
     '<link rel="preload" as="font" type="font/woff2" href="/fonts/gloock.woff2" crossorigin>':'';
-  const script = options.canvas && !options.interactive ? '' : '<script src="' + canvasBase + '/site.js" defer></script>';
+  const script = options.canvas && !options.interactive ? '' :
+    (page.path === '/apply' && !options.canvas ? '<script src="/apply/phone.js" defer></script>' : '') +
+    '<script src="' + canvasBase + '/site.js" defer></script>';
   const style=styles||customDesign?'<style>'+styles+'\n'+customDesign+'</style>':'';
   const frameFix = '<div id="SITE_CONTAINER">' + $('#main_MF').prop('outerHTML') + '</div>';
   const head = Object.entries(metadata).map(([name, value]) =>
@@ -240,5 +292,6 @@ export function buildPage(page, options = {}) {
     '<link rel="stylesheet" href="' + canvasBase + '/layout/' + (page.key??'home') + '.css"><link rel="stylesheet" href="' + canvasBase + '/site.css">' + style +
     (options.canvas || !schema.length ? '' : schema.map(block => '<script type="application/ld+json">' + json(block) + '</script>').join('')) +
     '</head><body class="responsive"' + (options.canvas ? ' data-canvas="true"' : '') + '><a class="site-skip" href="#' + e($('main').first().attr('id')) + '">Skip to content</a>' +
-    frameFix + choicePanel + script + (analytics?'<script src="/analytics.js" defer></script>':'') + '</body></html>';
+    prompt + frameFix + script + (analytics?'<script src="/analytics.js" data-ga-path="'+e(analyticsPath(page))+'" data-campaigns="'+
+      e((options.campaigns??[]).join(','))+'" defer></script>':'') + '</body></html>';
 }

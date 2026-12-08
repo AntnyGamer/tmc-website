@@ -1,0 +1,149 @@
+{
+  "our-mission": {
+    "bgImg_comp-mu4d2kej1": {
+      "photo": "/media/341bf8_0dc4cd67d124413a96b4f846b141f598~mv2.webp",
+      "fit": "cover"
+    },
+    "img-comp-mu4d54ys": {
+      "photo": "/media/341bf8_13a6de7076cc4e459558a9fe4cb7dc34~mv2.png",
+      "fit": "contain"
+    },
+    "img-comp-mu4d5509": {
+      "photo": "/media/341bf8_6f7cd36a1eaa43968fc5016828d5ad74~mv2.webp",
+      "fit": "cover"
+    },
+    "img-comp-mu4d551m": {
+      "photo": "/media/341bf8_9f18820239ba477ea8721599d002f4fb~mv2.webp",
+      "fit": "cover"
+    },
+    "img-comp-mu4d5531": {
+      "photo": "/media/341bf8_fd23388f1ff14d228828cac77aeafdf9~mv2.webp",
+      "fit": "cover"
+    },
+    "bgImg_comp-mu4d2kez2": {
+      "photo": "/media/341bf8_ac5cace96e0c442a9ddc1350d4620e27~mv2.jpg",
+      "fit": "cover"
+    },
+    "img-comp-mu4d5fg5": {
+      "photo": "/media/341bf8_cb15db104db944d0a2e4118ece0ac107~mv2.jpg",
+      "fit": "cover"
+    },
+    "bgImg_comp-mu4d5h9t1": {
+      "photo": "/media/341bf8_3d18d608f99d4fe7a88134a66b3d3e25~mv2.jpg",
+      "fit": "cover"
+    },
+    "bgImg_comp-mu4d5hbi1": {
+      "photo": "/media/341bf8_abbcef351ba749af9056fc5ad18f6e3b~mv2.jpg",
+      "fit": "cover"
+    },
+    "bgImg_comp-mu4d5hd32": {
+      "photo": "/media/341bf8_b3c4c7843f36468982046a258bdfb893~mv2.jpg",
+      "fit": "cover"
+    }
+  },
+  "home": {
+    "bgImg_comp-mu4d4bpr1": {
+      "photo": "/media/341bf8_3bd74a124bc94fdb8d73f578dc69b536~mv2.webp",
+      "fit": "cover"
+    },
+    "img-comp-mu4d4qw7": {
+      "photo": "/media/341bf8_0c2de3a868e0402ea9b200dfe002f047~mv2.jpg",
+      "fit": "cover",
+      "crop": "/crops/6f5dcbb9c724a77c25c7d295.webp"
+    }
+  },
+  "events": {
+    "img-comp-mx25f23z1__0": {
+      "photo": "/media/341bf8_3f179ae10b5549ecbba6ac0fab0ebea8~mv2.jpg",
+      "fit": "cover"
+    },
+    "img-comp-mx25f23z1__1": {
+      "photo": "/media/341bf8_77511116bedb4d4eac386647fdcb28ff~mv2.jpg",
+      "fit": "cover",
+      "crop": "/crops/a7988da7b0d87db528f004f7.webp"
+    },
+    "img-comp-mx25f23z1__2": {
+      "photo": "/media/341bf8_f72247484a5c4b4a9654d8b3c40ae6c5~mv2.jpg",
+      "fit": "cover"
+    },
+    "img-comp-mx25f23z1__3": {
+      "photo": "/media/341bf8_e5ba16382da64f64bbfc1c24deabe1fa~mv2.jpg",
+      "fit": "cover",
+      "crop": "/crops/fb9772f155642c09bce5f68c.webp"
+    },
+    "img-comp-mx25f23z1__4": {
+      "photo": "/media/341bf8_40475d86abf34d1e90ddcc6cdf5e77ea~mv2.webp",
+      "fit": "cover"
+    },
+    "img-comp-mx25f23z1__5": {
+      "photo": "/media/341bf8_2a7381894e62411ba394d14940aaf8bb~mv2.webp",
+      "fit": "cover"
+    },
+    "img-comp-mx25f23z1__6": {
+      "photo": "/media/341bf8_2a109b576bb34ba2b2552cc0c5bf2199~mv2.jpg",
+      "fit": "cover"
+    }
+  },
+  "blog__post__ephesians-6-11": {
+    "341bf8_1958b2935e79429dbfeeb340044b0b09~mv2.webp": {
+      "photo": "/media/341bf8_1958b2935e79429dbfeeb340044b0b09~mv2.webp",
+      "fit": "cover"
+    }
+  },
+  "blog__post__public-meeting-6-29-26": {
+    "341bf8_5da41766a9864e7c8802bc6522c5ac0f~mv2.png": {
+      "photo": "/media/341bf8_5da41766a9864e7c8802bc6522c5ac0f~mv2.png",
+      "fit": "cover"
+    }
+  },
+  "blog__post__the-moral-coalition-brings-members-together-for-trivia-night": {
+    "341bf8_6eb0d47450764dbaa1487d0c8f7eb3ec~mv2.jpg": {
+      "photo": "/media/341bf8_6eb0d47450764dbaa1487d0c8f7eb3ec~mv2.jpg",
+      "fit": "cover"
+    }
+  },
+  "blog__post__an-appeal-to-the-youth": {
+    "341bf8_ba8212e16a3d4ef9bb4958287e6ff75e~mv2.png": {
+      "photo": "/media/341bf8_ba8212e16a3d4ef9bb4958287e6ff75e~mv2.png",
+      "fit": "cover"
+    },
+    "341bf8_eb1f5c4b001e458682b3b92604cc3816~mv2.png": {
+      "photo": "/media/341bf8_eb1f5c4b001e458682b3b92604cc3816~mv2.png",
+      "fit": "cover"
+    }
+  },
+  "blog__post__the-moral-coalitions-life-chain-attendance": {
+    "341bf8_744cf72e16df48ebbb410d9d503c4d83~mv2.png": {
+      "photo": "/media/341bf8_744cf72e16df48ebbb410d9d503c4d83~mv2.png",
+      "fit": "cover"
+    }
+  },
+  "blog__post__public-meeting-7-14-26": {
+    "341bf8_5da41766a9864e7c8802bc6522c5ac0f~mv2.png": {
+      "photo": "/media/341bf8_5da41766a9864e7c8802bc6522c5ac0f~mv2.png",
+      "fit": "cover"
+    }
+  },
+  "blog__post__the-consequences-of-abortion": {
+    "341bf8_26533687482d4326bcb30137e987aca1~mv2.png": {
+      "photo": "/media/341bf8_26533687482d4326bcb30137e987aca1~mv2.png",
+      "fit": "cover"
+    }
+  },
+  "blog__post__orans-posture-why-you-should-stop-doing-it": {
+    "341bf8_e2dece9477214000a496f5ead0680cfb~mv2.png": {
+      "photo": "/media/341bf8_e2dece9477214000a496f5ead0680cfb~mv2.png",
+      "fit": "cover"
+    },
+    "341bf8_99241caed0e5458fb8e8ffb4cef00bc2~mv2.png": {
+      "photo": "/media/341bf8_99241caed0e5458fb8e8ffb4cef00bc2~mv2.png",
+      "fit": "cover"
+    }
+  },
+  "error404": {
+    "bgImg_comp-mupwdh1l": {
+      "photo": "/media/341bf8_5fdecaa0ae634cae8c20b5919a7dc19d~mv2.webp",
+      "fit": "none"
+    }
+  }
+}

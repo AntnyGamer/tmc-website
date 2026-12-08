@@ -1,4 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
+import { chmodSync } from 'node:fs';
 import { dirname,join,resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
@@ -8,7 +9,8 @@ import { mediaLibrary,ownerFile,referencedUploads } from './src/media-library.mj
 import { contentStore } from './src/store.mjs';
 import { contactDelivery,contactWorker } from './src/contact-delivery.mjs';
 import { registerForms } from './src/forms.mjs';
-import { registerAnalytics } from './src/analytics.mjs';
+import { analyticsCampaigns, registerAnalyticsPreferences } from './src/analytics.mjs';
+import { loadCountryLookup } from './src/country-geolocation.mjs';
 import { siteSettingsId } from './src/site-settings.mjs';
 import { livePage, pageCatalogue } from './src/pages.mjs';
 import { publicEvents, pageEvents } from './src/events.mjs';
@@ -23,27 +25,34 @@ const fonts = {
   'gloock.woff2': '@fontsource/gloock/files/gloock-latin-400-normal.woff2',
   'instrument-sans.woff2': '@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2',
   'instrument-sans-italic.woff2': '@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-italic.woff2',
-  'ibm-plex-sans.woff2': '@fontsource-variable/ibm-plex-sans/files/ibm-plex-sans-latin-wght-normal.woff2'
+  'ibm-plex-sans.woff2': '@fontsource-variable/ibm-plex-sans/files/ibm-plex-sans-latin-wght-normal.woff2',
+  'wix-madefor-display.woff2': '@fontsource-variable/wix-madefor-display/files/wix-madefor-display-latin-wght-normal.woff2'
 };
 
 const equal = (left, right) => timingSafeEqual(
   createHash('sha256').update(left).digest(), createHash('sha256').update(right).digest());
-export function createWebsite({ mode = 'preview', file = ':memory:', editorKey = '', previewKey = '', previewLocal = true, fetcher = fetch, delivery = null, analyticsSecret = '', analyticsFetcher = fetch, uploadDirectory = file===':memory:'?null:join(dirname(resolve(file)),'uploads') } = {}) {
+export function createWebsite({ mode = 'preview', file = ':memory:', editorKey = '', previewKey = '', previewLocal = true, fetcher = fetch, delivery = null, ga4 = false, campaigns = [], countryLookup, uploadDirectory = file===':memory:'?null:join(dirname(resolve(file)),'uploads') } = {}) {
   if (mode === 'production' && editorKey.length < 32) throw Error('Production requires a separate website editor service key');
   const app = express();
   const store=contentStore(file);
   const library=mediaLibrary(uploadDirectory,store,media,variantsAtStart);
   const getEvents = publicEvents(fetcher);
-  const homePages=new Map();
+  const publicPages=new Map();
+  let cachedRevision;
+  const gaEnabled=mode==='production'&&ga4;
   app.disable('x-powered-by');
   app.set('trust proxy', 'loopback');
   app.use(compression());
   app.use((req, res, next) => {
+    const analyticsOrigins=analyticsAvailable(req);
     res.set({
       'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin',
       'Permissions-Policy': 'camera=(), microphone=(), geolocation=()', 'X-Frame-Options': 'DENY',
-      'Content-Security-Policy': "default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: " +
-        portal + "; font-src 'self'; media-src 'self'; connect-src 'self' https://challenges.cloudflare.com " + portal +
+      'Content-Security-Policy': "default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://challenges.cloudflare.com" +
+        (analyticsOrigins?' https://www.googletagmanager.com':'') + "; style-src 'self' 'unsafe-inline'; img-src 'self' data: " +
+        portal + (analyticsOrigins?' https://*.google-analytics.com https://*.googletagmanager.com':'')+
+        "; font-src 'self'; media-src 'self'; connect-src 'self' https://challenges.cloudflare.com " + portal +
+        (analyticsOrigins?' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com':'')+
         "; frame-src https://www.youtube-nocookie.com https://challenges.cloudflare.com"
     });
     if (mode === 'preview') {
@@ -59,9 +68,10 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     next();
   });
   app.use(express.json({ limit: '512kb', strict: true }));
-  const analytics=registerAnalytics(app,{mode,secret:analyticsSecret,receiptKey:editorKey,store,fetcher:analyticsFetcher});
-  registerForms(app, { store, mode, origin: mode === 'production' ? contentOrigin : undefined, delivery, trackContact:analytics.trackContact });
-  registerEditor(app, { store, key: editorKey, allowLocal: mode === 'preview' && previewLocal, getEvents, library });
+  const analyticsAvailable=registerAnalyticsPreferences(app,{enabled:gaEnabled,receiptKey:editorKey,store,countryLookup});
+  registerForms(app, { store, mode, origin: mode === 'production' ? contentOrigin : undefined, delivery });
+  registerEditor(app, { store, key: editorKey, allowLocal: mode === 'preview' && previewLocal, getEvents, library,
+    invalidatePages:()=>publicPages.clear() });
   app.get('/healthz', (_req, res) => res.type('text').send('ok\n'));
   app.use('/layout', express.static(localPath('content/styles/'), { fallthrough: false, index: false, maxAge: mode === 'production' ? '5m' : 0 }));
   app.get('/fonts/:name', (req, res) => {
@@ -69,6 +79,8 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     return res.type('woff2').sendFile(fonts[req.params.name], { root: localPath('node_modules/'), maxAge: '1d' });
   });
   app.get('/favicon.ico', (_req, res) => res.redirect(302, '/media/341bf8_5da41766a9864e7c8802bc6522c5ac0f~mv2.png'));
+  app.get('/apply/phone.js', (_req, res) => res.type('js').sendFile(
+    'libphonenumber-js/bundle/libphonenumber-min.js', {root:localPath('node_modules/'),maxAge:'1d'}));
   app.use(express.static(localPath('public/'), { index: false, redirect: false, maxAge: mode === 'production' ? '5m' : 0 }));
   app.get('/uploads/:name',(req,res)=>{
     const owner=ownerFile(req.params.name);
@@ -91,13 +103,17 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
   app.get(/.*/, async (req, res) => {
     const path = req.path === '/' ? '/' : req.path.replace(/\/+$/, '');
     const {id,documents}=store.published();
-    const analyticsEnabled=analytics.available(req);
-    if(req.path==='/'){
-      const cached=homePages.get(analyticsEnabled);
-      if(cached?.id===id){
-        if(cached.noindex)res.set('X-Robots-Tag','noindex');
-        return res.type('html').send(cached.html);
-      }
+    const analyticsEnabled=analyticsAvailable(req);
+    if(cachedRevision!==id){
+      cachedRevision=id;
+      publicPages.clear();
+    }
+    const cacheKey=(analyticsEnabled?'ga:':'plain:')+req.path;
+    const cached=publicPages.get(cacheKey);
+    if(cached!==undefined){
+      publicPages.delete(cacheKey);
+      publicPages.set(cacheKey,cached);
+      return res.type('html').send(cached);
     }
     const catalogue=pageCatalogue(seed,documents);
     const destination=catalogue.aliases.get(path);
@@ -112,8 +128,11 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     if(noindex)res.set('X-Robots-Tag','noindex');
     const events=page.id==='/events'?pageEvents(await getEvents()):{};
     const html=buildPage(page,{document:documents[page.id],siteSettings:documents[siteSettingsId],catalogue,library,mode,portal,
-      analytics:analyticsEnabled,contactKey:delivery?.siteKey,noindex:mode==='preview',...events});
-    if(req.path==='/')homePages.set(analyticsEnabled,{id,html,noindex});
+      analytics:analyticsEnabled&&!noindex,campaigns,contactKey:delivery?.siteKey,noindex:mode==='preview',...events});
+    if(!noindex&&page.id!=='/events'){
+      if(publicPages.size===16)publicPages.delete(publicPages.keys().next().value);
+      publicPages.set(cacheKey,html);
+    }
     res.status(status).type('html').send(html);
   });
   app.use((error, req, res, next) => {
@@ -133,14 +152,28 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   const mode = process.env.TMC_WEBSITE_MODE === 'production' ? 'production' : 'preview';
   const previewKey = process.env.TMC_WEBSITE_PREVIEW_PASSWORD ?? '';
   const previewLocal = !previewKey && process.env.TMC_WEBSITE_MANAGED !== 'true';
-  const delivery=mode==='production'?contactDelivery():null;
-  const { app, store } = createWebsite({ mode, previewKey, previewLocal, delivery,
-    editorKey: process.env.TMC_WEBSITE_EDITOR_KEY ?? '',
-    analyticsSecret: process.env.NODE_ENV==='production'?(process.env.TMC_GA4_API_SECRET ?? ''):'',
+  const socket=process.env.TMC_WEBSITE_EDITOR_SOCKET_PATH;
+  const editorKey=process.env.TMC_WEBSITE_EDITOR_KEY ?? '';
+  if(socket!==undefined&&(mode!=='preview'||previewLocal||editorKey.length<32||
+    socket!=='/run/tmc-website-editor-preview/editor.sock')){
+    throw Error('The editor socket requires a separately managed preview with its own service key');
+  }
+  const delivery=mode==='production'&&process.env.TMC_CONTACT_DELIVERY_ENABLED==='true'?contactDelivery():null;
+  const ga4=mode==='production'&&process.env.NODE_ENV==='production'&&process.env.TMC_GA4_ENABLED==='true';
+  const countryLookup=ga4&&process.env.TMC_GA4_COUNTRY_DB?
+    await loadCountryLookup(process.env.TMC_GA4_COUNTRY_DB):undefined;
+  const { app, store } = createWebsite({ mode, previewKey, previewLocal, delivery, ga4, countryLookup,
+    editorKey,
+    campaigns:analyticsCampaigns(process.env.TMC_GA4_CAMPAIGNS),
     file: process.env.TMC_WEBSITE_DATABASE || localPath('state/' + mode + '.sqlite')
   });
   const port = Number(process.env.PORT) || 4173;
-  const server = app.listen(port, '127.0.0.1', () => console.log('TMC website (' + mode + ') at http://127.0.0.1:' + port));
+  const server=socket?app.listen(socket,()=>{
+    chmodSync(socket,0o660);
+    console.log('TMC website editor preview is listening on its private socket');
+  }):app.listen(port,'127.0.0.1',()=>{
+    console.log('TMC website ('+mode+') at http://127.0.0.1:'+port);
+  });
   let stopping = false, activeDelivery;
   const deliver = contactWorker(store,delivery,()=>stopping);
   function tick() {

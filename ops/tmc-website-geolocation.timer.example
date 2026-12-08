@@ -1,0 +1,10 @@
+[Unit]
+Description=Check for a new website country database
+
+[Timer]
+OnCalendar=Sun *-*-* 07:15:00
+RandomizedDelaySec=900
+Persistent=yes
+
+[Install]
+WantedBy=timers.target

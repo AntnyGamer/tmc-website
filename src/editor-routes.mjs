@@ -23,8 +23,9 @@ const settingsPublish=z.strictObject({version,revision:version});
 const bad = message => Object.assign(Error(message), { status: 400 });
 
 
-export function registerEditor(app, { store, key, allowLocal, getEvents, library }) {
+export function registerEditor(app, { store, key, allowLocal, getEvents, library, invalidatePages }) {
   const router = Router();
+  let receivingUpload=false;
   app.use('/_manage', router);
   router.use((req, res, next) => {
     res.set('Cache-Control', 'no-store');
@@ -64,23 +65,39 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
     try { buildPage(page, { document: doc, strict:true,library }); }
     catch (error) { throw bad(error.message); }
   };
+  router.get('/ready', (_req,res)=>res.sendStatus(204));
   router.get('/', (_req, res) => res.sendFile('index.html', { root: file('editor/') }));
   router.get('/editor.js', (_req, res) => res.sendFile('editor.js', { root: file('editor/') }));
   router.get('/editor.css', (_req, res) => res.sendFile('editor.css', { root: file('editor/') }));
   router.get('/sortable.js', (_req, res) => res.sendFile('Sortable.min.js', { root: file('node_modules/sortablejs/') }));
   router.use('/assets/media', serveStatic(file('public/media/'), { index:false, redirect:false, fallthrough:false }));
+  for (const assets of ['crops', 'posters', 'apply']) {
+    router.use('/assets/' + assets, serveStatic(file('public/' + assets + '/'), { index:false, redirect:false, fallthrough:false }));
+  }
   router.get('/assets/uploads/:name',(req,res)=>{
     if(!library.record(req.params.name))return res.sendStatus(404);
     return res.sendFile(req.params.name,{root:library.directory,dotfiles:'deny'});
   });
   router.get('/media-library',(_req,res)=>res.json({assets:library.files(),uploads:library.enabled}));
-  router.post('/media-library',(req,res)=>{const {file,...fields}=parse(mediaEdit,req.body);res.json(library.update(file,fields));});
-  router.post('/upload',raw({type:()=>true,limit:uploadLimit}),async(req,res)=>{
+  router.post('/media-library',(req,res)=>{
+    const {file,...fields}=parse(mediaEdit,req.body);
+    const updated=library.update(file,fields);
+    invalidatePages();
+    res.json(updated);
+  });
+  router.post('/upload',(_req,res,next)=>{
+    if(receivingUpload)return res.status(429).json({error:'Another upload is processing. Retry in a moment.'});
+    receivingUpload=true;
+    res.once('close',()=>{receivingUpload=false;});
+    next();
+  },raw({type:()=>true,limit:uploadLimit}),async(req,res)=>{
     const name=req.get('x-tmc-media-name')??'';
     if(name.length>600)throw bad('The asset name is too long.');
     let decoded;
     try{decoded=decodeURIComponent(name);}catch{throw bad('The asset name could not be read.');}
-    return res.status(201).json(await library.upload(req.body,req.get('content-type').split(';')[0].trim().toLowerCase(),decoded));
+    const uploaded=await library.upload(req.body,req.get('content-type').split(';')[0].trim().toLowerCase(),decoded);
+    invalidatePages();
+    return res.status(201).json(uploaded);
   });
   router.get('/index', (_req,res)=>{
     const published=store.published();

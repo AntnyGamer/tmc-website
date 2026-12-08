@@ -5,5 +5,8 @@ themoralcoalition.org {
 www.themoralcoalition.org {
 	@editor path /_manage /_manage/*
 	respond @editor 404
-	reverse_proxy 127.0.0.1:4174
+	reverse_proxy 127.0.0.1:4174 {
+		# Use direct IP only. Omit this header if another proxy is placed in front of Caddy.
+		header_up X-TMC-Geo-Client-IP {http.request.remote.host}
+	}
 }

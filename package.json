@@ -13,10 +13,13 @@
   "dependencies": {
     "@fontsource-variable/ibm-plex-sans": "^5.3.1",
     "@fontsource-variable/instrument-sans": "^5.3.1",
+    "@fontsource-variable/wix-madefor-display": "^5.3.1",
     "@fontsource/gloock": "^5.3.1",
     "cheerio": "^1.2.0",
     "compression": "^1.8.2",
     "express": "^5.3.0",
+    "libphonenumber-js": "1.13.17",
+    "mmdb-lib": "^3.0.5",
     "sharp": "^0.35.6",
     "sortablejs": "^1.15.7",
     "zod": "^4.6.7"

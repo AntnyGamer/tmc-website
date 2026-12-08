@@ -55,8 +55,12 @@ async function request(name, data) {
 async function task(fn) {
   if (state.busy) return;
   state.busy = true;
+  $('page').disabled = true;
   try { await fn(); } catch (error) { setStatus(error.message, true); }
-  finally { state.busy = false; }
+  finally {
+    state.busy = false;
+    $('page').disabled = !state.doc;
+  }
 }
 const option = (label, value = label) => new Option(label, value);
 const button = (label, action) => {

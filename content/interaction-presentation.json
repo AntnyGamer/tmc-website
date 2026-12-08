@@ -1,0 +1,512 @@
+{
+  "home": [
+    {
+      "selector": ".comp-mu4d4f81",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 0,
+      "duration": 1200,
+      "type": "FloatIn",
+      "direction": "bottom"
+    },
+    {
+      "selector": ".comp-mu4d4f9l",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 100,
+      "duration": 1200,
+      "type": "FloatIn",
+      "direction": "bottom"
+    },
+    {
+      "selector": ".comp-mu4d4f9t",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 200,
+      "duration": 1200,
+      "type": "FloatIn",
+      "direction": "bottom"
+    },
+    {
+      "selector": ".comp-mu4d4gsp",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 0,
+      "duration": 1200,
+      "type": "FloatIn",
+      "direction": "bottom"
+    },
+    {
+      "selector": ".comp-mu4d4gsy",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 100,
+      "duration": 1200,
+      "type": "FloatIn",
+      "direction": "bottom"
+    },
+    {
+      "selector": ".comp-mu4d4iia",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 0,
+      "duration": 1200,
+      "type": "FloatIn",
+      "direction": "bottom"
+    },
+    {
+      "selector": ".comp-mu4d4qxi",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 100,
+      "duration": 1200,
+      "type": "FloatIn",
+      "direction": "bottom"
+    },
+    {
+      "selector": ".comp-mu4d4qzz",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 0,
+      "duration": 1200,
+      "type": "SlideIn",
+      "direction": "bottom"
+    },
+    {
+      "selector": ".comp-mu4d4r5t",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 0,
+      "duration": 1200,
+      "type": "SlideIn",
+      "direction": "bottom"
+    },
+    {
+      "selector": ".comp-mu4d4r9n",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 0,
+      "duration": 1200,
+      "type": "SlideIn",
+      "direction": "bottom"
+    },
+    {
+      "selector": ".comp-mu4d4rar",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 0,
+      "duration": 1200,
+      "type": "SlideIn",
+      "direction": "bottom"
+    },
+    {
+      "selector": ".comp-mu4d4ygm",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 0,
+      "duration": 1200,
+      "type": "FloatIn",
+      "direction": "bottom"
+    },
+    {
+      "selector": ".comp-mu8i980s",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 0,
+      "duration": 1200,
+      "type": "FloatIn",
+      "direction": "bottom"
+    },
+    {
+      "selector": ".comp-mug6zefl",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 0,
+      "duration": 1200,
+      "type": "FloatIn",
+      "direction": "bottom"
+    },
+    {
+      "selector": ".comp-mug7bmkc",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 0,
+      "duration": 1000,
+      "type": "BlurIn"
+    },
+    {
+      "selector": ".comp-mug7bmlt",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 0,
+      "duration": 1000,
+      "type": "BlurIn"
+    },
+    {
+      "selector": ".comp-mug7bmnd",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 0,
+      "duration": 1000,
+      "type": "BlurIn"
+    },
+    {
+      "selector": ".comp-mukita92",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 0,
+      "duration": 1000,
+      "type": "BlurIn"
+    },
+    {
+      "selector": ".comp-mukitaia",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 0,
+      "duration": 1000,
+      "type": "BlurIn"
+    },
+    {
+      "selector": ".comp-mukitanp",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 0,
+      "duration": 1000,
+      "type": "BlurIn"
+    },
+    {
+      "selector": ".comp-mukitasw",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 0,
+      "duration": 1000,
+      "type": "BlurIn"
+    },
+    {
+      "selector": ".comp-mukitaxv",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 0,
+      "duration": 1000,
+      "type": "BlurIn"
+    },
+    {
+      "selector": ".comp-mulcrpfs",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 100,
+      "duration": 1200,
+      "type": "FloatIn",
+      "direction": "bottom"
+    },
+    {
+      "selector": ".comp-mx6he8r2kpy0",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 0,
+      "duration": 1200,
+      "type": "FloatIn",
+      "direction": "bottom"
+    }
+  ],
+  "10-moral-points": [
+    {
+      "selector": ".comp-mu4d6b7q",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 0,
+      "duration": 1200,
+      "type": "FloatIn",
+      "direction": "bottom"
+    },
+    {
+      "selector": ".comp-mu4d6b7y",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 100,
+      "duration": 1200,
+      "type": "FloatIn",
+      "direction": "bottom"
+    }
+  ],
+  "event-galleries": [
+    {
+      "selector": ".comp-mwwe14ye",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 0,
+      "duration": 1200,
+      "type": "FloatIn",
+      "direction": "bottom"
+    }
+  ],
+  "events": [
+    {
+      "selector": ".comp-mukl2lff",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 0,
+      "duration": 1200,
+      "type": "FloatIn",
+      "direction": "bottom"
+    },
+    {
+      "selector": ".comp-mulqnkqn2",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 0,
+      "duration": 1200,
+      "type": "FloatIn",
+      "direction": "bottom"
+    },
+    {
+      "selector": ".comp-mulqnkrm",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 100,
+      "duration": 1200,
+      "type": "FloatIn",
+      "direction": "bottom"
+    },
+    {
+      "selector": ".comp-mulqnkrw",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 200,
+      "duration": 1200,
+      "type": "FadeIn"
+    },
+    {
+      "selector": ".comp-mulqnkt4",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 300,
+      "duration": 1200,
+      "type": "FadeIn"
+    },
+    {
+      "selector": ".comp-mulqnktv",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 400,
+      "duration": 1200,
+      "type": "FadeIn"
+    },
+    {
+      "selector": ".comp-mulqp63t5",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 0,
+      "duration": 1200,
+      "type": "FloatIn",
+      "direction": "bottom"
+    },
+    {
+      "selector": ".comp-mx25f23z1",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 100,
+      "duration": 1200,
+      "type": "RevealIn",
+      "direction": "left"
+    }
+  ],
+  "media": [
+    {
+      "selector": ".comp-mulqxy9w",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 0,
+      "duration": 1200,
+      "type": "FloatIn",
+      "direction": "bottom"
+    },
+    {
+      "selector": ".comp-mulqy0u8",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 0,
+      "duration": 1200,
+      "type": "FloatIn",
+      "direction": "bottom"
+    }
+  ],
+  "our-mission": [
+    {
+      "selector": ".comp-mu4d2kez2",
+      "trigger": "viewProgress",
+      "threshold": 0.15,
+      "delay": 0,
+      "duration": 0,
+      "type": "BgReveal"
+    },
+    {
+      "selector": ".comp-mu4d53ri",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 0,
+      "duration": 1200,
+      "type": "FadeIn"
+    },
+    {
+      "selector": ".comp-mu4d53rr",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 100,
+      "duration": 1200,
+      "type": "FadeIn"
+    },
+    {
+      "selector": ".comp-mu4d54wa",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 0,
+      "duration": 1200,
+      "type": "FloatIn",
+      "direction": "bottom"
+    },
+    {
+      "selector": ".comp-mu4d599g",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 0,
+      "duration": 1200,
+      "type": "FloatIn",
+      "direction": "bottom"
+    },
+    {
+      "selector": ".comp-mu4d599m",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 100,
+      "duration": 1200,
+      "type": "FloatIn",
+      "direction": "bottom"
+    },
+    {
+      "selector": ".comp-mu4d5h8n",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 0,
+      "duration": 1200,
+      "type": "FloatIn",
+      "direction": "bottom"
+    },
+    {
+      "selector": ".comp-mu4d5h9i",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 100,
+      "duration": 1200,
+      "type": "FadeIn"
+    },
+    {
+      "selector": ".comp-mu4d5hb6",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 200,
+      "duration": 1200,
+      "type": "FadeIn"
+    },
+    {
+      "selector": ".comp-mu4d5hcm",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 300,
+      "duration": 1200,
+      "type": "FadeIn"
+    }
+  ],
+  "our-team": [
+    {
+      "selector": ".comp-mu4d5m3b",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 0,
+      "duration": 1200,
+      "type": "FloatIn",
+      "direction": "bottom"
+    },
+    {
+      "selector": ".comp-mu4d5m3l",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 100,
+      "duration": 1200,
+      "type": "FloatIn",
+      "direction": "bottom"
+    },
+    {
+      "selector": ".comp-mu4d5rav",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 0,
+      "duration": 1200,
+      "type": "FloatIn",
+      "direction": "bottom"
+    },
+    {
+      "selector": ".comp-mu4d5rb3",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 100,
+      "duration": 1200,
+      "type": "FloatIn",
+      "direction": "bottom"
+    },
+    {
+      "selector": ".comp-mujb6i2g",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 100,
+      "duration": 1200,
+      "type": "FloatIn",
+      "direction": "bottom"
+    },
+    {
+      "selector": ".comp-mujbct1u",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 100,
+      "duration": 1200,
+      "type": "FloatIn",
+      "direction": "bottom"
+    }
+  ],
+  "privacy-policy": [
+    {
+      "selector": ".comp-mu4d6n09",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 0,
+      "duration": 1200,
+      "type": "FadeIn"
+    },
+    {
+      "selector": ".comp-mu4d6n0m",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 200,
+      "duration": 1200,
+      "type": "FadeIn"
+    }
+  ],
+  "terms-conditions": [
+    {
+      "selector": ".comp-mu4d6ozx",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 0,
+      "duration": 1200,
+      "type": "FadeIn"
+    },
+    {
+      "selector": ".comp-mvttatz2",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 200,
+      "duration": 1200,
+      "type": "FadeIn"
+    }
+  ]
+}
