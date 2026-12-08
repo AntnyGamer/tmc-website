@@ -22,11 +22,12 @@ const toJson = JSON.stringify;
 const key = name => './' + name;
 const setStatus = (value, error = false) => { $('status').textContent = value; $('status').classList.toggle('error', error); };
 const withPath = (name, path = state.path) => name + '?path=' + encodeURIComponent(path);
-const change = () => { state.dirty = state.saved !== toJson(state.doc); $('undo').disabled = !state.history.length; $('redo').disabled = !state.redo.length; };
+const change = (serialized = toJson(state.doc)) => { state.dirty = state.saved !== serialized; $('undo').disabled = !state.history.length; $('redo').disabled = !state.redo.length; };
 function edit(mutator) {
   const before = toJson(state.doc);
   mutator();
-  if (before === toJson(state.doc)) return;
+  const after = toJson(state.doc);
+  if (before === after) return;
   state.history.push(before);
   if (state.history.length > 80) state.history.shift();
   state.redo.length = 0;
@@ -256,8 +257,8 @@ function showProperties() {
   $('component-actions').hidden = !node;
   $('parent').disabled = !node?.parentElement.closest('[data-component]');
   $('delete').disabled = !node;
-  $('copy').disabled=$('duplicate').disabled=!node||!state.doc.sections.some(section=>section.id===state.selected||section.blocks.some(block=>block.id===state.selected));
-  $('paste').disabled=!clipboard;
+  $('copy').disabled=$('duplicate').disabled=!node||state.preview||!selectedManaged();
+  $('paste').disabled=!canPaste(clipboard);
   $('block-tools').hidden=!node?.closest('.site-user-section');
   $('block-arrange').hidden=!node||!findBlock(node.dataset.component);
   $('styles-panel').hidden = !node;
@@ -699,37 +700,50 @@ $('new-page-form').addEventListener('submit',event=>{
   });
 });
 function findBlock(id){
-  for(const section of state.doc.sections){
+  for(const section of state.doc?.sections??[]){
     const index=section.blocks.findIndex(block=>block.id===id);
     if(index>=0)return {section,index};
   }
   return null;
 }
 let clipboard;
-function copySelection(){
-  const section=state.doc.sections.find(item=>item.id===state.selected);
-  const found=findBlock(state.selected);
-  if(!section&&!found)return false;
-  const value=structuredClone(section??found.section.blocks[found.index]);
+function selectedManaged(){
+  return state.doc?.sections.find(item=>item.id===state.selected)??findBlock(state.selected)?.section.blocks.find(block=>block.id===state.selected);
+}
+function snapshotSelection(){
+  const selected=selectedManaged();
+  if(!selected||state.preview)return null;
+  const value=structuredClone(selected), section=Array.isArray(value.blocks);
   const ids=section?[value.id,...value.blocks.map(block=>block.id)]:[value.id];
-  clipboard={section:Boolean(section),value,changes:Object.fromEntries(ids.filter(id=>state.doc.changes[id]).map(id=>[id,structuredClone(state.doc.changes[id])]))};
-  $('paste').disabled=false;
+  return {section,value,changes:Object.fromEntries(ids.filter(id=>state.doc.changes[id]).map(id=>[id,structuredClone(state.doc.changes[id])]))};
+}
+function copySelection(){
+  const snapshot=snapshotSelection();
+  if(!snapshot)return false;
+  clipboard=snapshot;
+  $('paste').disabled=!canPaste(clipboard);
   return true;
 }
-function pasteSelection(){
-  if(!clipboard||!state.doc||state.preview)return false;
-  const value=structuredClone(clipboard.value);
+function canPaste(snapshot){
+  if(!snapshot||!state.doc||state.preview)return false;
+  if(Object.keys(state.doc.changes).length+Object.keys(snapshot.changes).length>900)return false;
+  if(snapshot.section)return state.doc.sections.length<60&&sections().length<150;
+  const destination=findBlock(state.selected)?.section??state.doc.sections.find(item=>item.id===state.selected);
+  return Boolean(destination&&destination.blocks.length<50);
+}
+function pasteSelection(snapshot=clipboard){
+  if(!canPaste(snapshot))return false;
+  const value=structuredClone(snapshot.value);
   const found=findBlock(state.selected);
   const destination=found?.section??state.doc.sections.find(item=>item.id===state.selected);
-  if(clipboard.section?state.doc.sections.length>=60:!destination||destination.blocks.length>=50)return false;
   edit(()=>{
     const rekey=item=>{
       const old=item.id;
       item.id='new-'+crypto.randomUUID();
-      if(clipboard.changes[old])state.doc.changes[item.id]=structuredClone(clipboard.changes[old]);
+      if(snapshot.changes[old])state.doc.changes[item.id]=structuredClone(snapshot.changes[old]);
     };
     rekey(value);
-    if(clipboard.section){
+    if(snapshot.section){
       value.blocks.forEach(rekey);
       const order=sections().map(node=>node.dataset.pageSection);
       const selected=nodeFor(state.selected)?.closest('[data-page-section]')?.dataset.pageSection;
@@ -742,20 +756,17 @@ function pasteSelection(){
   return true;
 }
 function duplicateSelection(){
-  const previous=clipboard;
-  if(copySelection())pasteSelection();
-  clipboard=previous;
-  $('paste').disabled=!clipboard;
+  pasteSelection(snapshotSelection());
 }
 $('copy').addEventListener('click',()=>{if(copySelection())setStatus('Copied selection');});
-$('paste').addEventListener('click',pasteSelection);
+$('paste').addEventListener('click',()=>pasteSelection());
 $('duplicate').addEventListener('click',duplicateSelection);
 for(const [id,direction] of [['block-up',-1],['block-down',1]]){
   $(id).addEventListener('click',()=>{
     const found=findBlock(state.selected);
     if(!found)return;
     const {section,index}=found,blocks=section.blocks;
-    if(direction&&!blocks[index+direction])return;
+    if(!blocks[index+direction])return;
     edit(()=>{
       [blocks[index+direction],blocks[index]]=[blocks[index],blocks[index+direction]];
     });
