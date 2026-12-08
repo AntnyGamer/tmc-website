@@ -23,6 +23,7 @@ const look = z.strictObject({
   display: z.enum(['block','flex','grid']).optional(),
   flexDirection: z.enum(['row','row-reverse','column','column-reverse']).optional(),
   columns: z.number().int().min(1).max(8).optional(),
+  translate: z.string().regex(/^-?\d{1,4}px -?\d{1,4}px$/).optional(),
   hidden: z.boolean().optional()
 });
 const link = z.string().max(1800).refine(value => address(value, 'https://www.themoralcoalition.org'));

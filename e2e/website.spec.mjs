@@ -274,3 +274,40 @@ test('create and preview a page, set its menu visibility, and publish through th
  await expect(page.getByRole('navigation',{name:'Site',exact:true}).getByRole('link',{name:'Community links'})).toBeVisible();
  expect(errors).toEqual([]);
 });
+test('visual movement, resizing and independent panels persist in a draft',async({page})=>{
+ await page.setViewportSize({width:1440,height:900});
+ await page.goto('/_manage/');
+ const canvas=page.frameLocator('#canvas');
+ await expect(canvas.locator('main h1')).toBeVisible();
+ for(const [name,panel] of [['Layers','#left-panel'],['Properties','#right-panel']]){
+  await page.getByRole('button',{name,exact:true}).click();
+  await expect(page.locator(panel)).toBeHidden();
+ }
+ await page.locator('#viewport').selectOption('mobile');
+ const heading=canvas.locator('main h1');
+ await heading.click();
+ const move=canvas.getByRole('button',{name:'Move selected component'});
+ await expect(move).toBeVisible();
+ const box=await move.boundingBox();
+ await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
+ await page.mouse.down();
+ await page.mouse.move(box.x+box.width/2+10,box.y+box.height/2,{steps:5});
+ await page.mouse.up();
+ await expect(heading).toHaveCSS('translate','10px');
+ await page.getByRole('button',{name:'Undo',exact:true}).click();
+ await expect(heading).toHaveCSS('translate','none');
+ await page.getByRole('button',{name:'Redo',exact:true}).click();
+ const resize=canvas.getByRole('button',{name:'Resize selected component'});
+ const grip=await resize.boundingBox();
+ await page.mouse.move(grip.x+grip.width/2,grip.y+grip.height/2);
+ await page.mouse.down();
+ await page.mouse.move(grip.x+grip.width/2,grip.y+grip.height/2+16,{steps:5});
+ await page.mouse.up();
+ await page.getByRole('button',{name:'Save draft'}).click();
+ await expect(page.getByRole('status')).toHaveText('Draft saved');
+ const saved=await(await page.request.get('/_manage/draft?path=%2F')).json();
+ expect(Object.values(saved.document.changes).some(c=>c.styles?.mobile?.translate==='10px 0px'&&c.styles.mobile.height)).toBe(true);
+ await page.getByRole('button',{name:'Layers',exact:true}).click();
+ await expect(page.locator('#left-panel')).toBeVisible();
+ await expect(page.locator('#right-panel')).toBeHidden();
+});
