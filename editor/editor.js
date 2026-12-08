@@ -32,7 +32,7 @@ function edit(mutator) {
   state.redo.length = 0;
   change();
   updateCanvas();
-  setStatus('Unsaved changes');
+  setStatus(state.dirty ? 'Unsaved changes' : 'Draft up to date');
 }
 function travel(from, to) {
   if (!from.length) return;
@@ -451,7 +451,7 @@ function bindCanvas() {
   updateCanvas();
 }
 function keyboard(event) {
-  if (event.target.matches('input, textarea, select, [contenteditable]')) return;
+  if (event.target.closest('input, textarea, select, [contenteditable]')) return;
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
     event.preventDefault();
     if (event.shiftKey) travel(state.redo,state.history); else travel(state.history,state.redo);
@@ -548,7 +548,7 @@ $('block-add').addEventListener('click',() => {
   const section=state.doc.sections.find(item => item.id===nodeFor(state.selected)?.closest('.site-user-section')?.dataset.component);
   if (!section) return;
   const type=$('block-type').value, id='new-' + crypto.randomUUID();
-  const asset=assetList.find(item=>!item.archived&&item.kind===type);
+  const asset=assetList.find(item=>!item.archived&&item.kind===type&&item.file===selectedAsset)??assetList.find(item=>!item.archived&&item.kind===type);
   if(['image','video'].includes(type)&&!asset){setStatus('Upload or select an asset in the media library first.',true);return;}
   const block=asset?{id,type,src:asset.path,alt:asset.alt}:
     ['link','button'].includes(type) ? {id,type,text:type==='button'?'New button':'New link',href:'/'} : {id,type,text:type==='heading'?'New heading':'New paragraph'};
