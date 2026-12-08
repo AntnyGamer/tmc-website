@@ -31,7 +31,7 @@ function edit(mutator) {
   state.history.push(before);
   if (state.history.length > 80) state.history.shift();
   state.redo.length = 0;
-  change();
+  change(after);
   updateCanvas();
   setStatus(state.dirty ? 'Unsaved changes' : 'Draft up to date');
 }
@@ -116,7 +116,7 @@ function select(id, scroll = false) {
   showProperties();
   const focused = document.activeElement?.dataset.select;
   showTree();
-  if (focused) document.querySelector('[data-select="' + CSS.escape(focused) + '"]')?.focus({preventScroll:true});
+  if (focused && focused === state.selected) document.querySelector('[data-select="' + CSS.escape(focused) + '"]')?.focus({preventScroll:true});
   for (const control of document.querySelectorAll('[data-select]')) control.setAttribute('aria-pressed', String(control.dataset.select === state.selected));
 }
 function declared(node) {
@@ -708,7 +708,8 @@ function findBlock(id){
 }
 let clipboard;
 function selectedManaged(){
-  return state.doc?.sections.find(item=>item.id===state.selected)??findBlock(state.selected)?.section.blocks.find(block=>block.id===state.selected);
+  const found=findBlock(state.selected);
+  return found?found.section.blocks[found.index]:state.doc?.sections.find(item=>item.id===state.selected);
 }
 function snapshotSelection(){
   const selected=selectedManaged();
