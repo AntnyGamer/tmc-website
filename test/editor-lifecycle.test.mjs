@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
 import { once } from 'node:events';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -146,4 +147,105 @@ test('authenticated page, publication, article and asset lifecycles leave public
     assert.match($('footer').text(),/Shared footer message/);
     assert.equal($('header nav[aria-label="Site"] .managed-menu-sub a[href="/our-mission"]').length,1);
   }
+});
+
+test('shared section copies, uploaded crops and fonts, and custom intake cross the draft and publication boundaries', async t=>{
+  const temporary=await mkdtemp(join(tmpdir(),'tmc-advanced-editor-'));
+  const challenges=[];
+  const website=createWebsite({mode:'production',editorKey,file:join(temporary,'site.sqlite'),
+    delivery:{siteKey:'fixture-only',verify:async(token,_id,action)=>{challenges.push(action);return token==='verified';}},
+    fetcher:async()=>Response.json({items:[]})});
+  const listener=website.app.listen(0,'127.0.0.1');
+  await once(listener,'listening');
+  t.after(async()=>{
+    await new Promise(resolve=>listener.close(resolve));
+    website.store.close();
+    await rm(temporary,{recursive:true,force:true});
+  });
+  const base='http://127.0.0.1:'+listener.address().port;
+  const get=(url,options)=>fetch(base+url,options);
+  const manage=(route,{actor='42',...options}={})=>get('/_manage/'+route,{...options,
+    headers:{Authorization:'Bearer '+editorKey,'X-TMC-Actor':actor,...options.headers}});
+  const post=(route,body)=>manage(route,{method:'POST',body:JSON.stringify(body),headers:{'Content-Type':'application/json'}});
+  const withJson=async(response,status=200)=>{
+    assert.equal(response.status,status,response.status===status?'':await response.clone().text());
+    return response.json();
+  };
+  const key=()=> 'new-'+randomUUID();
+  const first=load(await(await manage('canvas?path=/')).text())('main > section[data-component]').first().attr('data-component');
+  const original=await withJson(await manage('section-source?'+new URLSearchParams({source:'home',component:first})));
+  assert.ok(original.html.includes('data-import-instance'));
+  assert.ok(original.css.includes('data-import-owner'));
+  assert.ok(original.keys.includes(first));
+  const imported={id:key(),title:'Copied section',blocks:[],imported:{source:'home',component:first,count:original.keys.length}};
+  const template={section:true,value:imported,changes:{[imported.id]:{layerName:'Shared copy fixture'}}};
+  const shared=await withJson(await post('templates',template),201);
+  assert.equal((await get('/_manage/templates')).status,404);
+  assert.equal((await withJson(await manage('templates',{actor:'56'})))[0].id,shared.id);
+  const malformed={...template,changes:{'new-unknown':{text:'Outside this template'}}};
+  assert.equal((await post('templates',malformed)).status,400);
+
+  const upload=(body,mediaType,fileName)=>manage('upload',{method:'POST',body,headers:{'Content-Type':mediaType,'X-TMC-Media-Name':fileName}});
+  const font=await readFile(new URL('../node_modules/@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2',import.meta.url));
+  assert.equal((await upload(Buffer.from('not a font'),'font/woff2','invalid.woff2')).status,415);
+  const uploadedFont=await withJson(await upload(font,'font/woff2','example.woff2'),201);
+  assert.equal((await get('/uploads/'+uploadedFont.file)).status,404);
+  const png=await sharp({create:{width:800,height:480,channels:3,background:'#6900a6'}}).png().toBuffer();
+  const image=await withJson(await upload(png,'image/png','example.png'),201);
+  const source='/uploads/'+image.file;
+  const box={x:25,y:25,w:50,h:50,fx:75,fy:30};
+  const crop=await withJson(await post('crop',{source,box}),201);
+  assert.deepEqual([crop.width,crop.height],[400,240]);
+  assert.equal((await post('crop',{source,box:{...box,w:100}})).status,400);
+  assert.equal((await get('/uploads/'+crop.file)).status,404);
+  assert.equal((await post('media-batch',{files:[crop.file,'nonexistent.webp'],archived:true})).status,404);
+  assert.equal((await withJson(await manage('media-library'))).assets.find(item=>item.file===crop.file).archived,false);
+
+  const formId=key(),imageId=key(), email='field-'+randomUUID(), consentText='I agree to the test submission statement.';
+  const section={id:key(),title:'Fixture',blocks:[
+    {id:imageId,type:'image',src:'/uploads/'+crop.file,alt:'Fixture'},
+    {id:formId,type:'form',config:{title:'Fixture intake',destination:'notify',consent:consentText,success:'Fixture received.',
+      fields:[{id:email,type:'email',label:'Reply address',required:true}]}},
+    {id:key(),type:'gallery',images:[{src:source,alt:'Full image'}],display:{mode:'carousel',viewer:'lightbox',gap:12,ratio:'4 / 3',interval:0}},
+    {id:key(),type:'popup',config:{title:'Fixture popup',text:'Fixture copy',button:'Open details',trigger:'click',threshold:5}}
+  ]};
+  section.groups=[{id:key(),members:[imageId,formId]}];
+  const page=await withJson(await manage('draft?path=/our-mission'));
+  const settings=await withJson(await manage('site-settings'));
+  const siteSettings={headings:'/uploads/'+uploadedFont.file,stickyHeader:true,typography:{heading:{weight:700}},
+    headerLayout:{layout:'row',mobile:'stack',align:'space-between',width:1200,padding:12,gap:10,blocks:[{type:'menu',align:'start'}]}};
+  const global=await withJson(await post('site-settings',{version:settings.version,settings:siteSettings}));
+  const saved=await withJson(await post('draft',{path:'/our-mission',version:page.version,document:{...page.document,sections:[imported,section],
+    changes:{[imageId]:{crop:{source,box},styles:{desktop:{objectPosition:'75% 30%'}}}}}}));
+  const request={key:randomUUID(),route:'/our-mission',id:formId,values:{[email]:'person@example.test'},consent:true,website:'',captcha:'verified'};
+  const send=(data=request,origin=publicOrigin)=>get('/submit/custom',{method:'POST',body:JSON.stringify(data),
+    headers:{'Content-Type':'application/json',Origin:origin}});
+  assert.equal((await send()).status,404);
+  const stageHtml=await(await get('/our-mission')).text();
+  assert.doesNotMatch(stageHtml,/blocks\.js|data-managed-form|data-import-instance|data-managed-sticky/);
+  const revision=await withJson(await post('publish',{path:'/our-mission',version:saved.version,revision:page.revision}));
+  await withJson(await post('site-settings',{version:global.version,revision:revision.id}));
+  const published=load(await(await get('/our-mission')).text());
+  assert.equal(published('[data-import-instance] [data-component]').length,original.keys.length-1);
+  assert.equal(new Set(published('[id]').toArray().map(node=>node.attribs.id)).size,published('[id]').length);
+  assert.equal(published('header[data-managed-sticky] nav').length,1);
+  assert.equal(published('script[src="/blocks.js"]').length,1);
+  assert.equal(published('script[src="/_manage/editor.js"]').length,0);
+  assert.equal(published('[data-managed-form="new-unknown"]').length,0);
+  assert.equal((await get('/uploads/'+uploadedFont.file)).headers.get('content-type'),'font/woff2');
+  assert.equal((await get('/uploads/'+crop.file)).status,200);
+  assert.equal((await post('media-batch',{files:[crop.file],archived:true})).status,409);
+  assert.equal((await send({...request,consent:false})).status,400);
+  assert.equal((await send({...request,values:{[email]:'not-an-email'}})).status,400);
+  assert.equal((await send(request,'https://other.example')).status,403);
+  assert.equal((await send({...request,captcha:'invalid'})).status,400);
+  await withJson(await send(),202);
+  await withJson(await send(),202);
+  assert.deepEqual(challenges,['custom_form','custom_form']);
+  assert.equal((await get('/_manage/form-inbox')).status,404);
+  const [entry]=await withJson(await manage('form-inbox',{actor:'56'}));
+  assert.equal(entry.consent,consentText);
+  assert.equal(entry.answers[0].value,'person@example.test');
+  assert.equal(website.store.pendingContact(Date.now()).length,1);
+  assert.doesNotMatch(await(await get('/our-mission')).text(),/person@example\.test/);
 });

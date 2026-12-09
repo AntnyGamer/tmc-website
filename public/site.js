@@ -80,12 +80,12 @@ const showPhoto = anchor => {
   const photo = anchor.querySelector('img');
   activePhoto.querySelector('img').src = anchor.href;
   activePhoto.querySelector('img').alt = photo.alt;
-  const album = photoPanel.querySelector('h2').textContent;
+  const album = photoPanel.querySelector('h2')?.textContent;
   const position = (photoIndex + 1) + ' / ' + photoPanel.querySelectorAll('[data-gallery-photo]').length;
   activePhoto.setAttribute('aria-label', album + ' photo viewer');
   activePhoto.querySelector('[data-caption]').textContent = [album, position, anchor.dataset.caption].filter(Boolean).join(' · ');
   const description = activePhoto.querySelector('[data-description]');
-  description.textContent = anchor.dataset.description;
+  description.textContent = anchor.dataset.description || '';
   description.hidden = !description.textContent;
 };
 function movePhoto(increment) {
@@ -162,7 +162,9 @@ if (fallbackMenu) {
   fallbackMenu.replaceWith(replacement);
 }
 
-for (const faq of document.querySelectorAll('[data-faq]')) {
+function initializeFaq() {
+ for (const faq of document.querySelectorAll('[data-faq]:not([data-faq-ready])')) {
+  faq.dataset.faqReady='';
   const categories = [...faq.querySelectorAll('[data-faq-category]')];
   const controls = button => document.getElementById(button.getAttribute('aria-controls'));
   function open(question, expanded) {
@@ -188,10 +190,13 @@ for (const faq of document.querySelectorAll('[data-faq]')) {
       button.closest('.faq-questions').querySelectorAll('[aria-expanded]').forEach(question => open(question, question === button && !expanded));
     }
   });
+ }
 }
+initializeFaq();
+if(document.body.matches('[data-canvas]'))document.addEventListener('tmc:canvas-update',initializeFaq);
 
 document.addEventListener('keydown', event => {
-  const carousel = event.target.closest('[data-carousel], [data-gallery]');
+  const carousel = event.target.closest('[data-carousel], [data-gallery]:not([data-managed-gallery])');
   if (!carousel || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
   event.preventDefault();
   shift(carousel, event.key === 'ArrowLeft' ? -1 : 1);
@@ -200,16 +205,17 @@ document.addEventListener('keydown', event => {
 document.addEventListener('click', event => {
   const menu = event.target.closest('.tmc-menu-toggle');
   if (menu) document.getElementById(menu.getAttribute('aria-controls')).showModal();
-  const contactLink = event.target.closest('#comp-mulqnkrw, #comp-mulqnktv');
+  const contactLink = event.target.closest('#comp-mulqnkrw, #comp-mulqnktv, [data-import-original-id="comp-mulqnkrw"], [data-import-original-id="comp-mulqnktv"]');
   if (contactLink) {
-    const inquiry = document.querySelector('[data-contact] [name=inquiry]');
+    const inquiry = contactLink.closest('[data-import-instance]')?.querySelector('[data-contact] [name=inquiry]') ??
+      document.querySelector('[data-contact] [name=inquiry]');
     if (inquiry) {
       event.preventDefault();
-      inquiry.value = contactLink.id === 'comp-mulqnkrw' ? 'Volunteer' : 'Partnership';
+      inquiry.value = (contactLink.dataset.importOriginalId??contactLink.id) === 'comp-mulqnkrw' ? 'Volunteer' : 'Partnership';
       inquiry.closest('form').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
     }
   }
-  const details = event.target.closest('a[href^="#tmc-event-details-"]');
+  const details = event.target.closest('a[href^="#tmc-event-details-"],[data-import-instance] a[href*="-tmc-event-details-"]');
   if (details) {
     const dialog = document.getElementById(details.hash.slice(1));
     if (dialog instanceof HTMLDialogElement) {
@@ -252,7 +258,7 @@ document.addEventListener('click', event => {
       });
       document.body.append(activePhoto);
     }
-    for (const button of activePhoto.querySelectorAll('[data-previous],[data-next]')) button.hidden = !photoPanel.querySelector('[data-step]');
+    for (const button of activePhoto.querySelectorAll('[data-previous],[data-next]')) button.hidden = !photoPanel.querySelector('[data-step]') && (!photoPanel.hasAttribute('data-managed-gallery') || photoPanel.querySelectorAll('[data-gallery-photo]').length<2);
     showPhoto(photo);
     activePhoto.showModal();
   }
@@ -299,8 +305,7 @@ function turnstileScript() {
   });
   return captchaScript;
 }
-const app = document.querySelector('[data-application]');
-if (app) {
+for (const app of document.querySelectorAll('form[data-application]')) {
   const birthday = app.elements.birthdate;
   const minor = app.querySelector('[data-minor]');
   birthday.max = now;

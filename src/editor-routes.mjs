@@ -1,13 +1,13 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { Router,raw,static as serveStatic } from 'express';
 import { z } from 'zod';
-import { documentSchema, emptyDocument } from './document.mjs';
+import { cropRequest, documentSchema, emptyDocument, templateSchema } from './document.mjs';
 import { pageEvents } from './events.mjs';
 import { commitPage,descriptor,newPageId,pageCatalogue,pageRecord,pageSettingsSchema,reservePage } from './pages.mjs';
-import { siteSettingsId,siteSettingsSchema } from './site-settings.mjs';
+import { siteSettingsId,siteSettingsSchema,validateSiteAssets } from './site-settings.mjs';
 import { uploadLimit } from './media-library.mjs';
-import { buildPage, media, seed } from './render.mjs';
+import { buildPage, importPreview, media, seed } from './render.mjs';
 
 const file = path => fileURLToPath(new URL('../' + path, import.meta.url));
 const equals = (left, right) => timingSafeEqual(createHash('sha256').update(left).digest(), createHash('sha256').update(right).digest());
@@ -18,6 +18,8 @@ const restore = z.strictObject({ version, revision: version });
 const discard = z.strictObject({ path: z.string(), version });
 const create = z.strictObject({ page: pageSettingsSchema, from:z.string().max(180).optional() });
 const mediaEdit=z.strictObject({file:z.string(),name:z.string().min(1).max(120),alt:z.string().max(350),archived:z.boolean()});
+const mediaBatch=z.strictObject({files:z.array(z.string().max(80)).min(1).max(100)
+  .refine(files=>new Set(files).size===files.length),archived:z.boolean()});
 const settingsDraft=z.strictObject({version,settings:siteSettingsSchema});
 const settingsPublish=z.strictObject({version,revision:version});
 const bad = message => Object.assign(Error(message), { status: 400 });
@@ -40,7 +42,7 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
       req.socket.remoteAddress === '127.0.0.1' && !req.get('x-forwarded-for')) {
       req.siteActor = 'local-preview';
     } else return res.sendStatus(404);
-    if (req.method === 'POST' && ((req.path==='/upload'?!req.is(['image/png','image/jpeg','image/webp','image/avif','video/mp4']):!req.is('application/json')) || req.get('sec-fetch-site') === 'cross-site' ||
+    if (req.method === 'POST' && ((req.path==='/upload'?!req.is(['image/png','image/jpeg','image/webp','image/avif','video/mp4','font/woff2']):!req.is('application/json')) || req.get('sec-fetch-site') === 'cross-site' ||
       (!authenticated && req.get('origin') !== req.protocol + '://' + req.get('host')))) return res.sendStatus(403);
     res.set('X-Frame-Options', 'SAMEORIGIN');
     res.set('Content-Security-Policy', "default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self'; style-src 'self'; frame-ancestors 'self'; form-action 'none'; img-src 'self' data:; frame-src 'self'");
@@ -68,6 +70,7 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
   router.get('/ready', (_req,res)=>res.sendStatus(204));
   router.get('/', (_req, res) => res.sendFile('index.html', { root: file('editor/') }));
   router.get('/editor.js', (_req, res) => res.sendFile('editor.js', { root: file('editor/') }));
+  router.get('/components.js', (_req,res)=>res.sendFile('components.js',{root:file('editor/')}));
   router.get('/editor.css', (_req, res) => res.sendFile('editor.css', { root: file('editor/') }));
   router.get('/sortable.js', (_req, res) => res.sendFile('Sortable.min.js', { root: file('node_modules/sortablejs/') }));
   router.use('/assets/media', serveStatic(file('public/media/'), { index:false, redirect:false, fallthrough:false }));
@@ -84,6 +87,29 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
     const updated=library.update(file,fields);
     invalidatePages();
     res.json(updated);
+  });
+  router.post('/media-batch',(req,res)=>{
+    const {files,archived}=parse(mediaBatch,req.body);
+    store.updateMediaBatch(files,archived);
+    invalidatePages();
+    res.json({count:files.length});
+  });
+  router.post('/crop',async(req,res)=>{
+    const {source,box}=parse(cropRequest,req.body);
+    const asset=await library.crop(source,box);
+    invalidatePages();
+    res.status(201).json(asset);
+  });
+  router.get('/templates',(_req,res)=>res.json(store.templates()));
+  router.post('/templates',(req,res)=>{
+    if (Object.hasOwn(req.body??{},'remove')) {
+      const {remove}=parse(z.strictObject({remove:z.uuid()}),req.body);
+      if(!store.removeTemplate(remove))return res.sendStatus(404);
+      return res.json({removed:true});
+    }
+    const template=parse(templateSchema,req.body);
+    valid(findPage('/'),{...emptyDocument(),sections:[template.value],changes:template.changes});
+    res.status(201).json({id:store.saveTemplate(randomUUID(),template,req.siteActor)});
   });
   router.post('/upload',(_req,res,next)=>{
     if(receivingUpload)return res.status(429).json({error:'Another upload is processing. Retry in a moment.'});
@@ -166,10 +192,15 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
   router.post('/site-settings',(req,res)=>{
     if(Object.hasOwn(req.body??{},'settings')){
       const payload=parse(settingsDraft,req.body);
+      try{validateSiteAssets(payload.settings,library);}catch(error){throw bad(error.message);}
       return res.json(store.save(siteSettingsId,payload.version,payload.settings,req.siteActor));
     }
     const payload=parse(settingsPublish,req.body);
     res.json(store.publish(siteSettingsId,payload.revision,payload.version,req.siteActor));
+  });
+  router.get('/form-inbox',(req,res)=>{
+    const {before}=parse(z.strictObject({before:z.string().max(90).optional()}),req.query);
+    res.json(store.formInbox(before));
   });
   router.get('/history', (_req, res) => res.json(store.revisions()));
   router.post('/restore', (req, res) => {
@@ -177,13 +208,23 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
     return res.json(store.restore(payload.revision, payload.version, req.siteActor));
   });
   router.get('/export', (_req, res) => res.attachment('tmc-website-content.json').json(store.export()));
+  router.get('/section-source', async (req,res)=>{
+    const {source,component}=parse(z.strictObject({source:z.string(),component:z.string()}),req.query);
+    const page=findPage('/');
+    try{
+      res.json(importPreview(page,source,component,{library,canvasBase:req.portal?'/api/website/assets':'',mode:'preview',
+        ...(source==='events'?pageEvents(await getEvents()):{})}));
+    }catch(error){throw bad(error.message);}
+  });
   router.get('/canvas', async (req, res) => {
     const page = findPage(req.query.path);
-    const events = page.path === '/events' ? pageEvents(await getEvents()) : {};
+    const document=req.query.base==='true'?null:store.draft(page.id).document;
+    const events = page.path === '/events' || document?.sections.some(section=>section.imported?.source==='events') ?
+      pageEvents(await getEvents()) : {};
     res.set('Content-Security-Policy', "default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'self'; form-action 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://portal.themoralcoalition.org; media-src 'self'; frame-src https://www.youtube-nocookie.com");
     res.type('html').send(buildPage(page, {
-      document: req.query.base === 'true' ? null : store.draft(page.id).document, canvas: true, interactive: req.query.interactive === 'true',
-      catalogue:pageCatalogue(seed,store.published().documents),siteSettings:store.published().documents[siteSettingsId],library,canvasBase: req.portal ? '/api/website/assets' : '', noindex: true, mode: 'preview', ...events
+      document, canvas: true, interactive: req.query.interactive === 'true',
+      catalogue:pageCatalogue(seed,store.published().documents),siteSettings:store.draft(siteSettingsId).document??store.published().documents[siteSettingsId],library,canvasBase: req.portal ? '/api/website/assets' : '', noindex: true, mode: 'preview', ...events
     }));
   });
   router.use((_req, res) => res.sendStatus(404));

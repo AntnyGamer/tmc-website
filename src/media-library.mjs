@@ -1,13 +1,14 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { statSync } from 'node:fs';
-import { mkdir, unlink, link, writeFile, stat } from 'node:fs/promises';
+import { mkdir, readFile, unlink, link, writeFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import sharp from 'sharp';
+import {validateFont} from './fonts.mjs';
 
 const exec=promisify(execFile);
-const uploadName=/^[a-f0-9]{64}\.(?:webp|mp4)$/;
+const uploadName=/^[a-f0-9]{64}\.(?:webp|mp4|woff2)$/;
 const derivative=/^([a-f0-9]{64})\.(360|720|1440)\.webp$/;
 const images=new Map([['image/png','png'],['image/jpeg','jpeg'],['image/webp','webp'],['image/avif','heif']]);
 const limit=22*1024*1024;
@@ -72,10 +73,14 @@ export function mediaLibrary(directory,store,manifest,generated){
       const item=path?.startsWith('/uploads/')&&record(path.slice(9));
       return item?.kind==='video'&&!item.archived;
     },
+    isFont(path){
+      const item=path?.startsWith('/uploads/')&&record(path.slice(9));
+      return item?.kind==='font'&&!item.archived;
+    },
     async upload(bytes,kind,name) {
       if(!directory)throw fail('Uploads are unavailable in this environment.',503);
       if(!Buffer.isBuffer(bytes)||bytes.length===0||bytes.length>limit)throw fail('Choose a supported file under 22 MB.',413);
-      if(!images.has(kind)&&kind!=='video/mp4')throw fail('Use JPEG, PNG, WebP, AVIF, or MP4.',415);
+      if(!images.has(kind)&&!['video/mp4','font/woff2'].includes(kind))throw fail('Use JPEG, PNG, WebP, AVIF, MP4, or WOFF2.',415);
       if(busy)throw fail('Another upload is processing. Retry in a moment.',429);
       busy=true;
       let temporary;
@@ -83,11 +88,15 @@ export function mediaLibrary(directory,store,manifest,generated){
         await mkdir(directory,{recursive:true,mode:0o700});
         const hash=createHash('sha256').update(bytes).digest('hex');
         const video=kind==='video/mp4';
-        const file=hash+(video?'.mp4':'.webp');
+        const font=kind==='font/woff2';
+        const file=hash+(font?'.woff2':video?'.mp4':'.webp');
         const existing=store.mediaItem(file);
         if(existing&&!existing.archived)return existing;
         let output=bytes, width, height, sizes=[];
-        if(video){
+        if(font){
+          await validateFont(bytes).catch(error=>{throw fail(error.message,415);});
+          width=height=0;
+        }else if(video){
           if(bytes.length<32||bytes.toString('ascii',4,8)!=='ftyp')throw fail('The video is not a valid MP4.',415);
           temporary=join(directory,'.'+randomUUID()+'.mp4');
           await writeFile(temporary,bytes,{mode:0o600,flag:'wx'});
@@ -116,10 +125,26 @@ export function mediaLibrary(directory,store,manifest,generated){
           } catch(error){throw error.status?error:fail('The image could not be decoded safely.',415);}
         }
         await put(directory,file,output);
-        return store.saveMedia({file,name:displayName(name),kind:video?'video':'image',width,height,sizes,bytes:(await stat(join(directory,file))).size,alt:''});
+        return store.saveMedia({file,name:displayName(name),kind:font?'font':video?'video':'image',width,height,sizes,bytes:(await stat(join(directory,file))).size,alt:''});
       }finally{
         try{if(temporary)await unlink(temporary).catch(()=>{});}finally{busy=false;}
       }
+    },
+    async crop(source,box){
+      if(!directory)throw fail('Cropped uploads are unavailable in this environment.',503);
+      if(!this.isImage(source))throw fail('Select an available image.',404);
+      if(source.endsWith('.svg')||source.endsWith('.gif'))throw fail('Cropping is available for still bitmap images.',415);
+      const name=source.split('/').at(-1);
+      const file=source.startsWith('/uploads/')?join(directory,name):new URL('../public/media/'+encodeURIComponent(name),import.meta.url);
+      try{
+        const input=await readFile(file);
+        const {data,info}=await sharp(input,{limitInputPixels:32_000_000}).autoOrient().raw().toBuffer({resolveWithObject:true});
+        const left=Math.floor(info.width*box.x/100),top=Math.floor(info.height*box.y/100);
+        const width=Math.max(1,Math.floor(info.width*(box.x+box.w)/100)-left);
+        const height=Math.max(1,Math.floor(info.height*(box.y+box.h)/100)-top);
+        const bytes=await sharp(data,{raw:info}).extract({left,top,width,height}).webp({quality:91}).toBuffer();
+        return await this.upload(bytes,'image/webp','Crop of '+(record(name)?.name??name));
+      }catch(error){throw error.status?error:fail('The image could not be cropped.',415);}
     },
     update(file, properties) {
       if(!uploadName.test(file)||!record(file))throw fail('Uploaded asset not found.',404);

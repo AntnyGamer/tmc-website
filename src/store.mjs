@@ -12,6 +12,7 @@ export function contentStore(file) {
     'CREATE TABLE IF NOT EXISTS submission (id TEXT PRIMARY KEY, kind TEXT NOT NULL, received_at TEXT NOT NULL, data TEXT NOT NULL);' +
     'CREATE TABLE IF NOT EXISTS contact_delivery (id TEXT PRIMARY KEY REFERENCES submission(id), attempts INTEGER NOT NULL DEFAULT 0, retry_at INTEGER NOT NULL DEFAULT 0, notified_at INTEGER);' +
     'CREATE TABLE IF NOT EXISTS uploaded_media (file TEXT PRIMARY KEY,name TEXT NOT NULL,kind TEXT NOT NULL,width INTEGER NOT NULL,height INTEGER NOT NULL,sizes TEXT NOT NULL,bytes INTEGER NOT NULL,alt TEXT NOT NULL,archived INTEGER NOT NULL DEFAULT 0);' +
+    'CREATE TABLE IF NOT EXISTS section_template (id TEXT PRIMARY KEY, actor TEXT NOT NULL, saved_at TEXT NOT NULL, data TEXT NOT NULL);' +
     'CREATE TABLE IF NOT EXISTS analytics_event (id TEXT PRIMARY KEY, expires INTEGER NOT NULL);' +
     'CREATE INDEX IF NOT EXISTS analytics_event_expires ON analytics_event(expires);' +
     'INSERT OR IGNORE INTO publication (id,revision_id) VALUES(1,NULL);');
@@ -54,13 +55,38 @@ export function contentStore(file) {
       db.prepare('UPDATE uploaded_media SET name=?,alt=?,archived=? WHERE file=?').run(name,alt,archived?1:0,file);
       return this.mediaItem(file);
     },
+    updateMediaBatch(files, archived) {
+      return transactional(()=>{
+        const update=db.prepare('UPDATE uploaded_media SET archived=? WHERE file=?');
+        for (const file of files) {
+          if (!this.mediaItem(file)) throw Object.assign(Error('An uploaded asset was not found.'),{status:404});
+          if (archived && this.usesMedia(file)) throw Object.assign(Error('An asset is used in a template, draft or retained publication.'),{status:409});
+          update.run(archived?1:0,file);
+        }
+      });
+    },
+    templates() {
+      return db.prepare('SELECT id,data FROM section_template ORDER BY saved_at DESC').all()
+        .map(({id,data})=>({id,...JSON.parse(data)}));
+    },
+    saveTemplate(id, template, actor) {
+      return transactional(()=>{
+        if(db.prepare('SELECT count(*) AS total FROM section_template').get().total>=40) {
+          throw Object.assign(Error('The shared library already has 40 templates.'),{status:409});
+        }
+        db.prepare('INSERT INTO section_template(id,actor,saved_at,data) VALUES(?,?,?,?)').run(id,actor,iso(),JSON.stringify(template));
+        return id;
+      });
+    },
+    removeTemplate(id) { return db.prepare('DELETE FROM section_template WHERE id=?').run(id).changes===1; },
     usesMedia(file) {
       const sizes=this.mediaItem(file)?.sizes??[];
       const filenames=[file,...sizes.map(([name])=>name)];
-      const used=db.prepare('SELECT 1 FROM draft WHERE instr(data,?)>0 UNION ALL SELECT 1 FROM revision WHERE instr(data,?)>0 LIMIT 1');
+      const used=db.prepare('SELECT 1 FROM draft WHERE instr(data,?)>0 UNION ALL SELECT 1 FROM revision WHERE instr(data,?)>0 '+
+        'UNION ALL SELECT 1 FROM section_template WHERE instr(data,?)>0 LIMIT 1');
       return filenames.some(name=>{
         const path=JSON.stringify('/uploads/'+name);
-        return Boolean(used.get(path,path));
+        return Boolean(used.get(path,path,path));
       });
     },
     published() {
@@ -120,21 +146,26 @@ export function contentStore(file) {
       return transactional(() => {
         const added=db.prepare('INSERT OR IGNORE INTO submission (id,kind,received_at,data) VALUES(?,?,?,?)')
           .run(id,kind,iso(),JSON.stringify(payload)).changes===1;
-        if(added && kind==='contact') db.prepare('INSERT INTO contact_delivery(id) VALUES(?)').run(id);
+        if(added && ['contact','custom-notify'].includes(kind)) db.prepare('INSERT INTO contact_delivery(id) VALUES(?)').run(id);
         return added;
       });
+    },
+    formInbox(before='9999',limit=20) {
+      return db.prepare("SELECT id, received_at, data FROM submission WHERE kind IN ('custom-inbox','custom-notify','custom-preview') "+
+        'AND received_at||id<? ORDER BY received_at DESC,id DESC LIMIT ?').all(before,limit)
+        .map(({id,received_at,data})=>({id,receivedAt:received_at,...JSON.parse(data)}));
     },
     hasSubmission(id) { return Boolean(db.prepare('SELECT 1 FROM submission WHERE id=?').get(id)); },
     pendingContact(now) {
       // Keep automatic retries inside Resend's 24-hour idempotency window.
       const earliest = new Date(now - 23 * 60 * 60_000).toISOString();
-      return db.prepare('SELECT s.id,s.data,j.attempts FROM contact_delivery j JOIN submission s USING(id) ' +
+      return db.prepare('SELECT s.id,s.kind,s.data,j.attempts FROM contact_delivery j JOIN submission s USING(id) ' +
         'WHERE j.notified_at IS NULL AND j.attempts<10 AND j.retry_at<=? AND s.received_at>? ' +
         'ORDER BY j.retry_at LIMIT 10').all(now,earliest);
     },
     completeContact(id,now) { db.prepare('UPDATE contact_delivery SET notified_at=? WHERE id=?').run(now,id); },
     retryContact(id,when) { db.prepare('UPDATE contact_delivery SET attempts=attempts+1,retry_at=? WHERE id=?').run(when,id); },
-    export() { return { publication:this.published(),drafts:drafts.all(),revisions:db.prepare('SELECT * FROM revision').all(),media:this.mediaList() }; },
+    export() { return { publication:this.published(),drafts:drafts.all(),revisions:db.prepare('SELECT * FROM revision').all(),media:this.mediaList(),templates:this.templates() }; },
     close() { db.close(); }
   };
 }

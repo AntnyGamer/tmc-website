@@ -7,59 +7,120 @@
   <link rel="icon" type="image/png" href="./assets/media/341bf8_5da41766a9864e7c8802bc6522c5ac0f~mv2.png">
   <link rel="stylesheet" href="./editor.css">
   <script src="./sortable.js" defer></script>
-  <script src="./editor.js" defer></script>
+  <script src="./editor.js" type="module"></script>
 </head>
 <body>
   <header>
     <div class="heading"><h1>Website Editor</h1><p id="status" role="status" aria-live="polite">Loading pages…</p></div>
     <div class="toolbar" aria-label="Editor toolbar">
-      <div class="toolbar-group page-group"><label>Page <select id="page" disabled></select></label></div><div class="toolbar-group viewport-group">
-      <label>Viewport <select id="viewport"><option value="desktop">Desktop</option><option value="tablet">Tablet</option><option value="mobile">Mobile</option></select></label>
-      <label>Width <input id="viewport-width" type="number" min="320" max="1920" step="1" value="1440" inputmode="numeric"></label></div><div class="toolbar-group history-group">
-      <button type="button" id="undo" aria-label="Undo" title="Undo (Ctrl+Z)">↶</button>
-      <button type="button" id="redo" aria-label="Redo" title="Redo (Ctrl+Shift+Z)">↷</button></div><div class="toolbar-group publish-group">
-      <button type="button" id="preview" aria-pressed="false">Preview</button>
-      <button type="button" id="save">Save draft</button>
-      <button type="button" id="publish" class="primary">Publish</button></div>
+      <div class="toolbar-group page-group"><label>Page <select id="page" disabled></select></label></div>
+      <div class="toolbar-group viewport-group">
+        <label>Viewport <select id="viewport"><option value="desktop">Desktop</option><option value="tablet">Tablet</option><option value="mobile">Mobile</option></select></label>
+        <label>Width <input id="viewport-width" type="number" min="320" max="1920" step="1" value="1440" inputmode="numeric"></label>
+        <label>Zoom <select id="zoom"><option value="fit">Fit</option><option value="1">100%</option><option value=".75">75%</option><option value=".5">50%</option><option value=".25">25%</option></select></label>
+      </div>
+      <div class="toolbar-group history-group">
+        <button type="button" id="undo" aria-label="Undo" title="Undo (Ctrl+Z)">↶</button>
+        <button type="button" id="redo" aria-label="Redo" title="Redo (Ctrl+Shift+Z)">↷</button>
+      </div>
+      <div class="toolbar-group publish-group">
+        <button type="button" id="preview" aria-pressed="false">Preview</button>
+        <button type="button" id="save">Save draft</button>
+        <button type="button" id="publish" class="primary">Publish</button>
+      </div>
     </div>
   </header>
   <main class="workspace">
-    <div class="panel-heading left-heading"><span>Layers</span><button type="button" id="toggle-left" aria-controls="left-panel" aria-expanded="true" aria-label="Layers" title="Toggle Layers"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button></div>
-    <aside id="left-panel" aria-label="Page structure">
-      <details open>
-        <summary>Page structure</summary><p class="panel-help">Choose a section, then select an element to edit.</p><div class="layer-label">Sections</div>
-        <div class="inline actions"><button type="button" id="section-add">+ Add section</button></div>
+    <div class="panel-heading left-heading"><span id="tool-heading">Layers</span><button type="button" id="toggle-left" aria-controls="left-panel" aria-expanded="true" aria-label="Layers" title="Collapse or expand left panel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button></div>
+    <nav class="tool-rail" aria-label="Editor tools">
+      <button type="button" data-tool="layers" aria-label="Layer list" title="Layers" aria-controls="tool-layers" aria-pressed="true"><span aria-hidden="true">▤</span>Layers</button>
+      <button type="button" data-tool="pages" aria-controls="tool-pages" aria-pressed="false" title="Pages and articles"><span aria-hidden="true">▧</span>Pages</button>
+      <button type="button" data-tool="insert" aria-controls="tool-insert" aria-pressed="false" title="Add elements"><span aria-hidden="true">＋</span>Insert</button>
+      <button type="button" id="media-open" title="Media library"><span aria-hidden="true">◫</span>Media</button>
+      <button type="button" id="global-open" title="Site appearance"><span aria-hidden="true">◈</span>Design</button>
+      <button type="button" data-tool="history" aria-controls="tool-history" aria-pressed="false" title="Publishing history"><span aria-hidden="true">◷</span>History</button>
+    </nav>
+    <aside id="left-panel" aria-label="Workspace tools">
+      <div id="tool-layers" class="tool-pane">
+        <label class="layer-search">Find a layer <input id="layer-search" type="search" placeholder="Filter by name or type"></label>
+        <div class="layer-label">Sections <button type="button" id="section-add" title="Add a blank section">+ Add section</button></div>
         <ol id="sections" aria-label="Sections"></ol>
-        <div class="inline actions"><button type="button" id="move-up">Move up</button><button type="button" id="move-down">Move down</button></div>
+        <div class="inline actions section-order"><button type="button" id="move-up">Move up</button><button type="button" id="move-down">Move down</button></div>
+        <label class="inline"><input type="checkbox" id="select-multiple"> Select multiple layers</label>
         <div class="layer-label" id="component-label">Elements</div><div id="layers" class="layers" aria-label="Components"></div>
-      </details>
-      <details><summary>Pages and articles</summary>
+      </div>
+      <div id="tool-pages" class="tool-pane" hidden>
         <div class="actions">
           <div class="inline"><button type="button" id="page-create">New page</button><button type="button" id="post-create">New article</button></div>
           <button type="button" id="page-duplicate">Duplicate current page</button>
-          <button type="button" id="media-open">Media library</button>
-          <button type="button" id="global-open">Site appearance</button>
+          <label>Find a page <input id="page-search" type="search" placeholder="Search pages and posts"></label>
+          <div id="page-results" class="page-results"></div>
         </div>
-      </details>
-      <details><summary>Publishing history</summary><div class="actions"><button id="history-refresh" type="button">Refresh history</button><ul id="history"></ul></div></details>
-      <details><summary>Content tools</summary><div class="actions"><button id="discard" type="button">Discard draft</button> <a href="./export">Export content</a></div></details>
+      </div>
+      <div id="tool-insert" class="tool-pane" hidden>
+        <div class="actions">
+          <div id="block-tools"><label>Element <select id="block-type" aria-label="Element"><option value="heading">Heading</option><option value="paragraph">Paragraph</option><option value="link">Link</option><option value="button">Button</option><option value="image">Image</option><option value="video">Video</option><option value="list">List</option><option value="gallery">Gallery</option><option value="popup">Popup</option><option value="form">Form</option><option value="divider">Divider</option><option value="spacer">Spacer</option></select></label><button type="button" id="block-add">Add element</button></div>
+          <label>Section template <select id="template"><option value="hero">Hero and action</option><option value="features">Feature list</option><option value="contact">Contact and action</option><optgroup label="Shared with administrators" id="saved-templates"></optgroup><optgroup label="Previously saved in this browser" id="legacy-templates"></optgroup></select></label>
+          <div class="inline"><button type="button" id="template-add">Insert section</button><button type="button" id="template-save" disabled>Save selected section</button></div>
+          <button type="button" id="paste-section" disabled>Paste copied section</button>
+          <button type="button" id="template-remove" hidden>Remove saved template</button>
+          <p id="insert-target" class="muted"></p>
+        </div>
+      </div>
+      <div id="tool-history" class="tool-pane" hidden>
+        <div class="actions"><button id="form-inbox-open" type="button">Form submissions</button><button id="history-refresh" type="button">Refresh history</button><ul id="history"></ul></div>
+        <details><summary>Draft tools</summary><div class="actions"><button id="discard" type="button">Discard draft</button><a href="./export">Export content</a></div></details>
+      </div>
     </aside>
     <div class="stage" id="stage">
-      <div id="canvas-holder" class="canvas-holder" data-view="desktop"><iframe id="canvas" title="Website canvas" sandbox="allow-same-origin allow-scripts"></iframe></div>
+      <div id="canvas-window"><div id="canvas-holder" class="canvas-holder" data-view="desktop"><iframe id="canvas" title="Website canvas" sandbox="allow-same-origin allow-scripts"></iframe></div></div>
       <span id="resize-hint" class="visually-hidden">Use arrow keys to resize by 10 pixels. Use Shift and an arrow key to resize by 25 pixels.</span>
     </div>
     <div class="panel-heading right-heading"><span>Properties</span><button type="button" id="toggle-right" aria-controls="right-panel" aria-expanded="true" aria-label="Properties" title="Toggle Properties"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div>
     <aside id="right-panel" aria-label="Editor properties">
-      <details open><summary>Component properties</summary>
+      <details open><summary>Selected element</summary>
         <div class="fields">
           <p id="selection">Select an element on the canvas.</p>
-          <label id="text-field" hidden>Text <textarea id="text" rows="4"></textarea></label>
-          <label id="url-field" hidden>Link <input id="url" type="text"></label>
-          <label id="image-field" hidden>Image <select id="image"></select></label>
-          <label id="alt-field" hidden>Accessible label <input id="alt" type="text"></label>
-          <div class="inline" id="component-actions" hidden><button type="button" id="parent">Select parent</button><button type="button" id="delete">Remove</button></div><div class="inline"><button type="button" id="duplicate" disabled>Duplicate</button><button type="button" id="copy" disabled>Copy</button><button type="button" id="paste" disabled>Paste</button></div>
-          <div class="inline" id="block-tools" hidden><label>Component <select id="block-type"><option value="heading">Heading</option><option value="paragraph">Paragraph</option><option value="link">Link</option><option value="button">Button</option><option value="image">Image</option><option value="video">Video</option></select></label><button type="button" id="block-add">Add</button></div>
-          <div class="inline" id="block-arrange" hidden><button type="button" id="block-up">Move up</button><button type="button" id="block-down">Move down</button></div>
+          <div id="arrange-selection" class="fields" hidden>
+            <div class="inline"><button type="button" id="group-selection">Group</button><button type="button" id="ungroup-selection">Ungroup</button></div>
+            <div id="alignment" class="inline" role="group" aria-label="Align and distribute">
+              <button type="button" data-align="left">Left</button><button type="button" data-align="centerX">Center horizontally</button>
+              <button type="button" data-align="right">Right</button><button type="button" data-align="gapX">Distribute horizontally</button>
+              <button type="button" data-align="top">Top</button><button type="button" data-align="centerY">Center vertically</button>
+              <button type="button" data-align="bottom">Bottom</button><button type="button" data-align="gapY">Distribute vertically</button>
+            </div>
+          </div>
+          <label id="snap-field" class="inline" hidden><input type="checkbox" id="snap" checked> Snap while dragging</label>
+          <div id="individual-controls" class="fields">
+            <div id="layer-actions" class="inline" hidden>
+              <button type="button" id="layer-menu" aria-haspopup="menu">Actions</button>
+              <button type="button" id="layer-lock" aria-pressed="false">Lock</button>
+              <button type="button" id="layer-visibility" aria-pressed="false">Hide</button>
+            </div>
+            <label id="layer-name-field" hidden>Layer name <input id="layer-name" type="text" maxlength="100"></label>
+            <label id="text-field" hidden>Text <textarea id="text" rows="4"></textarea></label>
+            <button type="button" id="text-format" hidden>Format selected text</button>
+            <label id="url-field" hidden>Link <input id="url" type="text"></label>
+            <label id="image-field" hidden>Image <select id="image"></select></label>
+            <button type="button" id="crop-open" hidden>Crop and focus</button>
+            <label id="alt-field" hidden>Accessible label <input id="alt" type="text"></label>
+            <div class="inspector-group" id="list-tools" hidden>
+              <label>List items, one per line <textarea id="list-items" rows="4"></textarea></label>
+              <label class="inline"><input type="checkbox" id="list-ordered"> Numbered list</label>
+            </div>
+            <div class="inspector-group" id="gallery-tools" hidden>
+              <label>Gallery image <select id="gallery-image"></select></label>
+              <button type="button" id="gallery-add">Add photo</button>
+              <ol id="gallery-items" aria-label="Gallery images"></ol>
+              <button type="button" id="gallery-config">Gallery display</button>
+            </div>
+            <button type="button" id="advanced-block" hidden></button>
+            <div id="extra-element-tools" class="inline" hidden><button type="button" id="motion-config">Motion and hover</button>
+            <button type="button" id="pin-element">Pin to viewport</button></div>
+            <div class="inline" id="component-actions" hidden><button type="button" id="parent">Select parent</button></div>
+            <div class="inline" id="block-arrange" hidden><button type="button" id="block-up">Move up</button><button type="button" id="block-down">Move down</button></div>
+            <label id="block-move-field" hidden>Move to section <select id="block-move"></select></label>
+          </div>
         </div>
       </details>
       <details id="styles-panel" open><summary>Responsive appearance</summary>
@@ -92,11 +153,37 @@
       </details>
     </aside>
   </main>
+  <div id="component-menu" popover="auto" role="menu" aria-label="Element actions">
+    <button type="button" role="menuitem" id="duplicate" disabled>Duplicate <kbd>Ctrl D</kbd></button>
+    <button type="button" role="menuitem" id="copy" disabled>Copy <kbd>Ctrl C</kbd></button>
+    <button type="button" role="menuitem" id="cut" disabled>Cut <kbd>Ctrl X</kbd></button>
+    <button type="button" role="menuitem" id="paste" disabled>Paste <kbd>Ctrl V</kbd></button>
+    <button type="button" role="menuitem" id="style-copy" disabled>Copy appearance</button>
+    <button type="button" role="menuitem" id="style-paste" disabled>Paste appearance</button>
+    <button type="button" role="menuitem" id="delete">Remove <kbd>Delete</kbd></button>
+  </div>
   <dialog id="global-dialog" aria-labelledby="global-title">
     <header><h2 id="global-title">Site appearance</h2><button type="button" id="global-close">Close</button></header>
     <div class="fields">
-      <label>Header message <input id="global-header" maxlength="240"></label>
-      <label>Footer message <input id="global-footer" maxlength="240"></label>
+      <details class="design-group" id="design-header"><summary>Header and navigation</summary><div class="fields">
+        <label>Header message <input id="global-header" maxlength="240"></label>
+        <label>Shared logo <select id="global-logo"></select></label>
+        <label>Custom menu <textarea id="global-navigation" rows="4" placeholder="Home | /"></textarea></label>
+        <p>Enter one label and URL per line, separated by |. Indent for a dropdown. Leave empty to use the page menu.</p>
+        <label class="inline"><input type="checkbox" id="global-sticky"> Keep the header visible while scrolling</label>
+        <details><summary>Custom header layout</summary><div id="header-layout" class="fields"></div></details>
+      </div></details>
+      <details class="design-group" id="design-footer"><summary>Footer and social links</summary><div class="fields">
+        <label>Footer message <input id="global-footer" maxlength="240"></label>
+        <label>Facebook <input id="social-facebook" type="url" placeholder="Site default"></label>
+        <label>YouTube <input id="social-youtube" type="url" placeholder="Site default"></label>
+        <label>X <input id="social-x" type="url" placeholder="Site default"></label>
+        <label>TikTok <input id="social-tiktok" type="url" placeholder="Site default"></label>
+        <label>Discord <input id="social-discord" type="url" placeholder="Site default"></label>
+        <label>Reddit <input id="social-reddit" type="url" placeholder="Site default"></label>
+        <details><summary>Custom footer layout</summary><div id="footer-layout" class="fields"></div></details>
+      </div></details>
+      <details class="design-group" open><summary>Colors, fonts and spacing</summary><div class="fields">
       <label>Brand color <input id="global-brand" placeholder="#5e4d8b" maxlength="7"></label>
       <label>Surface color <input id="global-surface" placeholder="#f8f7fa" maxlength="7"></label>
       <label>Text color <input id="global-text" placeholder="#2d2d3d" maxlength="7"></label>
@@ -104,9 +191,9 @@
       <label>Body font <select id="global-body"><option value="">Site default</option><option>gloock</option><option>instrument-sans</option><option>system-ui</option></select></label>
       <label>Button corner radius <input id="global-radius" type="number" min="0" max="100"></label>
       <label>New section padding <input id="global-spacing" type="number" min="4" max="96"></label>
-      <label>Custom menu <textarea id="global-navigation" rows="4" placeholder="Home | /"></textarea></label>
-      <p>Enter one label and URL per line, separated by |. Indent a line to place it in a dropdown. Leave empty to use the page settings.</p>
-      <div class="inline"><button type="button" id="global-save">Save draft</button><button type="button" id="global-publish" class="primary">Publish site settings</button></div>
+      <details><summary>Typography presets</summary><div id="global-typography" class="fields"></div></details>
+      </div></details>
+      <div class="inline"><button type="button" id="global-save">Save and preview</button><button type="button" id="global-publish" class="primary">Publish site settings</button></div>
       <p id="global-status" role="status"></p>
     </div>
   </dialog>
@@ -114,8 +201,12 @@
     <header><h2 id="media-title">Media library</h2><button type="button" id="media-close">Close</button></header>
     <div class="fields">
       <label>Search <input id="media-filter" type="search"></label>
-      <label>Filter <select id="media-kind"><option value="">All assets</option><option value="image">Images</option><option value="video">Videos</option><option value="archived">Archived</option></select></label>
-      <label id="media-upload-field">Upload an image or MP4 <input id="media-file" type="file" accept="image/png,image/jpeg,image/webp,image/avif,video/mp4"></label>
+      <label>Filter <select id="media-kind"><option value="">All assets</option><option value="image">Images</option><option value="video">Videos</option><option value="font">Fonts</option><option value="archived">Archived</option></select></label>
+      <label id="media-upload-field">Upload images, MP4s, or WOFF2 fonts <input id="media-file" type="file" multiple accept="image/png,image/jpeg,image/webp,image/avif,video/mp4,font/woff2,.woff2"></label>
+      <div class="inline" role="group" aria-label="Manage selected assets">
+        <span id="media-bulk-count"></span><button type="button" id="media-select-visible">Select visible uploads</button><button type="button" id="media-clear" disabled>Clear selection</button><button type="button" id="media-bulk-archive" disabled>Archive selected</button>
+        <button type="button" id="media-bulk-restore" disabled>Restore selected</button>
+      </div>
       <p id="media-status" role="status"></p>
       <div id="media-results"></div>
       <div id="media-selection" class="fields" hidden>
@@ -134,6 +225,43 @@
       <div class="inline"><button type="submit" class="primary">Create draft</button><button id="new-page-cancel" type="button">Cancel</button></div>
       <p id="new-page-error" role="alert"></p>
     </form>
+  </dialog>
+  <dialog id="block-dialog" aria-labelledby="block-title">
+    <header><h2 id="block-title"></h2><button type="button" id="block-config-cancel">Cancel</button></header>
+    <form id="block-config-form" class="fields"><div class="fields" id="block-config-fields"></div>
+      <div class="block-config-actions"><p id="block-config-error" role="status"></p><button type="submit" class="primary">Apply settings</button></div>
+    </form>
+  </dialog>
+  <dialog id="inbox-dialog" aria-labelledby="inbox-title">
+    <header><h2 id="inbox-title">Form submissions</h2><button type="button" id="form-inbox-close">Close</button></header>
+    <div class="fields"><div id="form-inbox-content" class="fields"></div><p id="form-inbox-status" role="status"></p>
+      <button type="button" id="form-inbox-more" hidden>Load older submissions</button>
+    </div>
+  </dialog>
+  <dialog id="crop-dialog" aria-labelledby="crop-title">
+    <header><h2 id="crop-title">Crop and focus</h2><button type="button" id="crop-cancel">Cancel</button></header>
+    <div class="fields">
+      <div id="crop-stage"><img alt="" draggable="false"><div id="crop-box" aria-hidden="true"><span data-corner="nw"></span><span data-corner="ne"></span><span data-corner="sw"></span><span data-corner="se"></span><i id="focal-marker"></i></div></div>
+      <div id="crop-controls"></div>
+      <div class="inline"><button type="button" id="crop-reset">Reset crop and focus</button><button type="button" class="primary" id="crop-apply">Apply crop</button></div>
+      <p id="crop-status" role="status"></p>
+    </div>
+  </dialog>
+  <dialog id="rich-dialog" aria-labelledby="rich-title">
+    <header><h2 id="rich-title">Format text</h2><button type="button" id="rich-cancel">Cancel</button></header>
+    <div class="fields">
+      <div class="inline" role="group" aria-label="Text formatting">
+        <button type="button" data-format="bold" aria-label="Bold" title="Bold (Ctrl+B)"><strong>B</strong></button>
+        <button type="button" data-format="italic" aria-label="Italic" title="Italic (Ctrl+I)"><em>I</em></button>
+        <button type="button" data-format="underline" aria-label="Underline" title="Underline (Ctrl+U)"><u>U</u></button>
+        <button type="button" data-format="strikeThrough" aria-label="Strikethrough" title="Strikethrough"><s>S</s></button>
+        <button type="button" data-format="createLink">Link</button>
+        <button type="button" data-format="unlink">Remove link</button>
+      </div>
+      <div id="rich-value" contenteditable="true" role="textbox" aria-label="Formatted text" aria-multiline="true"></div>
+      <p id="rich-error" role="alert"></p>
+      <button type="button" class="primary" id="rich-save">Apply formatting</button>
+    </div>
   </dialog>
 </body>
 </html>
