@@ -68,7 +68,7 @@ Read the latest preview snapshot ID from /var/lib/tmc-website-preview-backup/lat
 
 ## Frontend source and visual review
 
-The public layouts start with the sanitized Wix SSR markup and generated stylesheet for each original route. The FAQ, team slideshow, videos, event galleries, and signup panel use the matching CSS modules from the Origami export with scoped class names. The server populates them from the exported CMS records and the standalone portal endpoints. Their client controls run on standard browser APIs and use the existing SSR templates and CMS snapshot. The event repeaters use partials retained from the original rendered markup and inject current portal data into the same grid.
+Public layouts use local HTML templates and stylesheets. Interactive components use scoped styles and standard browser APIs. Event repeaters populate local partials with current portal data.
 
 The checked-in image-fit, crop and interaction presentation data is maintained locally. The browser respects reduced motion. The original signup country flags retain their license alongside the local assets.
 
@@ -78,7 +78,7 @@ For visual reviews, wait for the widgets and fonts to load, then capture full pa
 
 Production contact intake requires the existing Resend account and a domain-appropriate Turnstile site and secret. Set TMC_CONTACT_SITE_KEY, TMC_CONTACT_SECRET, TMC_CONTACT_RESEND_KEY, TMC_CONTACT_FROM, and TMC_CONTACT_TO after verifying the approved destination and testing with isolated provider credentials. Transactional contact delivery is independent of newsletter reconciliation. Enable TMC_CONTACT_DELIVERY_ENABLED only with the approved production sender and Turnstile credentials. While it is off, production contact intake returns unavailable to avoid accepting messages the organization cannot receive. Membership uses the existing portal endpoint and existing primary-site origin policy. The portal's independent newsletter mode is gated by TMC_WEBSITE_CONTACTS_MODE=portal. Reconcile Wix contacts, verification, opt-in, unsubscribe and suppression history before enabling it. The verified-consent table does not send campaigns. Contact notifications retry automatically for up to 23 hours from receipt. Operators need to reconcile unnotified submissions after that window against the provider's delivery history before retrying manually.
 
-Review the screenshot differences, blog interactive features and media rights before cutover. Confirm the legacy submission, payment, invoice and contact record disposition without introducing personal data into preview. The obsolete /blank redirect has been retired. Both URLs returned 404 on Wix, and /blank now serves the custom 404 directly. The two retired leadership portal redirects point to the active TMC Portal in the rewrite. The actual DNS zone and email records must be preserved and verified before any nameserver changes. Existing domain renewal and hosted donation payment processing are separate from the website release.
+Preserve historical submission, payment, invoice and contact records without introducing personal data into preview. Preserve and verify DNS and email records before nameserver changes. Domain renewal and hosted donation processing are separate from website releases.
 
 
 ## GA4 and optional analytics
