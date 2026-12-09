@@ -25,14 +25,10 @@ const spotlightVideoPosters = new Set([
   '341bf8_b03f3da1a4c7427896d461c2cc259612'
 ]);
 const sources = new Map(Object.values(seed.pages).map(page => [page.key, read('pages/' + (page.key??'home') + '.html')]));
-const layoutKeys=new Map(),layoutHashes=new Map();
+export const layoutKeys=new Map(Object.entries(JSON.parse(read('style-aliases.json'))));
 export const assetVersions=new Map();
-for(const key of sources.keys()){
-  const name=key??'home';
-  const hash=createHash('sha256').update(read('styles/'+name+'.css')).digest('hex');
-  assetVersions.set('/layout/'+name+'.css',hash.slice(0,16));
-  if(!layoutHashes.has(hash))layoutHashes.set(hash,name);
-  layoutKeys.set(name,layoutHashes.get(hash));
+for(const key of new Set([...sources.keys()].map(key=>layoutKeys.get(key??'home')??key??'home'))){
+  assetVersions.set('/layout/'+key+'.css',createHash('sha256').update(read('styles/'+key+'.css')).digest('hex').slice(0,16));
 }
 for(const name of ['site.css','site.js','blocks.css','blocks.js','analytics.js'])assetVersions.set('/'+name,createHash('sha256').update(readFileSync(new URL('../public/'+name,import.meta.url))).digest('hex').slice(0,16));
 const versioned=(path,base='')=>base+path+(!base&&assetVersions.has(path)?'?v='+assetVersions.get(path):'');

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import {load} from 'cheerio';
 import compression from 'compression';
-import { buildPage,media,seed,variantsAtStart,assetVersions } from './src/render.mjs';
+import { buildPage,media,seed,variantsAtStart,assetVersions,layoutKeys } from './src/render.mjs';
 import { mediaLibrary,ownerFile,referencedUploads } from './src/media-library.mjs';
 import { contentStore } from './src/store.mjs';
 import { contactDelivery,contactWorker } from './src/contact-delivery.mjs';
@@ -103,6 +103,12 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     const url=new URL(res.req.originalUrl,'http://localhost');
     if(mode==='production'&&assetVersions.get(url.pathname)&&url.searchParams.get('v')===assetVersions.get(url.pathname))res.setHeader('Cache-Control','public, max-age=31536000, immutable');
   };
+  app.get('/layout/:name',(req,res,next)=>{
+    const name=req.params.name;
+    const target=name.endsWith('.css')&&layoutKeys.get(name.slice(0,-4));
+    if(!target)return next();
+    return res.redirect(302,'/layout/'+target+'.css?v='+assetVersions.get('/layout/'+target+'.css'));
+  });
   app.use('/layout', express.static(localPath('content/styles/'), { fallthrough: false, index: false, maxAge: mode === 'production' ? '5m' : 0,setHeaders:versionCache }));
   app.get('/fonts/:name', (req, res) => {
     if (!Object.hasOwn(fonts, req.params.name)) return res.sendStatus(404);
