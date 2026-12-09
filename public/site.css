@@ -79,6 +79,7 @@ img[data-home-hero]{filter:brightness(.9)}
 .site-user-section :is(img,video){max-width:100%;height:auto}
 main.site-flow{display:block!important}
 main.site-flow>section{display:block}
+main.site-flow > .site-user-section,[data-managed-region]{pointer-events:auto}
 @media(prefers-reduced-motion:reduce){body *,body *::before,body *::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 @supports(animation-timeline:view()){
   .wix-bg-reveal img{animation:wix-bg-reveal linear both;animation-timeline:view();animation-range:cover}
