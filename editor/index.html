@@ -114,6 +114,7 @@
               <ol id="gallery-items" aria-label="Gallery images"></ol>
               <button type="button" id="gallery-config">Gallery display</button>
             </div>
+            <button type="button" id="team-open" hidden>Manage team members</button>
             <button type="button" id="advanced-block" hidden></button>
             <div id="extra-element-tools" class="inline" hidden><button type="button" id="motion-config">Motion and hover</button>
             <button type="button" id="pin-element">Pin to viewport</button></div>
@@ -224,6 +225,30 @@
       <label>URL <input id="new-page-slug" maxlength="180" required></label>
       <div class="inline"><button type="submit" class="primary">Create draft</button><button id="new-page-cancel" type="button">Cancel</button></div>
       <p id="new-page-error" role="alert"></p>
+    </form>
+  </dialog>
+  <dialog id="team-dialog" aria-labelledby="team-title">
+    <header><h2 id="team-title">Manage team members</h2><button type="button" id="team-cancel">Cancel</button></header>
+    <form id="team-form" class="fields">
+      <div class="inline team-roster-toolbar">
+        <label>Team member <select id="team-member"></select></label>
+        <button type="button" id="team-add">Add member</button>
+      </div>
+      <div id="team-fields" class="fields">
+        <div class="inline">
+          <button type="button" id="team-up">Move member up</button>
+          <button type="button" id="team-down">Move member down</button>
+          <button type="button" id="team-remove">Remove member</button>
+        </div>
+        <label>Name <input id="team-name" maxlength="120" required></label>
+        <label>Position <input id="team-position" maxlength="120"></label>
+        <label>Portrait <select id="team-portrait-select" required></select></label>
+        <img id="team-portrait-preview" alt="" hidden>
+        <label>Portrait alt text <input id="team-alt" maxlength="350" placeholder="Defaults to the member’s name"></label>
+        <label>Biography <textarea id="team-biography" rows="4" maxlength="2500"></textarea></label>
+      </div>
+      <p id="team-status" role="status"></p>
+      <button type="submit" class="primary">Apply team changes</button>
     </form>
   </dialog>
   <dialog id="block-dialog" aria-labelledby="block-title">

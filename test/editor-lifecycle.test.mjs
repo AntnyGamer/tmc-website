@@ -249,3 +249,66 @@ test('shared section copies, uploaded crops and fonts, and custom intake cross t
   assert.equal(website.store.pendingContact(Date.now()).length,1);
   assert.doesNotMatch(await(await get('/our-mission')).text(),/person@example\.test/);
 });
+
+test('the team collection is protected, uses published portraits and rolls back with the page',async t=>{
+  const directory=await mkdtemp(join(tmpdir(),'tmc-team-'));
+  const site=createWebsite({mode:'production',editorKey,uploadDirectory:directory,
+    fetcher:async()=>Response.json({items:[]})});
+  const listener=site.app.listen(0,'127.0.0.1');
+  await once(listener,'listening');
+  t.after(async()=>{
+    await new Promise(resolve=>listener.close(resolve));
+    site.store.close();
+    await rm(directory,{recursive:true,force:true});
+  });
+  const base='http://127.0.0.1:'+listener.address().port;
+  const get=(path,options)=>fetch(base+path,options);
+  const admin={Authorization:'Bearer '+editorKey,'X-TMC-Actor':'42'};
+  const manage=(path,options={})=>get('/_manage/'+path,{...options,headers:{...admin,...options.headers}});
+  const post=(path,data)=>manage(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+  const json=async(response,status=200)=>{
+    assert.equal(response.status,status,response.status===status?'':await response.clone().text());
+    return response.json();
+  };
+  const teamPath='/our-team';
+  const draft=await json(await manage('draft?path='+teamPath));
+  const names=async response=>{
+    const $=load(await response.text());
+    return $('.team-name').map((_,node)=>$(node).text()).get();
+  };
+  const originalNames=await names(await get(teamPath));
+  assert.deepEqual(originalNames,draft.originalTeam.map(member=>member.title));
+  assert.equal((await get('/_manage/draft?path='+teamPath)).status,404);
+
+  const png=await sharp({create:{width:240,height:360,channels:3,background:'#705185'}}).png().toBuffer();
+  const upload=await json(await manage('upload',{method:'POST',body:png,headers:{'Content-Type':'image/png','X-TMC-Media-Name':'fixture.png'}}),201);
+  const portrait='/uploads/'+upload.file;
+  const members=draft.originalTeam.slice(0,4).reverse();
+  members.push({_id:randomUUID(),title:'Fixture volunteer',role:'Mentor',description:'Literacy & <mentoring>',photo:portrait,altText:'Volunteer portrait'});
+  const document={...draft.document,teamMembers:members};
+  assert.equal((await post('draft',{path:'/',version:0,document})).status,400);
+  const invalid={...document,teamMembers:[{...members[0],photo:'/media/not-a-portrait.webp'}]};
+  assert.equal((await post('draft',{path:teamPath,version:draft.version,document:invalid})).status,400);
+  const saved=await json(await post('draft',{path:teamPath,version:draft.version,document}));
+  assert.equal((await post('draft',{path:teamPath,version:draft.version,document})).status,409);
+  assert.equal((await get(portrait)).status,404);
+  assert.deepEqual(await names(await get(teamPath)),originalNames);
+  assert.deepEqual(await names(await manage('canvas?path='+teamPath)),members.map(member=>member.title));
+  const release=await json(await post('publish',{path:teamPath,version:saved.version,revision:draft.revision}));
+  const page=load(await(await get(teamPath)).text());
+  assert.equal(page('.team-page').length,Math.ceil(members.length/4));
+  assert.equal(page('.team-card').last().find('img').attr('alt'),members.at(-1).altText);
+  assert.equal(page('.team-description').last().text(),members.at(-1).description);
+  assert.equal(page('mentoring').length,0);
+  assert.equal((await get(portrait)).status,200);
+
+  const copy=await json(await post('page',{page:standard('/team-fixture-copy'),from:teamPath}),201);
+  const copyDraft=await json(await manage('draft?path='+copy.id));
+  assert.equal(copyDraft.document.teamMembers,undefined);
+  const copied=await json(await post('publish',{path:copy.id,version:copy.version,revision:release.id}));
+  assert.deepEqual(await names(await get('/team-fixture-copy')),members.map(member=>member.title));
+
+  await json(await post('restore',{revision:0,version:copied.id}));
+  assert.deepEqual(await names(await get(teamPath)),originalNames);
+  assert.equal((await get(portrait)).status,404);
+});

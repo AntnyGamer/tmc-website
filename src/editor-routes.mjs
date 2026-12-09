@@ -8,6 +8,7 @@ import { commitPage,descriptor,newPageId,pageCatalogue,pageRecord,pageSettingsSc
 import { siteSettingsId,siteSettingsSchema,validateSiteAssets } from './site-settings.mjs';
 import { uploadLimit } from './media-library.mjs';
 import { buildPage, importPreview, media, seed } from './render.mjs';
+import {teamPageId} from '../editor/components.js';
 
 const file = path => fileURLToPath(new URL('../' + path, import.meta.url));
 const equals = (left, right) => timingSafeEqual(createHash('sha256').update(left).digest(), createHash('sha256').update(right).digest());
@@ -63,6 +64,8 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
     reservePage(seed, store.draftDocuments(), id, page);
   }
   const valid = (page, doc) => {
+    if(doc.teamMembers && page.id!==teamPageId)throw bad('Edit team members on the Our Team page.');
+    if(doc.teamMembers?.some(member=>!library.isImage(member.photo)))throw bad('Choose an available portrait for each team member.');
     if (doc.page?.article?.cover && !library.isImage(doc.page.article.cover)) throw bad('Select an available cover image.');
     try { buildPage(page, { document: doc, strict:true,library }); }
     catch (error) { throw bad(error.message); }
@@ -146,6 +149,7 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
     created.seo={...created.seo};
     delete created.seo.title;
     delete created.aliases;
+    delete created.teamMembers;
     delete created.publishedDate;
     const page=findPage(id,created);
     validateAddress(id,page);
@@ -157,7 +161,8 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
     const draft=store.draft(page.id);
     const original=draft.document??emptyDocument();
     const {template:_template,aliases:_aliases,publishedDate:_date,...content}=original;
-    res.json({...draft,document:content,settings:descriptor(seed,page),revision:store.published().id});
+    const originalTeam=page.id===teamPageId?{originalTeam:seed.cms.TmcTeamMembers.map(({position:_position,...member})=>member)}:{};
+    res.json({...draft,document:content,settings:descriptor(seed,page),revision:store.published().id,...originalTeam});
 
   });
   router.post('/draft', (req, res) => {
@@ -212,7 +217,7 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
     const {source,component}=parse(z.strictObject({source:z.string(),component:z.string()}),req.query);
     const page=findPage('/');
     try{
-      res.json(importPreview(page,source,component,{library,canvasBase:req.portal?'/api/website/assets':'',mode:'preview',
+      res.json(importPreview(page,source,component,{library,teamMembers:store.draft(teamPageId).document?.teamMembers,canvasBase:req.portal?'/api/website/assets':'',mode:'preview',
         ...(source==='events'?pageEvents(await getEvents()):{})}));
     }catch(error){throw bad(error.message);}
   });
@@ -224,6 +229,7 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
     res.set('Content-Security-Policy', "default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'self'; form-action 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://portal.themoralcoalition.org; media-src 'self'; frame-src https://www.youtube-nocookie.com");
     res.type('html').send(buildPage(page, {
       document, canvas: true, interactive: req.query.interactive === 'true',
+      teamMembers:page.id===teamPageId?document?.teamMembers:store.draft(teamPageId).document?.teamMembers,
       catalogue:pageCatalogue(seed,store.published().documents),siteSettings:store.draft(siteSettingsId).document??store.published().documents[siteSettingsId],library,canvasBase: req.portal ? '/api/website/assets' : '', noindex: true, mode: 'preview', ...events
     }));
   });

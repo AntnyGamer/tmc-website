@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { address } from './html.mjs';
 import { pageSettingsSchema } from './pages.mjs';
 import {fontPath} from './fonts.mjs';
+import {maxTeamMembers} from '../editor/components.js';
 
 export const idPattern = /^[\w-]{1,110}$/;
 const length = z.string().regex(/^(?:auto|0|(?:[0-9]|[1-9][0-9]{1,3})(?:px|%))$/);
@@ -43,6 +44,10 @@ const richText = z.array(z.strictObject({
   href:link.optional()
 })).max(160).refine(runs=>runs.reduce((total,run)=>total+run.text.length,0)<=10000,'Formatted text is too long');
 const image = z.string().regex(/^\/(?:media|uploads)\/[a-z0-9_~.-]+\.(?:png|avif|gif|jpe?g|svg|webp)$/i);
+const teamMembers = z.array(z.strictObject({
+  _id:z.uuid(), title:z.string().trim().min(1).max(120), role:z.string().trim().max(120),
+  description:z.string().max(2500), altText:z.string().trim().max(350), photo:image
+})).max(maxTeamMembers).refine(rows=>new Set(rows.map(row=>row._id)).size===rows.length,'Team members must have unique IDs.');
 const video = z.string().regex(/^\/(?:media|uploads)\/[a-z0-9_~.-]+\.mp4$/i);
 export const cropBoxSchema=z.strictObject({
   x:z.number().int().min(0).max(95),y:z.number().int().min(0).max(95),
@@ -121,6 +126,7 @@ export const documentSchema = z.strictObject({
   sections,
   order: z.array(z.string().regex(idPattern)).max(150).refine(value => new Set(value).size === value.length),
   seo,
+  teamMembers:teamMembers.optional(),
   page: pageSettingsSchema.optional()
 }).refine(doc => {
   const ids = doc.sections.flatMap(sectionIds);

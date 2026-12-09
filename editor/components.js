@@ -62,3 +62,32 @@ export function blockMarkup(block,options){
   if(block.type==='form')return form(block,options);
   return '';
 }
+
+export const teamPageId = '/our-team';
+export const maxTeamMembers = 100;
+export const teamSlideSize = 4;
+export const teamPortraitSizes = '(max-width: 1023px) 240px, 180px';
+
+const chevron = direction => '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="' +
+  (direction < 0 ? 'M15.5 5 L8.5 12 L15.5 19' : 'M8.5 5 L15.5 12 L8.5 19') + '"/></svg>';
+export const stepButton = (prefix, direction, label, state = '') => '<button type="button" class="' + prefix + (direction < 0 ? 'previous' : 'next') +
+  '" data-step="' + direction + '" aria-label="' + label + '"' + state + '>' + chevron(direction) + '</button>';
+
+export function teamMarkup(items, image, trackId = 'team-pages') {
+  if (!items.length) return '';
+  const panels = [];
+  const count = Math.ceil(items.length / teamSlideSize);
+  for (let i = 0; i < items.length; i += teamSlideSize) {
+    panels.push('<div class="team-page" data-slide data-active="' + (i === 0) + '" aria-hidden="' + (i !== 0) +
+      '" role="group" aria-roledescription="slide" aria-label="Slide ' + (i / teamSlideSize + 1) + ' of ' + count + '">' +
+      items.slice(i, i + teamSlideSize).map(item => '<article class="team-card"><div class="team-portrait">' +
+        image(item.photo, item.altText || 'Portrait of ' + item.title) +
+        '</div><div class="team-details"><p class="team-role">' + escape(item.role) + '</p><h2 class="team-name">' +
+        escape(item.title) + '</h2><p class="team-description">' + escape(item.description) + '</p></div></article>').join('') + '</div>');
+  }
+  return '<div class="team-root"><div class="team-carousel" data-carousel role="region" aria-label="Key volunteers" aria-roledescription="carousel">' +
+    '<div class="team-pages" id="' + escape(trackId) + '">' + panels.join('') + '</div>' + (count > 1 ?
+    stepButton('team-', -1, 'Previous team profiles', ' aria-controls="' + escape(trackId) + '"') +
+    stepButton('team-', 1, 'Next team profiles', ' aria-controls="' + escape(trackId) + '"') +
+    '<p class="team-counter" role="status" aria-live="polite" data-counter>1 / ' + count + '</p>' : '') + '</div></div>';
+}

@@ -1,4 +1,4 @@
-import {blockMarkup,galleryDefaults} from './components.js';
+import {blockMarkup,galleryDefaults,maxTeamMembers,teamMarkup,teamPageId,teamSlideSize} from './components.js';
 
 const $ = id => document.getElementById(id);
 const widths = { desktop: 1440, tablet: 768, mobile: 390 };
@@ -38,6 +38,7 @@ let canvasStyle, resizeHandle, moveHandle, hover, baseline, baselineSections, ca
 const collapsedLayers = new Set();
 const selection = new Set();
 const importSources = new Map();
+const renderedTeams = new WeakMap();
 const groupState = new Map();
 
 const toJson = JSON.stringify;
@@ -319,6 +320,42 @@ function newElements(main) {
   }
   return imports.join('\n');
 }
+function teamSlides(carousel) {
+  return [...(carousel?.querySelectorAll('.team-page')??[])];
+}
+function activeTeamSlide(carousel) {
+  return Math.max(0,teamSlides(carousel).findIndex(slide=>slide.dataset.active==='true'));
+}
+function showTeamSlide(carousel, destination) {
+  const slides=teamSlides(carousel);
+  if(!slides.length)return;
+  const current=(destination+slides.length)%slides.length;
+  slides.forEach((slide,index)=>{
+    slide.dataset.active=String(index===current);
+    slide.setAttribute('aria-hidden',String(index!==current));
+  });
+  const counter=carousel.querySelector('[data-counter]');
+  if(counter)counter.textContent=(current+1)+' / '+slides.length;
+}
+function updateTeamCanvas(main) {
+  if(state.path!==teamPageId)return;
+  const roster=state.doc.teamMembers??state.originalTeam;
+  for(const slot of main.querySelectorAll('[data-site-slot="team"]')){
+    if(renderedTeams.get(slot)===roster||!state.doc.teamMembers&&!renderedTeams.has(slot))continue;
+    const previous=slot.querySelector('.team-carousel');
+    const instance=slot.closest('[data-import-instance]')?.dataset.importInstance;
+    const track=previous?.querySelector('.team-pages')?.id??(instance?instance+'-team-pages':'team-pages');
+    const slide=activeTeamSlide(previous);
+    slot.innerHTML=teamMarkup(roster,(src,alt)=>{
+      const img=canvasDoc.createElement('img');
+      img.src=mediaUrl(src);img.alt=alt;img.loading='lazy';img.decoding='async';
+      return img.outerHTML;
+    },track);
+    const carousel=slot.querySelector('.team-carousel');
+    showTeamSlide(carousel,Math.min(slide,teamSlides(carousel).length-1));
+    renderedTeams.set(slot,roster);
+  }
+}
 function updateCanvas() {
   const main = canvasDoc?.querySelector('main');
   if (!main || !state.doc || !baseline) return;
@@ -370,6 +407,7 @@ function updateCanvas() {
       else node.setAttribute('aria-label',patch.alt??previous?.alt??node.getAttribute('aria-label')??'Video');
     }
   }
+  updateTeamCanvas(main);
   canvasDoc.dispatchEvent(new Event('tmc:canvas-update'));
   canvasStyle.textContent = imports+'\n'+appearanceRules();
   const pageName=main.querySelector('[data-page-name]');
@@ -472,6 +510,8 @@ function showProperties() {
   const patch = node ? state.doc.changes[state.selected] || {} : {};
   const locked = isLocked(node);
   const inspectionOnly = !node || locked || state.preview;
+  $('team-open').hidden=inspectionOnly||state.path!==teamPageId||
+    !node?.closest('[data-page-section]')?.querySelector('[data-site-slot="team"]');
   const multi=selection.size>1;
   $('individual-controls').hidden=multi;
   $('selection').textContent=multi?selection.size+' layers selected':node?labelFor(node).slice(0,140):'Select an element on the canvas.';
@@ -847,6 +887,14 @@ function bindCanvas() {
       else if (next.hash) doc.getElementById(decodeURIComponent(next.hash.slice(1)))?.scrollIntoView();
       return;
     }
+    const teamStep=event.target.closest('[data-site-slot="team"] .team-carousel [data-step]');
+    if(teamStep){
+      event.preventDefault();
+      event.stopPropagation();
+      const carousel=teamStep.closest('.team-carousel');
+      showTeamSlide(carousel,activeTeamSlide(carousel)+Number(teamStep.dataset.step));
+      return;
+    }
     if ((event.target === resizeHandle || event.target === moveHandle) || event.target.closest('[contenteditable]')) return;
     event.preventDefault(); event.stopPropagation();
     const selected = event.target.closest('[data-component]');
@@ -889,6 +937,12 @@ function bindCanvas() {
     const scale=frame.width/$('canvas').offsetWidth;
     componentMenu(frame.left+event.clientX*scale,frame.top+event.clientY*scale);
   });
+  doc.addEventListener('keydown',event=>{
+    const carousel=event.target.closest?.('[data-site-slot="team"] .team-carousel');
+    if(state.preview||!carousel||!['ArrowLeft','ArrowRight'].includes(event.key))return;
+    event.preventDefault();
+    showTeamSlide(carousel,activeTeamSlide(carousel)+(event.key==='ArrowRight'?1:-1));
+  });
   doc.addEventListener('keydown',keyboard);
   updateCanvas();
 }
@@ -916,7 +970,7 @@ async function loadPage(path, preserveEdits = false) {
     return;
   }
   selection.clear();
-  Object.assign(state,{path,doc:draft.document,pageSettings:draft.settings,version:draft.version,revision:draft.revision,selected:null,history:[],redo:[],saved:toJson(draft.document)});
+  Object.assign(state,{path,doc:draft.document,originalTeam:draft.originalTeam,pageSettings:draft.settings,version:draft.version,revision:draft.revision,selected:null,history:[],redo:[],saved:toJson(draft.document)});
   renderPageResults();
   showPageSettings();
   $('page').value=path; change(); openFrame(); setStatus('Draft loaded');
@@ -925,6 +979,9 @@ async function saveDraft() {
   const saved=toJson(state.doc);
   const result = await request('draft',{ path:state.path, version:state.version, document:JSON.parse(saved) });
   state.version=result.version;
+  if(state.path===teamPageId)for(const source of importSources.keys()){
+    if(source.startsWith('our-team|'))importSources.delete(source);
+  }
   state.saved=saved;
   change();
   setStatus(state.dirty ? 'Draft saved. New changes are unsaved.' : 'Draft saved');
@@ -1409,6 +1466,98 @@ $('pin-element').onclick=()=>{
       delete styles.position;delete styles.bottom;delete styles.right;delete styles.zIndex;
     }else Object.assign(styles,{position:'fixed',bottom:'24px',right:'24px',top:'auto',left:'auto',zIndex:30});
   });
+};
+const teamDialog=$('team-dialog');
+const teamInputs={
+  title:$('team-name'), role:$('team-position'), description:$('team-biography'),
+  altText:$('team-alt'), photo:$('team-portrait-select')
+};
+let teamRoster=[],teamIndex=0;
+function updatePortrait(photo) {
+  const preview=$('team-portrait-preview');
+  preview.hidden=!photo;
+  if(photo)preview.src=mediaUrl(photo);
+  else preview.removeAttribute('src');
+}
+function showTeamMember() {
+  const member=teamRoster[teamIndex];
+  const picker=$('team-member');
+  picker.replaceChildren(...teamRoster.map((row,index)=>option(row.title.trim()||'New member',String(index))));
+  picker.disabled=!member;
+  $('team-fields').hidden=!member;
+  for(const input of Object.values(teamInputs))input.disabled=!member;
+  $('team-add').disabled=teamRoster.length>=maxTeamMembers;
+  $('team-up').disabled=teamIndex===0;
+  $('team-down').disabled=teamIndex>=teamRoster.length-1;
+  if(!member){
+    $('team-status').textContent='No team members. Add a member to start the carousel.';
+    return;
+  }
+  $('team-status').textContent='Slide '+(Math.floor(teamIndex/teamSlideSize)+1)+' of '+Math.ceil(teamRoster.length/teamSlideSize);
+  picker.value=String(teamIndex);
+  for(const [field,input] of Object.entries(teamInputs))input.value=member[field];
+  assetOptions(teamInputs.photo,'image',member.photo,'Choose a portrait');
+  updatePortrait(member.photo);
+}
+$('team-open').onclick=()=>{
+  if($('team-open').hidden)return;
+  teamRoster=structuredClone(state.doc.teamMembers??state.originalTeam);
+  const carousel=nodeFor(state.selected).closest('[data-page-section]').querySelector('.team-carousel');
+  teamIndex=activeTeamSlide(carousel)*teamSlideSize;
+  showTeamMember();
+  teamDialog.showModal();
+};
+$('team-cancel').onclick=()=>teamDialog.close();
+$('team-member').onchange=()=>{
+  teamIndex=Number($('team-member').value);
+  showTeamMember();
+};
+$('team-add').onclick=()=>{
+  if(teamRoster.length>=maxTeamMembers)return;
+  teamIndex=teamRoster.push({_id:crypto.randomUUID(),title:'',role:'',description:'',altText:'',photo:''})-1;
+  showTeamMember();
+  teamInputs.title.focus();
+};
+$('team-remove').onclick=()=>{
+  teamRoster.splice(teamIndex,1);
+  teamIndex=Math.max(0,Math.min(teamIndex,teamRoster.length-1));
+  showTeamMember();
+  (teamRoster.length?$('team-member'):$('team-add')).focus();
+};
+for(const [id,step] of [['team-up',-1],['team-down',1]]){
+  $(id).onclick=()=>{
+    const next=teamIndex+step;
+    if(!teamRoster[next])return;
+    [teamRoster[teamIndex],teamRoster[next]]=[teamRoster[next],teamRoster[teamIndex]];
+    teamIndex=next;
+    showTeamMember();
+    if($(id).disabled)$('team-member').focus();
+  };
+}
+for(const [field,input] of Object.entries(teamInputs)){
+  input.oninput=()=>{
+    teamRoster[teamIndex][field]=input.value;
+    if(field==='title')$('team-member').selectedOptions[0].textContent=input.value.trim()||'New member';
+    if(field==='photo')updatePortrait(input.value);
+  };
+}
+$('team-form').onsubmit=event=>{
+  event.preventDefault();
+  const incomplete=teamRoster.findIndex(member=>!member.title.trim()||!member.photo);
+  if(incomplete>=0){
+    teamIndex=incomplete;
+    showTeamMember();
+    $('team-status').textContent='Enter a name and choose a portrait for every member.';
+    (teamRoster[incomplete].title.trim()?teamInputs.photo:teamInputs.title).focus();
+    return;
+  }
+  const members=teamRoster.map(member=>({...member,title:member.title.trim(),role:member.role.trim(),altText:member.altText.trim()}));
+  if(toJson(members)!==toJson(state.doc.teamMembers??state.originalTeam)){
+    edit(()=>{state.doc.teamMembers=members;});
+  }
+  const carousel=nodeFor(state.selected)?.closest('[data-page-section]')?.querySelector('.team-carousel');
+  showTeamSlide(carousel,Math.floor(teamIndex/teamSlideSize));
+  teamDialog.close();
 };
 const blockDialog=$('block-dialog');
 let blockEdit;

@@ -12,6 +12,7 @@ import { registerForms } from './src/forms.mjs';
 import { analyticsCampaigns, registerAnalyticsPreferences } from './src/analytics.mjs';
 import { loadCountryLookup } from './src/country-geolocation.mjs';
 import { siteSettingsId } from './src/site-settings.mjs';
+import {teamPageId} from './editor/components.js';
 import { livePage, pageCatalogue } from './src/pages.mjs';
 import { publicEvents, pageEvents } from './src/events.mjs';
 import { registerEditor } from './src/editor-routes.mjs';
@@ -87,8 +88,12 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     const item=owner&&library.record(owner);
     if(!item||item.archived)return res.sendStatus(404);
     const {documents}=store.published();
-    const publicDocuments=[...pageCatalogue(seed,documents).paths.values()].map(page=>documents[page.id]);
+    const pages=[...pageCatalogue(seed,documents).paths.values()];
+    const publicDocuments=pages.map(page=>documents[page.id]);
     publicDocuments.push(documents[siteSettingsId]);
+    if(pages.some(page=>page.key==='our-team'||documents[page.id]?.sections.some(section=>section.imported?.source==='our-team'))){
+      publicDocuments.push(documents[teamPageId]?.teamMembers);
+    }
     if(!referencedUploads(publicDocuments).has(owner))return res.sendStatus(404);
     return res.sendFile(req.params.name,{root:library.directory,maxAge:'1h',dotfiles:'deny'});
   });
@@ -129,7 +134,7 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     if(noindex)res.set('X-Robots-Tag','noindex');
     const eventsPage=page.id==='/events'||documents[page.id]?.sections.some(section=>section.imported?.source==='events');
     const events=eventsPage?pageEvents(await getEvents()):{};
-    const html=buildPage(page,{document:documents[page.id],siteSettings:documents[siteSettingsId],catalogue,library,mode,portal,
+    const html=buildPage(page,{document:documents[page.id],siteSettings:documents[siteSettingsId],teamMembers:documents[teamPageId]?.teamMembers,catalogue,library,mode,portal,
       analytics:analyticsEnabled&&!noindex,campaigns,contactKey:delivery?.siteKey,noindex:mode==='preview',...events});
     if(!noindex&&!eventsPage){
       if(publicPages.size===16)publicPages.delete(publicPages.keys().next().value);

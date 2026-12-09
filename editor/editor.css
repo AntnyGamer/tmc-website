@@ -129,6 +129,11 @@ dialog h2{font-size:1.12rem}
 #rich-error{color:inherit}
 #rich-error:empty{display:none}
 #media-dialog,#global-dialog{width:580px;max-height:86vh}
+#team-dialog{width:520px;max-height:88vh}
+#team-fields{padding:0}
+.team-roster-toolbar{align-items:end}
+.team-roster-toolbar label{flex:1}
+#team-portrait-preview{display:block;max-width:90px;max-height:110px;border-radius:4px}
 #media-dialog>.fields,#global-dialog>.fields,#new-page-form{padding:13px 15px}
 .design-group{border-bottom:1px solid var(--line)}
 .design-group summary{padding:7px;cursor:pointer;font-weight:650}
