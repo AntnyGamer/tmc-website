@@ -3,8 +3,9 @@ import { chmodSync } from 'node:fs';
 import { dirname,join,resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
+import {load} from 'cheerio';
 import compression from 'compression';
-import { buildPage,media,seed,variantsAtStart } from './src/render.mjs';
+import { buildPage,media,seed,variantsAtStart,assetVersions,layoutKeys } from './src/render.mjs';
 import { mediaLibrary,ownerFile,referencedUploads } from './src/media-library.mjs';
 import { contentStore } from './src/store.mjs';
 import { contactDelivery,contactWorker } from './src/contact-delivery.mjs';
@@ -14,6 +15,7 @@ import { loadCountryLookup } from './src/country-geolocation.mjs';
 import { siteSettingsId } from './src/site-settings.mjs';
 import {teamPageId} from './editor/components.js';
 import { livePage, pageCatalogue } from './src/pages.mjs';
+import { digest, indexNowWorker } from './src/indexnow.mjs';
 import { publicEvents, pageEvents } from './src/events.mjs';
 import { registerEditor } from './src/editor-routes.mjs';
 import { escape } from './src/html.mjs';
@@ -39,6 +41,29 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
   const library=mediaLibrary(uploadDirectory,store,media,variantsAtStart);
   const getEvents = publicEvents(fetcher);
   const publicPages=new Map();
+  let publication;
+  function published(){
+    const id=store.publicationId();
+    if(publication?.id!==id){
+      const current=store.published();
+      publication={...current,catalogue:pageCatalogue(seed,current.documents)};
+    }
+    return publication;
+  }
+  const indexKey=mode==='production'?"8fbca5723eb02fd1222a3e3a313e137a21c2ca52f8239260":null;
+  let indexInput,indexSnapshot;
+  let sitemapEvents;
+  const indexNow=indexKey&&file!==':memory:'?indexNowWorker({origin:contentOrigin,key:indexKey,stateFile:file+'.indexnow.json',snapshot:async()=>{
+    const rows=await getEvents();
+    if(!getEvents.ready)throw Error('Event feed not ready; indexing deferred');
+    const events=pageEvents(rows);
+    if(JSON.stringify(events)!==JSON.stringify(sitemapEvents)){sitemapEvents=events;imageXml=undefined;}
+    const input=digest(JSON.stringify([published().id,events,store.mediaList()]));
+    if(input===indexInput)return indexSnapshot;
+    const entries=refreshSitemap().entries;
+    indexInput=input;
+    return indexSnapshot=entries;
+  }}):null;
   let cachedRevision;
   const gaEnabled=mode==='production'&&ga4;
   app.disable('x-powered-by');
@@ -73,8 +98,19 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
   registerForms(app, { store, mode, origin: mode === 'production' ? contentOrigin : undefined, delivery, seed });
   registerEditor(app, { store, key: editorKey, allowLocal: mode === 'preview' && previewLocal, getEvents, library,
     invalidatePages:()=>publicPages.clear() });
+  if(indexKey)app.get('/'+indexKey+'.txt',(_req,res)=>res.type('text').send(indexKey));
   app.get('/health', (_req, res) => res.type('text').send('ok\n'));
-  app.use('/layout', express.static(localPath('content/styles/'), { fallthrough: false, index: false, maxAge: mode === 'production' ? '5m' : 0 }));
+  const versionCache=res=>{
+    const url=new URL(res.req.originalUrl,'http://localhost');
+    if(mode==='production'&&assetVersions.get(url.pathname)&&url.searchParams.get('v')===assetVersions.get(url.pathname))res.setHeader('Cache-Control','public, max-age=31536000, immutable');
+  };
+  app.get('/layout/:name',(req,res,next)=>{
+    const name=req.params.name;
+    const target=name.endsWith('.css')&&layoutKeys.get(name.slice(0,-4));
+    if(!target)return next();
+    return res.redirect(302,'/layout/'+target+'.css?v='+assetVersions.get('/layout/'+target+'.css'));
+  });
+  app.use('/layout', express.static(localPath('content/styles/'), { fallthrough: false, index: false, maxAge: mode === 'production' ? '5m' : 0,setHeaders:versionCache }));
   app.get('/fonts/:name', (req, res) => {
     if (!Object.hasOwn(fonts, req.params.name)) return res.sendStatus(404);
     return res.type('woff2').sendFile(fonts[req.params.name], { root: localPath('node_modules/'), maxAge: '1d' });
@@ -82,46 +118,72 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
   app.get('/favicon.ico', (_req, res) => res.redirect(302, '/media/341bf8_5da41766a9864e7c8802bc6522c5ac0f~mv2.png'));
   app.get('/apply/phone.js', (_req, res) => res.type('js').sendFile(
     'libphonenumber-js/bundle/libphonenumber-min.js', {root:localPath('node_modules/'),maxAge:'1d'}));
-  app.use(express.static(localPath('public/'), { index: false, redirect: false, maxAge: mode === 'production' ? '5m' : 0 }));
+  app.use(express.static(localPath('public/'), { index: false, redirect: false, maxAge: mode === 'production' ? '5m' : 0,setHeaders:versionCache }));
   app.get('/uploads/:name',(req,res)=>{
     const owner=ownerFile(req.params.name);
     const item=owner&&library.record(owner);
     if(!item||item.archived)return res.sendStatus(404);
-    const {documents}=store.published();
-    const pages=[...pageCatalogue(seed,documents).paths.values()];
-    const publicDocuments=pages.map(page=>documents[page.id]);
-    publicDocuments.push(documents[siteSettingsId]);
-    if(pages.some(page=>page.key==='our-team'||documents[page.id]?.sections.some(section=>section.imported?.source==='our-team'))){
-      publicDocuments.push(documents[teamPageId]?.teamMembers);
+    const snapshot=published();
+    const {documents,catalogue}=snapshot;
+    if(!snapshot.uploads){
+      const pages=[...catalogue.paths.values()];
+      const publicDocuments=pages.map(page=>documents[page.id]);
+      publicDocuments.push(documents[siteSettingsId]);
+      if(pages.some(page=>page.key==='our-team'||documents[page.id]?.sections.some(section=>section.imported?.source==='our-team'))){
+        publicDocuments.push(documents[teamPageId]?.teamMembers);
+      }
+      snapshot.uploads=referencedUploads(publicDocuments);
     }
-    if(!referencedUploads(publicDocuments).has(owner))return res.sendStatus(404);
+    if(!snapshot.uploads.has(owner))return res.sendStatus(404);
     return res.sendFile(req.params.name,{root:library.directory,maxAge:'1h',dotfiles:'deny'});
   });
   app.get('/robots.txt', (_req, res) => res.type('text').send(mode === 'preview'
     ? 'User-agent: *\nDisallow: /\n'
     : 'User-agent: *\nAllow: /\nDisallow: /_manage/\nDisallow: /analytics/\nSitemap: ' + contentOrigin + '/sitemap.xml\n'));
-  app.get('/sitemap.xml', (_req, res) => {
-    const { documents } = store.published();
-    const entries = [...pageCatalogue(seed,documents).paths.values()].filter(page=>page.indexable&&documents[page.id]?.seo.indexable!==false).map(page=>
-      '<url><loc>' + escape(contentOrigin + page.path) + '</loc>' + (page.lastmod ? '<lastmod>' + escape(page.lastmod) + '</lastmod>' : '') + '</url>');
-    res.type('application/xml').send('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + entries.join('') + '</urlset>');
+  app.get('/rss.xml', (_req,res)=>{
+    const snapshot=published();
+    if(snapshot.rss)return res.type('application/rss+xml').send(snapshot.rss);
+    const {documents,catalogue}=snapshot;
+    const articles=[...catalogue.paths.values()].filter(page=>page.article&&page.indexable&&documents[page.id]?.seo.indexable!==false).sort((a,b)=>b.article.date.localeCompare(a.article.date));
+    const items=articles.map(page=>'<item><title>'+escape(page.heading)+'</title><link>'+escape(page.canonical)+'</link><guid>'+escape(page.canonical)+'</guid><pubDate>'+new Date(page.article.date).toUTCString()+'</pubDate><description>'+escape(page.article.summary)+'</description></item>');
+    snapshot.rss='<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>The Moral Coalition</title><link>'+contentOrigin+'/blog</link><description>Published articles from The Moral Coalition</description>'+items.join('')+'</channel></rss>';
+    res.type('application/rss+xml').send(snapshot.rss);
   });
+  let imageRevision,imageXml,imageEntries,imageMedia;
+  function refreshSitemap(){
+    const {id,documents,catalogue}=published();
+    const mediaVersion=digest(JSON.stringify(store.mediaList()));
+    if(imageRevision===id&&imageMedia===mediaVersion&&imageXml)return {xml:imageXml,entries:imageEntries};
+    const entries=[];
+    for(const page of catalogue.paths.values()){
+      if(!page.indexable||documents[page.id]?.seo.indexable===false)continue;
+      const $=load(buildPage({...page,lastmod:''},{document:documents[page.id],siteSettings:documents[siteSettingsId],teamMembers:documents[teamPageId]?.teamMembers,catalogue,library,mode,portal,analytics:false,contactKey:delivery?.siteKey,...(page.id==='/events'||documents[page.id]?.sections.some(section=>section.imported?.source==='events')?sitemapEvents:{})}));
+      const images=new Set();
+      $('main img[src]').each((_,node)=>{const src=$(node).attr('src');if(/^\/(?:media|uploads)\/[a-z0-9_~.-]+\.(?:avif|webp|png|jpe?g|gif|svg)$/i.test(src))images.add(contentOrigin+src);});
+      entries.push({url:page.canonical,lastmod:page.lastmod,digest:digest(JSON.stringify([$('title').text(),$('meta[name="description"],meta[property^="og:"],script[type="application/ld+json"]').toArray().map(node=>$(node).toString()),$('main').html(),$('header').html(),$('footer').html()])),images:[...images].slice(0,1000)});
+    }
+    const dates=store.sitemapDates(entries,sitemapEvents===undefined?new Set([...catalogue.paths.values()].filter(page=>page.id==='/events'||documents[page.id]?.sections.some(section=>section.imported?.source==='events')).map(page=>page.canonical)):new Set());
+    imageRevision=id;imageMedia=mediaVersion;
+    imageXml='<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">'+entries.map(({url,images})=>'<url><loc>'+escape(url)+'</loc>'+(dates.get(url)?'<lastmod>'+escape(dates.get(url))+'</lastmod>':'')+images.map(image=>'<image:image><image:loc>'+escape(image)+'</image:loc></image:image>').join('')+'</url>').join('')+'</urlset>';
+    imageEntries=Object.fromEntries(entries.map(entry=>[entry.url,entry.digest]));
+    return {xml:imageXml,entries:imageEntries};
+  }
+  app.get('/sitemap.xml',(_req,res)=>res.type('application/xml').send(refreshSitemap().xml));
   app.get(/.*/, async (req, res) => {
     const path = req.path === '/' ? '/' : req.path.replace(/\/+$/, '');
-    const {id,documents}=store.published();
+    const {id,documents,catalogue}=published();
     const analyticsEnabled=analyticsAvailable(req);
     if(cachedRevision!==id){
       cachedRevision=id;
       publicPages.clear();
     }
-    const cacheKey=(analyticsEnabled?'ga:':'plain:')+req.path;
+    let cacheKey=(analyticsEnabled?'ga:':'plain:')+req.path;
     const cached=publicPages.get(cacheKey);
     if(cached!==undefined){
       publicPages.delete(cacheKey);
       publicPages.set(cacheKey,cached);
       return res.type('html').send(cached);
     }
-    const catalogue=pageCatalogue(seed,documents);
     const destination=catalogue.aliases.get(path);
     if(destination&&destination!==path){
       const page=[...catalogue.byId.values()].find(candidate=>candidate.path===destination);
@@ -134,9 +196,14 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     if(noindex)res.set('X-Robots-Tag','noindex');
     const eventsPage=page.id==='/events'||documents[page.id]?.sections.some(section=>section.imported?.source==='events');
     const events=eventsPage?pageEvents(await getEvents()):{};
+    if(eventsPage){
+      cacheKey+=':'+digest(JSON.stringify(events));
+      const cached=publicPages.get(cacheKey);
+      if(cached!==undefined){publicPages.delete(cacheKey);publicPages.set(cacheKey,cached);return res.type('html').send(cached);}
+    }
     const html=buildPage(page,{document:documents[page.id],siteSettings:documents[siteSettingsId],teamMembers:documents[teamPageId]?.teamMembers,catalogue,library,mode,portal,
       analytics:analyticsEnabled&&!noindex,campaigns,contactKey:delivery?.siteKey,noindex:mode==='preview',...events});
-    if(!noindex&&!eventsPage){
+    if(!noindex&&store.publicationId()===id){
       if(publicPages.size===16)publicPages.delete(publicPages.keys().next().value);
       publicPages.set(cacheKey,html);
     }
@@ -152,7 +219,7 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     }
     return res.sendStatus(status);
   });
-  return { app, store };
+  return { app, store, indexNow };
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
@@ -169,7 +236,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   const ga4=mode==='production'&&process.env.NODE_ENV==='production'&&process.env.TMC_GA4_ENABLED==='true';
   const countryLookup=ga4&&process.env.TMC_GA4_COUNTRY_DB?
     await loadCountryLookup(process.env.TMC_GA4_COUNTRY_DB):undefined;
-  const { app, store } = createWebsite({ mode, previewKey, previewLocal, delivery, ga4, countryLookup,
+  const { app, store, indexNow } = createWebsite({ mode, previewKey, previewLocal, delivery, ga4, countryLookup,
     editorKey,
     campaigns:analyticsCampaigns(process.env.TMC_GA4_CAMPAIGNS),
     file: process.env.TMC_WEBSITE_DATABASE || localPath('state/' + mode + '.sqlite')
@@ -189,11 +256,16 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   }
   const notifications = delivery ? setInterval(tick,15000) : null;
   if (notifications) tick();
+  let activeIndex;
+  const indexTick=()=>{if(!stopping&&!activeIndex)activeIndex=indexNow().catch(error=>console.error('IndexNow:',error.message)).finally(()=>{activeIndex=undefined;});};
+  const indexTimer=indexNow?setInterval(indexTick,300000):null;
+  if(indexTimer)indexTimer.unref();
   async function shutdown() {
     if (stopping) return;
     stopping = true;
     if (notifications) clearInterval(notifications);
-    await Promise.all([new Promise(resolve=>server.close(resolve)), activeDelivery]);
+    if(indexTimer)clearInterval(indexTimer);
+    await Promise.all([new Promise(resolve=>server.close(resolve)), activeDelivery,activeIndex]);
     store.close();
   }
   process.on('SIGTERM', shutdown);

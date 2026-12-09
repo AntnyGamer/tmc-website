@@ -4,10 +4,9 @@
   "scripts": {
     "test": "node --test test/*.test.mjs",
     "start": "node server.mjs",
-    "migrate": "node migration/import.mjs",
     "test:browser": "playwright test",
-    "check": "node migration/check.mjs",
-    "assets": "node migration/assets.mjs"
+    "check": "node scripts/check.mjs",
+    "assets": "node scripts/assets.mjs"
   },
   "type": "module",
   "dependencies": {

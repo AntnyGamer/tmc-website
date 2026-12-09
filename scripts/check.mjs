@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { seed, media } from '../src/render.mjs';
 
-for (const folder of ['src/','editor/','public/','migration/']) {
+for (const folder of ['src/','editor/','public/','scripts/']) {
   const root = new URL('../' + folder, import.meta.url);
   for (const file of await readdir(root)) {
     if (/\.(?:mjs|js)$/.test(file)) execFileSync(process.execPath,['--check',fileURLToPath(new URL(file,root))]);

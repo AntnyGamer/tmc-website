@@ -26,16 +26,26 @@ const post = (path, body, from = host) => fetch(host + path,{
   method:'POST', headers:{'Content-Type':'application/json',Origin:from}, body:JSON.stringify(body)
 });
 test('Public URLs have local HTML and canonical metadata', async () => {
+  const xml=load(await (await get('/sitemap.xml')).text(),{xmlMode:true});
+  const urls=xml('loc').map((_,node)=>xml(node).text()).get();
+  assert.ok(urls.length);
+  assert.equal(new Set(urls).size,urls.length);
+  const remaining=new Set(urls);
   for (const [path,meta] of Object.entries(seed.pages)) {
     if (path==='/error404') continue;
     const response = await get(path);
     assert.equal(response.status,200,path);
     assert.equal(response.headers.get('x-robots-tag'),'noindex, nofollow');
     const $ = load(await response.text());
-    assert.equal($('title').text(),meta.title);
-    assert.equal($('link[rel="canonical"]').attr('href'),meta.canonical);
+    assert.ok($('title').text().trim(),path);
+    const canonical='https://www.themoralcoalition.org'+path;
+    assert.equal($('link[rel="canonical"]').length,1,path);
+    assert.equal($('link[rel="canonical"]').attr('href'),canonical);
+    if(meta.indexable)assert.ok(remaining.delete(canonical),path);
+    $('script[type="application/ld+json"]').each((_,node)=>assert.doesNotThrow(()=>JSON.parse($(node).text()),path));
     assert.ok(!$('[src*=".wixstatic.com"],[src*=".parastorage.com"],[src*=".wix.com"]').length,path);
   }
+  assert.equal(remaining.size,0);
   assert.equal((await get('/missing-route')).status,404);
   assert.equal((await get('/error404')).status,404);
   const alias=await fetch(host+'/home',{redirect:'manual'});

@@ -15,8 +15,10 @@ export function contentStore(file) {
     'CREATE TABLE IF NOT EXISTS section_template (id TEXT PRIMARY KEY, actor TEXT NOT NULL, saved_at TEXT NOT NULL, data TEXT NOT NULL);' +
     'CREATE TABLE IF NOT EXISTS analytics_event (id TEXT PRIMARY KEY, expires INTEGER NOT NULL);' +
     'CREATE INDEX IF NOT EXISTS analytics_event_expires ON analytics_event(expires);' +
+    'CREATE TABLE IF NOT EXISTS sitemap_state (url TEXT PRIMARY KEY, digest TEXT NOT NULL, modified TEXT NOT NULL);' +
     'INSERT OR IGNORE INTO publication (id,revision_id) VALUES(1,NULL);');
 
+  const publicationId = db.prepare('SELECT revision_id FROM publication WHERE id=1');
   const current = db.prepare('SELECT r.id, r.data FROM publication p LEFT JOIN revision r ON r.id=p.revision_id WHERE p.id=1');
   const drafts = db.prepare('SELECT * FROM draft ORDER BY path');
   const draft = db.prepare('SELECT * FROM draft WHERE path=?');
@@ -89,9 +91,26 @@ export function contentStore(file) {
         return Boolean(used.get(path,path,path));
       });
     },
+    publicationId() { return publicationId.get().revision_id ?? 0; },
     published() {
       const { id, data } = current.get();
       return { id: id ?? 0, documents: data ? JSON.parse(data) : {} };
+    },
+    sitemapDates(entries,deferred=new Set()) {
+      return transactional(()=>{
+        const previous=new Map(db.prepare('SELECT * FROM sitemap_state').all().map(row=>[row.url,row]));
+        const upsert=db.prepare('INSERT INTO sitemap_state(url,digest,modified) VALUES(?,?,?) ON CONFLICT(url) DO UPDATE SET digest=excluded.digest,modified=excluded.modified');
+        const dates=new Map();
+        for(const {url,digest,lastmod} of entries){
+          const old=previous.get(url);
+          const modified=old?.digest===digest?old.modified:old?iso():(lastmod||'');
+          if(deferred.has(url)){dates.set(url,old?.modified??lastmod??'');previous.delete(url);continue;}
+          if(old?.digest!==digest)upsert.run(url,digest,modified);
+          dates.set(url,modified);previous.delete(url);
+        }
+        for(const url of previous.keys())db.prepare('DELETE FROM sitemap_state WHERE url=?').run(url);
+        return dates;
+      });
     },
     draft(path) {
       const result = draft.get(path);

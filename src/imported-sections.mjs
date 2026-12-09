@@ -1,6 +1,7 @@
 import {readFileSync} from 'node:fs';
 import postcss from 'postcss';
 
+const aliases=JSON.parse(readFileSync(new URL('../content/style-aliases.json',import.meta.url),'utf8'));
 const sourceStyles=new Map();
 const scopedStyles=new Map();
 const selectors=/([.#])([a-zA-Z_][\w-]*)/g;
@@ -10,14 +11,15 @@ const insideId=id=>id.replace(/^new-/,'copy-');
 function sectionStyles(source,component,classes,ids) {
   const cacheKey=source+'|'+component;
   if(scopedStyles.has(cacheKey))return scopedStyles.get(cacheKey);
-  let original=sourceStyles.get(source);
+  const style=Object.hasOwn(aliases,source)?aliases[source]:source;
+  let original=sourceStyles.get(style);
   if(!original){
-    original=postcss.parse(readFileSync(new URL('../content/styles/'+source+'.css',import.meta.url),'utf8'));
+    original=postcss.parse(readFileSync(new URL('../content/styles/'+style+'.css',import.meta.url),'utf8'));
     if(sourceStyles.size>=4)sourceStyles.delete(sourceStyles.keys().next().value);
-    sourceStyles.set(source,original);
+    sourceStyles.set(style,original);
   }
   // Retain the original media queries and selector specificity. Scope rules that
-  // address Wix component tokens to the new instance without importing site-wide rules.
+  // address imported component tokens to the new instance without importing site-wide rules.
   const scoped=original.clone();
   scoped.walkRules(rule=>{
     rule.selectors=rule.selectors.flatMap(selector=>{
