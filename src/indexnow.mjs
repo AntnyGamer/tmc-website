@@ -1,4 +1,4 @@
-﻿import {createHash} from 'node:crypto';
+import {createHash} from 'node:crypto';
 import {readFile,writeFile,rename} from 'node:fs/promises';
 export const digest=value=>createHash('sha256').update(value).digest('hex');
 export function changedUrls(previous,current){

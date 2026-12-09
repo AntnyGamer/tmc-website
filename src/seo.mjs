@@ -1,4 +1,4 @@
-﻿const origin='https://www.themoralcoalition.org';
+const origin='https://www.themoralcoalition.org';
 const organization={'@type':'Organization','@id':origin+'/#organization',name:'The Moral Coalition'};
 const context='https://schema.org';
 export function structuredData(page,options={}) {
@@ -9,14 +9,14 @@ export function structuredData(page,options={}) {
       author:{'@type':page.article.author==='The Moral Coalition'?'Organization':'Person',name:page.article.author},
       datePublished:old?.datePublished?.slice(0,10)===page.article.date?old.datePublished:page.article.date,
       publisher:organization,url:page.canonical,mainEntityOfPage:page.canonical};
-    if(page.lastmod)article.dateModified=page.lastmod;
+    if(page.lastmod&&page.lastmod.slice(0,10)>=page.article.date)article.dateModified=page.lastmod;else delete article.dateModified;
     if(page.article.summary)article.description=page.article.summary;
     if(page.article.cover)article.image=origin+page.article.cover;
     else if(page.managed)delete article.image;
     if(old)blocks.splice(blocks.indexOf(old),1,article);else blocks.push(article);
   }
   for(const block of blocks){
-    if(block.url&&block.url.startsWith(origin)&&block['@type']!=='Organization'&&block['@type']!=='WebSite'){
+    if(typeof block.url==='string'&&block.url.startsWith(origin)&&['WebPage','AboutPage','ContactPage','CollectionPage','ImageGallery'].includes(block['@type'])){
       const previous=block.url;
       block.url=page.canonical;
       if(typeof block['@id']==='string'&&block['@id'].startsWith(previous+'#'))block['@id']=page.canonical+block['@id'].slice(previous.length);
@@ -34,10 +34,10 @@ export function structuredData(page,options={}) {
     }
   }
   if(page.path==='/events')for(const event of options.upcoming??[]){
-    if(!event.location?.trim())continue;
+    if(typeof event.location!=='string'||!event.location.trim())continue;
     blocks.push({'@context':context,'@type':'Event',name:event.title,startDate:event.start,
       ...(event.end!==event.start?{endDate:event.end}:{}),location:{'@type':'Place',name:event.location},
-      ...(event.description?{description:event.description.replace(/\*\*|__/g,'')}:{}),...(event.photo?{image:event.photo}:{})});
+      ...(event.description?{description:event.description.replace(/\*\*|__/g,'')}:{}),...(/^https:\/\/portal\.themoralcoalition\.org\/tmc-event-photo\/\d+(?:\?v=\d+)?$/.test(event.photo??'')?{image:event.photo}:{})});
   }
   return blocks;
 }

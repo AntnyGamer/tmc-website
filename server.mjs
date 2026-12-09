@@ -40,19 +40,23 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
   const library=mediaLibrary(uploadDirectory,store,media,variantsAtStart);
   const getEvents = publicEvents(fetcher);
   const publicPages=new Map();
-  const indexKey=mode==='production'?digest('tmc-indexnow:'+editorKey):null;
+  const indexKey=mode==='production'?"8fbca5723eb02fd1222a3e3a313e137a21c2ca52f8239260":null;
+  let indexInput,indexSnapshot;
   const indexNow=indexKey&&file!==':memory:'?indexNowWorker({origin:contentOrigin,key:indexKey,stateFile:file+'.indexnow.json',snapshot:async()=>{
     const {documents}=store.published();
     const catalogue=pageCatalogue(seed,documents);
+    const events=pageEvents(await getEvents());
+    const input=digest(JSON.stringify([documents,events,store.mediaList()]));
+    if(input===indexInput)return indexSnapshot;
     const entries={};
     for(const page of catalogue.paths.values()){
       if(!page.indexable||documents[page.id]?.seo.indexable===false)continue;
       const eventsPage=page.id==='/events'||documents[page.id]?.sections.some(section=>section.imported?.source==='events');
-      const events=eventsPage?pageEvents(await getEvents()):{};
-      const html=buildPage(page,{document:documents[page.id],siteSettings:documents[siteSettingsId],teamMembers:documents[teamPageId]?.teamMembers,catalogue,library,mode,portal,analytics:false,...events});
+      const html=buildPage(page,{document:documents[page.id],siteSettings:documents[siteSettingsId],teamMembers:documents[teamPageId]?.teamMembers,catalogue,library,mode,portal,analytics:false,contactKey:delivery?.siteKey,...(eventsPage?events:{})});
       entries[page.canonical]=digest(html);
     }
-    return entries;
+    indexInput=input;
+    return indexSnapshot=entries;
   }}):null;
   let cachedRevision;
   const gaEnabled=mode==='production'&&ga4;
