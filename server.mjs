@@ -199,7 +199,7 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     if(eventsPage){
       cacheKey+=':'+digest(JSON.stringify(events));
       const cached=publicPages.get(cacheKey);
-      if(cached!==undefined)return res.type('html').send(cached);
+      if(cached!==undefined){publicPages.delete(cacheKey);publicPages.set(cacheKey,cached);return res.type('html').send(cached);}
     }
     const html=buildPage(page,{document:documents[page.id],siteSettings:documents[siteSettingsId],teamMembers:documents[teamPageId]?.teamMembers,catalogue,library,mode,portal,
       analytics:analyticsEnabled&&!noindex,campaigns,contactKey:delivery?.siteKey,noindex:mode==='preview',...events});

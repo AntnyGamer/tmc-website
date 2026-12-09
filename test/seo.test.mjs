@@ -24,7 +24,7 @@ test('event metadata follows the public upcoming feed and excludes events withou
 });
 
 import {indexNowWorker} from '../src/indexnow.mjs';
-import {mkdtemp,rm} from 'node:fs/promises';
+import {mkdtemp,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 test('IndexNow retries failed submissions, remembers successful snapshots and reports removals',async()=>{
@@ -35,6 +35,7 @@ test('IndexNow retries failed submissions, remembers successful snapshots and re
   try{
     await assert.rejects(worker());status=200;await worker();await worker();
     current={[b]:'two'};await worker();
-    assert.deepEqual(requests.map(batch=>[...batch].sort()),[[a],[a],[a,b].sort()]);
+    await writeFile(join(dir,'state.json'),'{broken');await worker();await worker();
+    assert.deepEqual(requests.map(batch=>[...batch].sort()),[[a],[a],[a,b].sort(),[b]]);
   }finally{await rm(dir,{recursive:true,force:true});}
 });
