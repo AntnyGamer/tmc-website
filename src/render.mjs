@@ -310,7 +310,7 @@ export function buildPage(page, options = {}) {
     if (!spotlightVideoPosters.has(id)) return;
     video.attr('poster', '/posters/' + id + '.webp');
     if (video.attr('data-hook') === 'react-player-file') {
-      if(!video.is('[autoplay]'))video.attr('preload', 'none');
+      video.attr('preload',video.is('[autoplay]')?'metadata':'none');
     } else {
       const button = video.siblings('[data-hook="cover-media-play"]');
       button.replaceWith($('<a>').attr({

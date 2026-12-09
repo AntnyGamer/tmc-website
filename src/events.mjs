@@ -11,7 +11,7 @@ export function publicEvents(fetcher = fetch) {
   let current = [];
   let fetched = 0;
   let update;
-  return async function refreshed(now = Date.now()) {
+  async function refreshed(now = Date.now()) {
     if (now - fetched < 60_000) return current;
     update ??= (async () => {
       try {
@@ -26,6 +26,7 @@ export function publicEvents(fetcher = fetch) {
             location: item.location, photo: item.photo_url ? new URL(item.photo_url, portal).href : null,
             recap: item.recap_description, recapPhoto: item.recap_photo_url ? new URL(item.recap_photo_url, portal).href : null
           }));
+        refreshed.ready=true;
       } catch (error) {
         console.error('Public event feed unavailable:', error.name);
       } finally {
@@ -34,5 +35,7 @@ export function publicEvents(fetcher = fetch) {
       return current;
     })();
     try { return await update; } finally { update = undefined; }
-  };
+  }
+  refreshed.ready=false;
+  return refreshed;
 }

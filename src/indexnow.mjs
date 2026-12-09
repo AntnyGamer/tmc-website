@@ -7,7 +7,7 @@ export function changedUrls(previous,current){
 export function indexNowWorker({origin,key,stateFile,snapshot,fetcher=fetch}){
   return async()=>{
     let previous={};
-    try{previous=JSON.parse(await readFile(stateFile,'utf8'));}catch(error){if(error.code!=='ENOENT')throw error;}
+    try{previous=JSON.parse(await readFile(stateFile,'utf8'));if(!previous||Array.isArray(previous)||typeof previous!=='object'||Object.entries(previous).some(([url,value])=>!url.startsWith(origin+'/')||typeof value!=='string'))throw new SyntaxError('Invalid IndexNow state');}catch(error){if(error.code!=='ENOENT'&&!(error instanceof SyntaxError))throw error;previous={};}
     const current=await snapshot();
     const urls=changedUrls(previous,current);
     for(let i=0;i<urls.length;i+=10000){
