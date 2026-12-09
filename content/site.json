@@ -3090,1079 +3090,177 @@
   ],
   "posts": [
     {
-      "id": "81d7d861-f343-4d90-beb5-ce7cd83e7661",
       "title": "The Moral Coalition Hosts Trivia Night",
       "slug": "the-moral-coalition-brings-members-together-for-trivia-night",
-      "url": {
-        "base": "https://www.themoralcoalition.org",
-        "path": "/blog/post/the-moral-coalition-brings-members-together-for-trivia-night"
-      },
       "excerpt": "On Monday, November 30, 2026, The Moral Coalition hosted its Trivia Night and Meet & Greet at its headquarters in Washington Township, New Jersey. Members and supporters gathered both in person and online for an evening of fellowship, friendly competition, and community building. The evening featured three rounds of trivia covering Christianity, American history, and The Moral Coalition’s history and principles. Virtual attendees participated in a separate trivia competition, allowing members...",
       "firstPublishedDate": "2026-12-03T21:29:08.732Z",
       "lastPublishedDate": "2026-12-06T14:45:18.431Z",
-      "memberId": "341bf812-7c5a-4363-9bff-497d7aa9259b",
       "categoryIds": [],
-      "tagIds": [],
-      "hashtags": [],
-      "pinned": false,
-      "featured": false,
-      "media": {
-        "wixMedia": {
-          "image": {
-            "id": "341bf8_6eb0d47450764dbaa1487d0c8f7eb3ec~mv2.jpg",
-            "url": "https://www.themoralcoalition.org/media/341bf8_6eb0d47450764dbaa1487d0c8f7eb3ec~mv2.jpg",
-            "height": 2252,
-            "width": 4000,
-            "filename": "20261130_194046.jpg"
-          }
-        },
-        "displayed": true,
-        "custom": false
-      },
-      "seoData": {
-        "tags": [
-          {
-            "type": "meta",
-            "props": {
-              "name": "description",
-              "content": "Recap of The Moral Coalition's November 30, 2026 Trivia Night and Meet & Greet in Washington Township, NJ, with in-person and virtual rounds."
-            },
-            "children": "",
-            "custom": false,
-            "disabled": false
-          }
-        ],
-        "settings": {
-          "preventAutoRedirect": false,
-          "keywords": []
-        }
-      },
       "cover": "/media/341bf8_6eb0d47450764dbaa1487d0c8f7eb3ec~mv2.jpg"
     },
     {
-      "id": "6f5c0f55-1ed4-426a-ba17-32d79c257eef",
       "title": "Member Spotlight Monday: Meet Angelina",
       "slug": "member-spotlight-monday",
-      "url": {
-        "base": "https://www.themoralcoalition.org",
-        "path": "/blog/post/member-spotlight-monday"
-      },
       "excerpt": "Today we have Angelina featured as our member for Member Spotlight Monday! She is a hard worker and proud to be a part of The Moral Coalition! ✝️ Angelina_Member_Spotlight.mp4",
       "firstPublishedDate": "2026-12-01T02:06:19.088Z",
       "lastPublishedDate": "2026-12-06T00:28:01.154Z",
-      "memberId": "341bf812-7c5a-4363-9bff-497d7aa9259b",
       "categoryIds": [
         "502f76a7-6f0e-479b-89a5-184fac42bff1"
       ],
-      "tagIds": [],
-      "hashtags": [],
-      "pinned": false,
-      "featured": false,
-      "media": {
-        "wixMedia": {
-          "videoV2": {
-            "id": "341bf8_134bfa5414c9453b8a8f6a2b6c73a80f",
-            "url": "",
-            "resolutions": [
-              {
-                "url": "https://www.themoralcoalition.org/media/341bf8_134bfa5414c9453b8a8f6a2b6c73a80f-1080p.mp4",
-                "height": 1920,
-                "width": 1080,
-                "format": "mp4"
-              },
-              {
-                "url": "https://www.themoralcoalition.org/media/341bf8_134bfa5414c9453b8a8f6a2b6c73a80f-720p.mp4",
-                "height": 720,
-                "width": 406,
-                "format": "mp4"
-              },
-              {
-                "url": "https://www.themoralcoalition.org/media/341bf8_134bfa5414c9453b8a8f6a2b6c73a80f-480p.mp4",
-                "height": 480,
-                "width": 270,
-                "format": "mp4"
-              },
-              {
-                "url": "https://www.themoralcoalition.org/media/341bf8_134bfa5414c9453b8a8f6a2b6c73a80f-360p.mp4",
-                "height": 360,
-                "width": 202,
-                "format": "mp4"
-              },
-              {
-                "url": "https://files.wix.com/site/media/video/341bf8_134bfa5414c9453b8a8f6a2b6c73a80f/68de9035-aaf3-48d0-93b5-844476b75552/repackage/hls",
-                "height": 0,
-                "width": 0,
-                "format": "hls"
-              }
-            ],
-            "posters": []
-          }
-        },
-        "displayed": true,
-        "custom": false
-      },
-      "seoData": {
-        "tags": [
-          {
-            "type": "meta",
-            "props": {
-              "name": "description",
-              "content": "Meet Angelina in The Moral Coalition's Member Spotlight Monday feature highlighting dedicated members and their commitment to the mission."
-            },
-            "children": "",
-            "custom": false,
-            "disabled": false
-          },
-          {
-            "type": "script",
-            "props": {
-              "type": "application/ld+json"
-            },
-            "meta": {
-              "warnings": [
-                {
-                  "code": "GOOGLE_MISSING_REQUIRED_PROPERTY",
-                  "field": "description",
-                  "shouldDisable": true
-                },
-                {
-                  "code": "GOOGLE_MISSING_REQUIRED_PROPERTY",
-                  "field": "uploadDate",
-                  "shouldDisable": true
-                }
-              ],
-              "generatedAt": "2026-12-05T23:33:15.895Z",
-              "isAiGenerated": true,
-              "disabledByValidation": true,
-              "schemaType": "VideoObject",
-              "contentHash": "9f8bcfc70e58dd24db9aae03cc280a7b69871b7baf4f10987afaab4cd49ab116"
-            },
-            "children": "{\"@context\":\"https://schema.org\",\"@type\":\"VideoObject\",\"name\":\"Angelina_Member_Spotlight.mp4\",\"thumbnailUrl\":\"https://static.wixstatic.com/media/media/341bf8_134bfa5414c9453b8a8f6a2b6c73a80ff000.jpg\",\"contentUrl\":\"https://static.wixstatic.com/media/video/341bf8_134bfa5414c9453b8a8f6a2b6c73a80f/1080p/mp4/file.mp4\"}",
-            "custom": false,
-            "disabled": true
-          },
-          {
-            "type": "script",
-            "props": {
-              "type": "application/ld+json"
-            },
-            "meta": {
-              "displayName": "Meet Angelina VideoObject"
-            },
-            "children": "{\"@context\":\"https://schema.org\",\"@type\":\"VideoObject\",\"name\":\"Member Spotlight Monday: Meet Angelina\",\"description\":\"Meet Angelina in The Moral Coalition's Member Spotlight Monday feature highlighting dedicated members and their commitment to the mission.\",\"thumbnailUrl\":\"https://static.wixstatic.com/media/341bf8_134bfa5414c9453b8a8f6a2b6c73a80ff000.jpg\",\"contentUrl\":\"https://video.wixstatic.com/video/341bf8_134bfa5414c9453b8a8f6a2b6c73a80f/1080p/mp4/file.mp4\",\"uploadDate\":\"2026-12-01T02:06:19.088Z\",\"duration\":\"PT9S\",\"publisher\":{\"@id\":\"https://www.themoralcoalition.org/#organization\"}}",
-            "custom": false,
-            "disabled": false
-          }
-        ],
-        "settings": {
-          "preventAutoRedirect": false,
-          "keywords": []
-        }
-      },
       "cover": null
     },
     {
-      "id": "60c02381-b71a-488d-8a14-e8cb56c26525",
       "title": "Brian Millan: First Remote Member",
       "slug": "member-spotlight-monday-meet-brian-millan-the-first-featured-remote-member",
-      "url": {
-        "base": "https://www.themoralcoalition.org",
-        "path": "/blog/post/member-spotlight-monday-meet-brian-millan-the-first-featured-remote-member"
-      },
       "excerpt": "Meet Brian Millan, the first remote member featured in The Moral Coalition's Member Spotlight Monday series. His involvement shows how members can support our mission from anywhere.",
       "firstPublishedDate": "2026-11-23T14:48:53.768Z",
       "lastPublishedDate": "2026-12-06T14:59:01.244Z",
-      "memberId": "341bf812-7c5a-4363-9bff-497d7aa9259b",
       "categoryIds": [
         "502f76a7-6f0e-479b-89a5-184fac42bff1"
       ],
-      "tagIds": [],
-      "hashtags": [],
-      "pinned": false,
-      "featured": false,
-      "media": {
-        "wixMedia": {
-          "videoV2": {
-            "id": "341bf8_b03f3da1a4c7427896d461c2cc259612",
-            "url": "",
-            "resolutions": [
-              {
-                "url": "https://www.themoralcoalition.org/media/341bf8_b03f3da1a4c7427896d461c2cc259612-720p.mp4",
-                "height": 1280,
-                "width": 720,
-                "format": "mp4"
-              },
-              {
-                "url": "https://www.themoralcoalition.org/media/341bf8_b03f3da1a4c7427896d461c2cc259612-480p.mp4",
-                "height": 854,
-                "width": 480,
-                "format": "mp4"
-              },
-              {
-                "url": "https://www.themoralcoalition.org/media/341bf8_b03f3da1a4c7427896d461c2cc259612-360p.mp4",
-                "height": 640,
-                "width": 360,
-                "format": "mp4"
-              },
-              {
-                "url": "https://files.wix.com/site/media/video/341bf8_b03f3da1a4c7427896d461c2cc259612/68de9035-aaf3-48d0-93b5-844476b75552/repackage/hls",
-                "height": 0,
-                "width": 0,
-                "format": "hls"
-              }
-            ],
-            "posters": []
-          }
-        },
-        "displayed": true,
-        "custom": false
-      },
-      "seoData": {
-        "tags": [
-          {
-            "type": "script",
-            "props": {
-              "type": "application/ld+json"
-            },
-            "meta": {
-              "warnings": [
-                {
-                  "code": "GOOGLE_MISSING_REQUIRED_PROPERTY",
-                  "field": "description",
-                  "shouldDisable": true
-                },
-                {
-                  "code": "GOOGLE_MISSING_REQUIRED_PROPERTY",
-                  "field": "uploadDate",
-                  "shouldDisable": true
-                }
-              ],
-              "generatedAt": "2026-11-23T14:49:03.562Z",
-              "isAiGenerated": true,
-              "disabledByValidation": true,
-              "schemaType": "VideoObject",
-              "contentHash": "946b58d07a2826cac49615fb7e56c3940e15cfe6f41669593ed33d667da93376"
-            },
-            "children": "{\"@context\":\"https://schema.org\",\"@type\":\"VideoObject\",\"name\":\"VID_20261122_074533.mp4\",\"thumbnailUrl\":\"https://static.wixstatic.com/media/media/341bf8_b03f3da1a4c7427896d461c2cc259612f000.jpg\",\"contentUrl\":\"https://static.wixstatic.com/media/video/341bf8_b03f3da1a4c7427896d461c2cc259612/720p/mp4/file.mp4\"}",
-            "custom": false,
-            "disabled": true
-          },
-          {
-            "type": "meta",
-            "props": {
-              "name": "description",
-              "content": "Meet Brian Millan, the first remote member featured in The Moral Coalition's Member Spotlight Monday series."
-            },
-            "children": "",
-            "custom": false,
-            "disabled": false
-          },
-          {
-            "type": "script",
-            "props": {
-              "type": "application/ld+json"
-            },
-            "meta": {
-              "displayName": "Meet Brian Millan VideoObject"
-            },
-            "children": "{\"@context\":\"https://schema.org\",\"@type\":\"VideoObject\",\"name\":\"Member Spotlight Monday: Meet Brian Millan\",\"description\":\"Meet Brian Millan, the first remote member featured in The Moral Coalition's Member Spotlight Monday series.\",\"thumbnailUrl\":\"https://static.wixstatic.com/media/341bf8_b03f3da1a4c7427896d461c2cc259612f000.jpg\",\"contentUrl\":\"https://video.wixstatic.com/video/341bf8_b03f3da1a4c7427896d461c2cc259612/720p/mp4/file.mp4\",\"uploadDate\":\"2026-11-23T14:48:53.768Z\",\"duration\":\"PT32S\",\"publisher\":{\"@id\":\"https://www.themoralcoalition.org/#organization\"}}",
-            "custom": false,
-            "disabled": false
-          }
-        ],
-        "settings": {
-          "preventAutoRedirect": false,
-          "keywords": []
-        }
-      },
       "cover": null
     },
     {
-      "id": "bf31e88e-f642-4f8b-b8f3-24f73e040c93",
       "title": "Member Spotlight Monday: Meet Thomas Petrowski",
       "slug": "member-spotlight-monday-meet-thomas-petrowski",
-      "url": {
-        "base": "https://www.themoralcoalition.org",
-        "path": "/blog/post/member-spotlight-monday-meet-thomas-petrowski"
-      },
       "excerpt": "Every strong community has people whose steady presence helps give it shape. They show up, take part, encourage others, and remind everyone that a mission is lived out one person at a time. That is the heart behind Member Spotlight Mondays, a new weekly series from The Moral Coalition. Each Monday, we will highlight one member of the coalition, give them a chance to introduce themselves, and share what The Moral Coalition means to them. For our very first spotlight, we are proud to introduce...",
       "firstPublishedDate": "2026-11-02T16:23:29.266Z",
       "lastPublishedDate": "2026-11-24T00:27:53.069Z",
-      "memberId": "341bf812-7c5a-4363-9bff-497d7aa9259b",
       "categoryIds": [
         "502f76a7-6f0e-479b-89a5-184fac42bff1"
       ],
-      "tagIds": [],
-      "hashtags": [],
-      "pinned": false,
-      "featured": false,
-      "media": {
-        "wixMedia": {
-          "videoV2": {
-            "id": "341bf8_2f519b1160b4471da405962d46d844b8",
-            "url": "",
-            "resolutions": [
-              {
-                "url": "https://www.themoralcoalition.org/media/341bf8_2f519b1160b4471da405962d46d844b8-360p.mp4",
-                "height": 568,
-                "width": 320,
-                "format": "mp4"
-              },
-              {
-                "url": "https://files.wix.com/site/media/video/341bf8_2f519b1160b4471da405962d46d844b8/68de9035-aaf3-48d0-93b5-844476b75552/repackage/hls",
-                "height": 0,
-                "width": 0,
-                "format": "hls"
-              }
-            ],
-            "posters": []
-          }
-        },
-        "displayed": true,
-        "custom": false
-      },
-      "seoData": {
-        "tags": [
-          {
-            "type": "meta",
-            "props": {
-              "name": "description",
-              "content": "Meet Thomas Petrowski in The Moral Coalition's first Member Spotlight Monday, introducing the people and stories behind the organization."
-            },
-            "children": "",
-            "custom": false,
-            "disabled": false
-          }
-        ],
-        "settings": {
-          "preventAutoRedirect": false,
-          "keywords": []
-        }
-      },
       "cover": null
     },
     {
-      "id": "37b78fd9-4164-4ee5-891b-77455960c39c",
       "title": "The Consequences of Abortion",
       "slug": "the-consequences-of-abortion",
-      "url": {
-        "base": "https://www.themoralcoalition.org",
-        "path": "/blog/post/the-consequences-of-abortion"
-      },
       "excerpt": "A reflection on a 40 Days for Life prayer gathering in Cherry Hill and a moment that showed how abortion decisions can affect more people than just the mother.",
       "firstPublishedDate": "2026-10-22T15:24:52.224Z",
       "lastPublishedDate": "2026-11-22T15:15:06.337Z",
-      "memberId": "341bf812-7c5a-4363-9bff-497d7aa9259b",
       "categoryIds": [],
-      "tagIds": [],
-      "hashtags": [],
-      "pinned": false,
-      "featured": false,
-      "media": {
-        "wixMedia": {
-          "image": {
-            "id": "341bf8_26533687482d4326bcb30137e987aca1~mv2.png",
-            "url": "https://www.themoralcoalition.org/media/341bf8_26533687482d4326bcb30137e987aca1~mv2.png",
-            "height": 1536,
-            "width": 2048,
-            "filename": "image.png"
-          }
-        },
-        "displayed": true,
-        "custom": false
-      },
-      "seoData": {
-        "tags": [
-          {
-            "type": "meta",
-            "props": {
-              "name": "description",
-              "content": "A reflection on The Moral Coalition's participation in a 40 Days for Life prayer gathering outside a clinic in Cherry Hill, New Jersey."
-            },
-            "children": "",
-            "custom": false,
-            "disabled": false
-          }
-        ],
-        "settings": {
-          "preventAutoRedirect": false,
-          "keywords": []
-        }
-      },
       "cover": "/media/341bf8_26533687482d4326bcb30137e987aca1~mv2.png"
     },
     {
-      "id": "4adb6394-c657-4b7c-85bb-4d28155e8ce9",
       "title": "The Moral Coalition's Life Chain attendance",
       "slug": "the-moral-coalitions-life-chain-attendance",
-      "url": {
-        "base": "https://www.themoralcoalition.org",
-        "path": "/blog/post/the-moral-coalitions-life-chain-attendance"
-      },
       "excerpt": "The Moral Coalition attended an October 4, 2026 Life Chain near Glassboro alongside parishioners and local residents. Read about the event and the response from passersby.",
       "firstPublishedDate": "2026-10-09T00:52:13.618Z",
       "lastPublishedDate": "2026-11-22T15:15:06.211Z",
-      "memberId": "341bf812-7c5a-4363-9bff-497d7aa9259b",
       "categoryIds": [],
-      "tagIds": [],
-      "hashtags": [],
-      "pinned": false,
-      "featured": false,
-      "media": {
-        "wixMedia": {
-          "image": {
-            "id": "341bf8_744cf72e16df48ebbb410d9d503c4d83~mv2.png",
-            "url": "https://www.themoralcoalition.org/media/341bf8_744cf72e16df48ebbb410d9d503c4d83~mv2.png",
-            "height": 459,
-            "width": 534,
-            "filename": "Screenshot 2026-10-08 205113.png"
-          }
-        },
-        "displayed": true,
-        "custom": false
-      },
-      "seoData": {
-        "tags": [
-          {
-            "type": "meta",
-            "props": {
-              "name": "description",
-              "content": "Read about The Moral Coalition's participation in an October 2026 Life Chain event with local residents and Mary, Mother of Mercy Parish."
-            },
-            "children": "",
-            "custom": false,
-            "disabled": false
-          }
-        ],
-        "settings": {
-          "preventAutoRedirect": false,
-          "keywords": []
-        }
-      },
       "cover": "/media/341bf8_744cf72e16df48ebbb410d9d503c4d83~mv2.png"
     },
     {
-      "id": "e66934ff-5fc3-42e5-9dae-f773805f3731",
       "title": "Abortion: Why it's wrong",
       "slug": "abortion-why-it-s-wrong",
-      "url": {
-        "base": "https://www.themoralcoalition.org",
-        "path": "/blog/post/abortion-why-it-s-wrong"
-      },
       "excerpt": "It is true that abortion is a highly sensitive and controversial topic in society. However, it is important to state that The Moral Coalition supports the right to life for unborn babies, no matter the gestational age. A baby's heart begins beating at 6 weeks, but that does not matter as much as God's Word. According to Jeremiah 1:4–5, God said \"I knew you before I formed you in your mother’s womb.\" This is important evidence that we have held importance to God before we were born, and that...",
       "firstPublishedDate": "2026-08-22T19:16:17.297Z",
       "lastPublishedDate": "2026-11-24T00:46:52.649Z",
-      "memberId": "341bf812-7c5a-4363-9bff-497d7aa9259b",
       "categoryIds": [
         "b9ab6a7a-dd5e-448e-b91b-5c1187ed511c"
       ],
-      "tagIds": [],
-      "hashtags": [],
-      "pinned": false,
-      "featured": false,
-      "media": {
-        "wixMedia": {
-          "image": {
-            "id": "341bf8_40aed30316e54d2baac6952bb47dcad9~mv2.png",
-            "url": "https://www.themoralcoalition.org/media/341bf8_40aed30316e54d2baac6952bb47dcad9~mv2.png",
-            "height": 1402,
-            "width": 1122,
-            "filename": "01_Faith_in_Action.png"
-          }
-        },
-        "displayed": true,
-        "custom": false
-      },
-      "seoData": {
-        "tags": [
-          {
-            "type": "meta",
-            "props": {
-              "name": "description",
-              "content": "The Moral Coalition explains its pro-life beliefs and discusses abortion through a Christian perspective and the Book of Jeremiah."
-            },
-            "children": "",
-            "custom": false,
-            "disabled": false
-          }
-        ],
-        "settings": {
-          "preventAutoRedirect": false,
-          "keywords": []
-        }
-      },
       "cover": "/media/341bf8_40aed30316e54d2baac6952bb47dcad9~mv2.png"
     },
     {
-      "id": "2b6df7ee-1786-4aa4-a872-e836cfc1473e",
       "title": "PUBLIC MEETING: 7/14/26",
       "slug": "public-meeting-7-14-26",
-      "url": {
-        "base": "https://www.themoralcoalition.org",
-        "path": "/blog/post/public-meeting-7-14-26"
-      },
       "excerpt": "An announcement for our July 14, 2026 public meeting in Turnersville, featuring Martino Cartier, Councilman Jack Yerkes, refreshments, discussion, and a bylaw review.",
       "firstPublishedDate": "2026-07-12T18:10:32.830Z",
       "lastPublishedDate": "2026-11-22T15:15:06.226Z",
-      "memberId": "341bf812-7c5a-4363-9bff-497d7aa9259b",
       "categoryIds": [],
-      "tagIds": [],
-      "hashtags": [],
-      "pinned": false,
-      "featured": false,
-      "media": {
-        "wixMedia": {
-          "image": {
-            "id": "341bf8_5da41766a9864e7c8802bc6522c5ac0f~mv2.png",
-            "url": "https://www.themoralcoalition.org/media/341bf8_5da41766a9864e7c8802bc6522c5ac0f~mv2.png",
-            "height": 1000,
-            "width": 1000,
-            "filename": "themoralcoalition.png"
-          }
-        },
-        "displayed": true,
-        "custom": false
-      },
-      "seoData": {
-        "tags": [
-          {
-            "type": "meta",
-            "props": {
-              "name": "description",
-              "content": "An archived announcement for The Moral Coalition's July 14, 2026 public meeting in Turnersville, New Jersey, including the program and speakers."
-            },
-            "children": "",
-            "custom": false,
-            "disabled": false
-          }
-        ],
-        "settings": {
-          "preventAutoRedirect": false,
-          "keywords": []
-        }
-      },
       "cover": "/media/341bf8_5da41766a9864e7c8802bc6522c5ac0f~mv2.png"
     },
     {
-      "id": "1e1d69ff-a1f1-4f76-94de-5308483880b4",
       "title": "An Appeal to the Youth",
       "slug": "an-appeal-to-the-youth",
-      "url": {
-        "base": "https://www.themoralcoalition.org",
-        "path": "/blog/post/an-appeal-to-the-youth"
-      },
       "excerpt": "Society is on a steep decline. Religion is on a decline. The fight for Christian values is needed now more than it has been since the Reconquista of the Iberian Peninsula. However, if anything, the revival of Christianity is even more important now than it was over a thousand years ago. The Iberian Peninsula was taken over almost completely by anti-Christian forces by the early 700s. Starting with only a few hundred Christians, the tide eventually turned, and the anti-Christian forces were...",
       "firstPublishedDate": "2026-07-06T19:10:01Z",
       "lastPublishedDate": "2026-11-24T00:46:52.652Z",
-      "memberId": "341bf812-7c5a-4363-9bff-497d7aa9259b",
       "categoryIds": [],
-      "tagIds": [],
-      "hashtags": [],
-      "pinned": false,
-      "featured": false,
-      "media": {
-        "wixMedia": {
-          "image": {
-            "id": "341bf8_4b5688a5fc1d429191a3f06c958f36fa~mv2.png",
-            "url": "https://www.themoralcoalition.org/media/341bf8_4b5688a5fc1d429191a3f06c958f36fa~mv2.png",
-            "height": 1402,
-            "width": 1122,
-            "filename": "03_Stronger_Generation.png"
-          }
-        },
-        "displayed": true,
-        "custom": false
-      },
-      "seoData": {
-        "tags": [
-          {
-            "type": "meta",
-            "props": {
-              "name": "description",
-              "content": "The Moral Coalition reflects on Christian history, the Reconquista, and the role of young people in preserving religious and moral traditions."
-            },
-            "children": "",
-            "custom": false,
-            "disabled": false
-          }
-        ],
-        "settings": {
-          "preventAutoRedirect": false,
-          "keywords": []
-        }
-      },
       "cover": "/media/341bf8_4b5688a5fc1d429191a3f06c958f36fa~mv2.png"
     },
     {
-      "id": "8420631b-1881-43be-a21b-a7ea4c0b3d41",
       "title": "Orans Posture: Why you should stop doing it",
       "slug": "orans-posture-why-you-should-stop-doing-it",
-      "url": {
-        "base": "https://www.themoralcoalition.org",
-        "path": "/blog/post/orans-posture-why-you-should-stop-doing-it"
-      },
       "excerpt": "When you go to Mass, especially a Catholic Mass, you may see many people imitate the priest by holding up their hands with their palms facing upward or outward. Wikipedia describes this simply as: \"Orans, a loanword from Medieval Latin orans translated as \"one who is praying or pleading\", also orant or orante, as well as lifting up holy hands, is a posture or bodily attitude of prayer, usually standing, with the elbows close to the sides of the body and with the hands outstretched sideways,...",
       "firstPublishedDate": "2026-07-01T15:39:37Z",
       "lastPublishedDate": "2026-12-06T00:27:33.304Z",
-      "memberId": "341bf812-7c5a-4363-9bff-497d7aa9259b",
       "categoryIds": [],
-      "tagIds": [],
-      "hashtags": [],
-      "pinned": false,
-      "featured": false,
-      "media": {
-        "wixMedia": {
-          "image": {
-            "id": "341bf8_0199ee0594574541ac9c6b65166b82cb~mv2.png",
-            "url": "https://www.themoralcoalition.org/media/341bf8_0199ee0594574541ac9c6b65166b82cb~mv2.png",
-            "height": 768,
-            "width": 1024,
-            "filename": "sunlit stone church sanctuary architecture.png"
-          }
-        },
-        "displayed": true,
-        "custom": true
-      },
-      "seoData": {
-        "tags": [
-          {
-            "type": "meta",
-            "props": {
-              "name": "description",
-              "content": "A discussion of the Orans prayer posture during Catholic Mass, including questions about its use by laypeople and references to church guidance."
-            },
-            "children": "",
-            "custom": false,
-            "disabled": false
-          }
-        ],
-        "settings": {
-          "preventAutoRedirect": false,
-          "keywords": []
-        }
-      },
       "cover": "/media/341bf8_0199ee0594574541ac9c6b65166b82cb~mv2.png"
     },
     {
-      "id": "079976af-f700-4762-87bc-c29e58d4f420",
       "title": "PUBLIC MEETING: 6/29/26",
       "slug": "public-meeting-6-29-26",
-      "url": {
-        "base": "https://www.themoralcoalition.org",
-        "path": "/blog/post/public-meeting-6-29-26"
-      },
       "excerpt": "An announcement for our June 29, 2026 public meeting in Turnersville, featuring Damon Galdo, Councilman Peter Del Borrello III, discussion, and a signing of the bylaws.",
       "firstPublishedDate": "2026-06-28T17:33:12.774Z",
       "lastPublishedDate": "2026-11-22T15:15:06.218Z",
-      "memberId": "341bf812-7c5a-4363-9bff-497d7aa9259b",
       "categoryIds": [],
-      "tagIds": [],
-      "hashtags": [],
-      "pinned": false,
-      "featured": false,
-      "media": {
-        "wixMedia": {
-          "image": {
-            "id": "341bf8_5da41766a9864e7c8802bc6522c5ac0f~mv2.png",
-            "url": "https://www.themoralcoalition.org/media/341bf8_5da41766a9864e7c8802bc6522c5ac0f~mv2.png",
-            "height": 1000,
-            "width": 1000,
-            "filename": "themoralcoalition.png"
-          }
-        },
-        "displayed": true,
-        "custom": false
-      },
-      "seoData": {
-        "tags": [
-          {
-            "type": "meta",
-            "props": {
-              "name": "description",
-              "content": "An archived announcement for The Moral Coalition's June 29, 2026 public meeting in Turnersville, New Jersey, with its agenda and guest speakers."
-            },
-            "children": "",
-            "custom": false,
-            "disabled": false
-          }
-        ],
-        "settings": {
-          "preventAutoRedirect": false,
-          "keywords": []
-        }
-      },
       "cover": "/media/341bf8_5da41766a9864e7c8802bc6522c5ac0f~mv2.png"
     },
     {
-      "id": "b27cb2fb-7d93-435d-8aeb-d338da57dbbe",
       "title": "The 4Bs: Relationship Standards",
       "slug": "the-4bs-relationship-standards",
-      "url": {
-        "base": "https://www.themoralcoalition.org",
-        "path": "/blog/post/the-4bs-relationship-standards"
-      },
       "excerpt": "The 4Bs—Beliefs, Boundaries, Bad Mindset, and Behavior—are relationship standards focused on compatibility, healthy boundaries, trust, and faithfulness.",
       "firstPublishedDate": "2026-05-22T19:43:58Z",
       "lastPublishedDate": "2026-11-24T00:27:53.109Z",
-      "memberId": "341bf812-7c5a-4363-9bff-497d7aa9259b",
       "categoryIds": [
         "b9ab6a7a-dd5e-448e-b91b-5c1187ed511c"
       ],
-      "tagIds": [],
-      "hashtags": [],
-      "pinned": false,
-      "featured": false,
-      "media": {
-        "wixMedia": {
-          "image": {
-            "id": "341bf8_8044927ce39a467c9e56c4acc47108df~mv2.png",
-            "url": "https://www.themoralcoalition.org/media/341bf8_8044927ce39a467c9e56c4acc47108df~mv2.png",
-            "height": 1350,
-            "width": 1080,
-            "filename": "11_commitment_matters.png"
-          }
-        },
-        "displayed": true,
-        "custom": true
-      },
-      "seoData": {
-        "tags": [
-          {
-            "type": "meta",
-            "props": {
-              "name": "description",
-              "content": "Learn about The Moral Coalition's four relationship standards: beliefs, boundaries, bad mindset, and behavior, with explanations of each."
-            },
-            "children": "",
-            "custom": false,
-            "disabled": false
-          }
-        ],
-        "settings": {
-          "preventAutoRedirect": false,
-          "keywords": []
-        }
-      },
       "cover": "/media/341bf8_8044927ce39a467c9e56c4acc47108df~mv2.png"
     },
     {
-      "id": "e6a7f9cb-33df-4998-9f3d-1f29f541b251",
       "title": "LEMONADE STAND! June 6th–June 7th",
       "slug": "lemonade-stand-june-6th-june-7th",
-      "url": {
-        "base": "https://www.themoralcoalition.org",
-        "path": "/blog/post/lemonade-stand-june-6th-june-7th"
-      },
       "excerpt": "The Moral Coalition is hosting a lemonade stand on June 6th and June 7th! Stop by to buy delicious lemonade and support our organization! The lemonade stand will be open at Plaza 42 in Turnersville near the Black Horse Pike from 11:15AM to 5:30PM both days. All proceeds will go directly to supporting The Moral Coalition! Times and dates pending weather!",
       "firstPublishedDate": "2026-05-22T13:32:16.105Z",
       "lastPublishedDate": "2026-11-24T00:27:53.108Z",
-      "memberId": "341bf812-7c5a-4363-9bff-497d7aa9259b",
       "categoryIds": [],
-      "tagIds": [],
-      "hashtags": [],
-      "pinned": false,
-      "featured": false,
-      "media": {
-        "wixMedia": {
-          "image": {
-            "id": "341bf8_3f9b9d56776a40b8b98e842695bf678e~mv2.jpg",
-            "url": "https://www.themoralcoalition.org/media/341bf8_3f9b9d56776a40b8b98e842695bf678e~mv2.jpg",
-            "height": 4000,
-            "width": 2252,
-            "filename": "20260606_124304.jpg"
-          }
-        },
-        "displayed": true,
-        "custom": true
-      },
-      "seoData": {
-        "tags": [
-          {
-            "type": "meta",
-            "props": {
-              "name": "description",
-              "content": "An archived announcement for The Moral Coalition's June 2026 lemonade stand fundraiser in Turnersville, New Jersey."
-            },
-            "children": "",
-            "custom": false,
-            "disabled": false
-          }
-        ],
-        "settings": {
-          "preventAutoRedirect": false,
-          "keywords": []
-        }
-      },
       "cover": "/media/341bf8_3f9b9d56776a40b8b98e842695bf678e~mv2.jpg"
     },
     {
-      "id": "d9345a71-ced8-49a6-97bb-93c620358516",
       "title": "What we DO NOT support",
       "slug": "what-we-do-not-support",
-      "url": {
-        "base": "https://www.themoralcoalition.org",
-        "path": "/blog/post/what-we-do-not-support"
-      },
       "excerpt": "The Moral Coalition explains its rejection of violent movements and extremist ideologies and its opposition to intimidation and unprovoked violence.",
       "firstPublishedDate": "2026-05-04T13:57:10.984Z",
       "lastPublishedDate": "2026-11-24T00:27:53.093Z",
-      "memberId": "341bf812-7c5a-4363-9bff-497d7aa9259b",
       "categoryIds": [],
-      "tagIds": [],
-      "hashtags": [],
-      "pinned": false,
-      "featured": false,
-      "media": {
-        "wixMedia": {
-          "image": {
-            "id": "341bf8_5da41766a9864e7c8802bc6522c5ac0f~mv2.png",
-            "url": "https://www.themoralcoalition.org/media/341bf8_5da41766a9864e7c8802bc6522c5ac0f~mv2.png",
-            "height": 1000,
-            "width": 1000,
-            "filename": "themoralcoalition.png"
-          }
-        },
-        "displayed": true,
-        "custom": true
-      },
-      "seoData": {
-        "tags": [
-          {
-            "type": "meta",
-            "props": {
-              "name": "description",
-              "content": "The Moral Coalition outlines its positions on violence, intimidation, and ideologies it does not support, along with its organizational principles."
-            },
-            "children": "",
-            "custom": false,
-            "disabled": false
-          }
-        ],
-        "settings": {
-          "preventAutoRedirect": false,
-          "keywords": []
-        }
-      },
       "cover": "/media/341bf8_5da41766a9864e7c8802bc6522c5ac0f~mv2.png"
     },
     {
-      "id": "d958c218-555d-410f-aa6e-00f77d7a2f38",
       "title": "The Moral Coalition is beginning!",
       "slug": "the-moral-coalition-is-beginning",
-      "url": {
-        "base": "https://www.themoralcoalition.org",
-        "path": "/blog/post/the-moral-coalition-is-beginning"
-      },
       "excerpt": "We raised enough to purchase flyers, stickers, brochures, business cards, and a banner for The Moral Coalition. Thank you to everyone who supported us!",
       "firstPublishedDate": "2026-05-02T18:21:21.896Z",
       "lastPublishedDate": "2026-11-24T00:27:53.080Z",
-      "memberId": "341bf812-7c5a-4363-9bff-497d7aa9259b",
       "categoryIds": [],
-      "tagIds": [],
-      "hashtags": [],
-      "pinned": false,
-      "featured": false,
-      "media": {
-        "wixMedia": {
-          "image": {
-            "id": "341bf8_639edc0d4e884ee5b3840ad2bbf5107e~mv2.png",
-            "url": "https://www.themoralcoalition.org/media/341bf8_639edc0d4e884ee5b3840ad2bbf5107e~mv2.png",
-            "height": 1350,
-            "width": 1080,
-            "filename": "TMC_01_Real_Action_Real_Impact.png"
-          }
-        },
-        "displayed": true,
-        "custom": true
-      },
-      "seoData": {
-        "tags": [
-          {
-            "type": "meta",
-            "props": {
-              "name": "description",
-              "content": "An early update from The Moral Coalition about community support, fundraising, and the printing of flyers, stickers, brochures, and a banner."
-            },
-            "children": "",
-            "custom": false,
-            "disabled": false
-          }
-        ],
-        "settings": {
-          "preventAutoRedirect": false,
-          "keywords": []
-        }
-      },
       "cover": "/media/341bf8_639edc0d4e884ee5b3840ad2bbf5107e~mv2.png"
     },
     {
-      "id": "6ba6496a-a0f1-4480-90ac-deab1224662a",
       "title": "Christ in society",
       "slug": "christ-in-society",
-      "url": {
-        "base": "https://www.themoralcoalition.org",
-        "path": "/blog/post/christ-in-society"
-      },
       "excerpt": "As time goes on we see the decline of Christianity in society... This is not the American way. America was founded on Christian thought and ideals. Without Christianity in our society we will cease to be the American nation that the Founding Fathers created. Morality is a necessity for a productive society. It's sad to see the immoral things happening in our country right now.",
       "firstPublishedDate": "2026-01-10T15:35:33.382Z",
       "lastPublishedDate": "2026-11-24T00:27:53.069Z",
-      "memberId": "341bf812-7c5a-4363-9bff-497d7aa9259b",
       "categoryIds": [],
-      "tagIds": [],
-      "hashtags": [],
-      "pinned": false,
-      "featured": false,
-      "media": {
-        "wixMedia": {
-          "image": {
-            "id": "341bf8_116d7ed935cd45589eb6fcdef01fcfab~mv2.png",
-            "url": "https://www.themoralcoalition.org/media/341bf8_116d7ed935cd45589eb6fcdef01fcfab~mv2.png",
-            "height": 1402,
-            "width": 1122,
-            "filename": "05_Faith_Guides_Everything.png"
-          }
-        },
-        "displayed": true,
-        "custom": true
-      },
-      "seoData": {
-        "tags": [
-          {
-            "type": "meta",
-            "props": {
-              "name": "description",
-              "content": "The Moral Coalition reflects on Christianity's influence on American society and the place of faith and moral values in public life."
-            },
-            "children": "",
-            "custom": false,
-            "disabled": false
-          },
-          {
-            "type": "title",
-            "children": "Christ in society | The Moral Coalition",
-            "custom": false,
-            "disabled": false
-          }
-        ],
-        "settings": {
-          "preventAutoRedirect": false,
-          "keywords": []
-        }
-      },
       "cover": "/media/341bf8_116d7ed935cd45589eb6fcdef01fcfab~mv2.png"
     },
     {
-      "id": "14c5422f-d354-42e1-a8ac-0f4c935a3422",
       "title": "Morality in society",
       "slug": "morality-in-society",
-      "url": {
-        "base": "https://www.themoralcoalition.org",
-        "path": "/blog/post/morality-in-society"
-      },
       "excerpt": "Sadly in society, many people have turned away from moral values. That is why I created this organization. To fight for morality. To encourage tradition. To guide people to become better people.  I hope that you can join our fight for a better and more moral society!",
       "firstPublishedDate": "2026-01-07T23:40:41.288Z",
       "lastPublishedDate": "2026-11-24T00:27:53.250Z",
-      "memberId": "341bf812-7c5a-4363-9bff-497d7aa9259b",
       "categoryIds": [],
-      "tagIds": [],
-      "hashtags": [],
-      "pinned": false,
-      "featured": false,
-      "media": {
-        "wixMedia": {
-          "image": {
-            "id": "341bf8_472ad83382214dda86d8b77d0d971548~mv2.png",
-            "url": "https://www.themoralcoalition.org/media/341bf8_472ad83382214dda86d8b77d0d971548~mv2.png",
-            "height": 1350,
-            "width": 1080,
-            "filename": "09_foundations.png"
-          }
-        },
-        "displayed": true,
-        "custom": true
-      },
-      "seoData": {
-        "tags": [
-          {
-            "type": "meta",
-            "props": {
-              "name": "description",
-              "content": "An introductory reflection on the founding of The Moral Coalition and its goal of encouraging morality, tradition, and responsibility."
-            },
-            "children": "",
-            "custom": false,
-            "disabled": false
-          },
-          {
-            "type": "title",
-            "children": "Morality in society | The Moral Coalition",
-            "custom": false,
-            "disabled": false
-          }
-        ],
-        "settings": {
-          "preventAutoRedirect": false,
-          "keywords": []
-        }
-      },
       "cover": "/media/341bf8_472ad83382214dda86d8b77d0d971548~mv2.png"
     },
     {
-      "id": "6e06d13f-34b2-4473-bb9e-a9c96e9649b1",
       "title": "Ephesians 6:11",
       "slug": "ephesians-6-11",
-      "url": {
-        "base": "https://www.themoralcoalition.org",
-        "path": "/blog/post/ephesians-6-11"
-      },
       "excerpt": "My Bible app gave me a verse today that really stood out to me. The verse comes from Ephesians 6:11 (NIV):",
       "firstPublishedDate": "2026-09-26T16:34:06.884Z",
       "lastPublishedDate": "2026-11-11T16:15:58.485Z",
-      "memberId": "341bf812-7c5a-4363-9bff-497d7aa9259b",
       "categoryIds": [
         "9286e15e-b6b2-4af9-a781-3b59ea96725f"
       ],
-      "tagIds": [],
-      "hashtags": [],
-      "pinned": false,
-      "featured": false,
-      "media": {
-        "wixMedia": {
-          "image": {
-            "id": "341bf8_20d7a76ead754bada666e56d948c6206~mv2.webp",
-            "url": "https://www.themoralcoalition.org/media/341bf8_20d7a76ead754bada666e56d948c6206~mv2.webp",
-            "height": 1018,
-            "width": 1080,
-            "filename": "blog-jesus-walking-on-water.webp"
-          }
-        },
-        "displayed": true,
-        "custom": true
-      },
-      "seoData": {
-        "tags": [
-          {
-            "type": "meta",
-            "props": {
-              "name": "description",
-              "content": "A reflection on Ephesians 6:11, the armor of God, and what standing firm in Christian faith means to The Moral Coalition."
-            },
-            "children": "",
-            "custom": false,
-            "disabled": false
-          },
-          {
-            "type": "title",
-            "children": "Ephesians 6:11 and the Armor of God | The Moral Coalition",
-            "custom": false,
-            "disabled": false
-          }
-        ],
-        "settings": {
-          "preventAutoRedirect": false,
-          "keywords": []
-        }
-      },
       "cover": "/media/341bf8_20d7a76ead754bada666e56d948c6206~mv2.webp"
     }
   ]

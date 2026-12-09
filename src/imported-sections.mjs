@@ -17,7 +17,7 @@ function sectionStyles(source,component,classes,ids) {
     sourceStyles.set(source,original);
   }
   // Retain the original media queries and selector specificity. Scope rules that
-  // address Wix component tokens to the new instance without importing site-wide rules.
+  // address imported component tokens to the new instance without importing site-wide rules.
   const scoped=original.clone();
   scoped.walkRules(rule=>{
     rule.selectors=rule.selectors.flatMap(selector=>{
