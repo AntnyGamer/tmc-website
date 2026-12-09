@@ -112,24 +112,31 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     const owner=ownerFile(req.params.name);
     const item=owner&&library.record(owner);
     if(!item||item.archived)return res.sendStatus(404);
-    const {documents,catalogue}=published();
-    const pages=[...catalogue.paths.values()];
-    const publicDocuments=pages.map(page=>documents[page.id]);
-    publicDocuments.push(documents[siteSettingsId]);
-    if(pages.some(page=>page.key==='our-team'||documents[page.id]?.sections.some(section=>section.imported?.source==='our-team'))){
-      publicDocuments.push(documents[teamPageId]?.teamMembers);
+    const snapshot=published();
+    const {documents,catalogue}=snapshot;
+    if(!snapshot.uploads){
+      const pages=[...catalogue.paths.values()];
+      const publicDocuments=pages.map(page=>documents[page.id]);
+      publicDocuments.push(documents[siteSettingsId]);
+      if(pages.some(page=>page.key==='our-team'||documents[page.id]?.sections.some(section=>section.imported?.source==='our-team'))){
+        publicDocuments.push(documents[teamPageId]?.teamMembers);
+      }
+      snapshot.uploads=referencedUploads(publicDocuments);
     }
-    if(!referencedUploads(publicDocuments).has(owner))return res.sendStatus(404);
+    if(!snapshot.uploads.has(owner))return res.sendStatus(404);
     return res.sendFile(req.params.name,{root:library.directory,maxAge:'1h',dotfiles:'deny'});
   });
   app.get('/robots.txt', (_req, res) => res.type('text').send(mode === 'preview'
     ? 'User-agent: *\nDisallow: /\n'
     : 'User-agent: *\nAllow: /\nDisallow: /_manage/\nDisallow: /analytics/\nSitemap: ' + contentOrigin + '/sitemap.xml\n'));
   app.get('/rss.xml', (_req,res)=>{
-    const {documents,catalogue}=published();
+    const snapshot=published();
+    if(snapshot.rss)return res.type('application/rss+xml').send(snapshot.rss);
+    const {documents,catalogue}=snapshot;
     const articles=[...catalogue.paths.values()].filter(page=>page.article&&page.indexable&&documents[page.id]?.seo.indexable!==false).sort((a,b)=>b.article.date.localeCompare(a.article.date));
     const items=articles.map(page=>'<item><title>'+escape(page.heading)+'</title><link>'+escape(page.canonical)+'</link><guid>'+escape(page.canonical)+'</guid><pubDate>'+new Date(page.article.date).toUTCString()+'</pubDate><description>'+escape(page.article.summary)+'</description></item>');
-    res.type('application/rss+xml').send('<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>The Moral Coalition</title><link>'+contentOrigin+'/blog</link><description>Published articles from The Moral Coalition</description>'+items.join('')+'</channel></rss>');
+    snapshot.rss='<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>The Moral Coalition</title><link>'+contentOrigin+'/blog</link><description>Published articles from The Moral Coalition</description>'+items.join('')+'</channel></rss>';
+    res.type('application/rss+xml').send(snapshot.rss);
   });
   let imageRevision,imageXml,imageEntries;
   function refreshSitemap(){
@@ -158,7 +165,7 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
       cachedRevision=id;
       publicPages.clear();
     }
-    const cacheKey=(analyticsEnabled?'ga:':'plain:')+req.path;
+    let cacheKey=(analyticsEnabled?'ga:':'plain:')+req.path;
     const cached=publicPages.get(cacheKey);
     if(cached!==undefined){
       publicPages.delete(cacheKey);
@@ -177,9 +184,14 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     if(noindex)res.set('X-Robots-Tag','noindex');
     const eventsPage=page.id==='/events'||documents[page.id]?.sections.some(section=>section.imported?.source==='events');
     const events=eventsPage?pageEvents(await getEvents()):{};
+    if(eventsPage){
+      cacheKey+=':'+digest(JSON.stringify(events));
+      const cached=publicPages.get(cacheKey);
+      if(cached!==undefined)return res.type('html').send(cached);
+    }
     const html=buildPage(page,{document:documents[page.id],siteSettings:documents[siteSettingsId],teamMembers:documents[teamPageId]?.teamMembers,catalogue,library,mode,portal,
       analytics:analyticsEnabled&&!noindex,campaigns,contactKey:delivery?.siteKey,noindex:mode==='preview',...events});
-    if(!noindex&&!eventsPage){
+    if(!noindex&&store.publicationId()===id){
       if(publicPages.size===16)publicPages.delete(publicPages.keys().next().value);
       publicPages.set(cacheKey,html);
     }
