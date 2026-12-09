@@ -21,3 +21,20 @@ test('event metadata follows the public upcoming feed and excludes events withou
   assert.equal(rest.length,0);
   assert.deepEqual(structuredData(page,{upcoming:[]}),[]);
 });
+
+import {changedUrls,indexNowWorker} from '../src/indexnow.mjs';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+test('IndexNow retries failed submissions, remembers successful snapshots and reports removals',async()=>{
+  const dir=await mkdtemp(join(tmpdir(),'tmc-indexnow-'));
+  const a='https://www.themoralcoalition.org/a',b='https://www.themoralcoalition.org/b';
+  let current={[a]:'one'},status=500;const requests=[];
+  const worker=indexNowWorker({origin:'https://www.themoralcoalition.org',key:'testkey123',stateFile:join(dir,'state.json'),snapshot:async()=>current,fetcher:async(url,options)=>{requests.push(JSON.parse(options.body).urlList);return new Response(null,{status});}});
+  try{
+    await assert.rejects(worker(),/500/);status=200;await worker();await worker();
+    current={[b]:'two'};await worker();
+    assert.deepEqual(requests,[[a],[a],[a,b]]);
+    assert.deepEqual(changedUrls({[b]:'two'},current),[]);
+  }finally{await rm(dir,{recursive:true,force:true});}
+});

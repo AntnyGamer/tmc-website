@@ -33,7 +33,7 @@ test('Public URLs have local HTML and canonical metadata', async () => {
     assert.equal(response.headers.get('x-robots-tag'),'noindex, nofollow');
     const $ = load(await response.text());
     assert.equal($('title').text(),meta.title);
-    assert.equal($('link[rel="canonical"]').attr('href'),meta.canonical);
+    assert.equal($('link[rel="canonical"]').attr('href'),'https://www.themoralcoalition.org'+path);
     assert.ok(!$('[src*=".wixstatic.com"],[src*=".parastorage.com"],[src*=".wix.com"]').length,path);
   }
   assert.equal((await get('/missing-route')).status,404);

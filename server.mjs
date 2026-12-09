@@ -14,6 +14,7 @@ import { loadCountryLookup } from './src/country-geolocation.mjs';
 import { siteSettingsId } from './src/site-settings.mjs';
 import {teamPageId} from './editor/components.js';
 import { livePage, pageCatalogue } from './src/pages.mjs';
+import { digest, indexNowWorker } from './src/indexnow.mjs';
 import { publicEvents, pageEvents } from './src/events.mjs';
 import { registerEditor } from './src/editor-routes.mjs';
 import { escape } from './src/html.mjs';
@@ -39,6 +40,20 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
   const library=mediaLibrary(uploadDirectory,store,media,variantsAtStart);
   const getEvents = publicEvents(fetcher);
   const publicPages=new Map();
+  const indexKey=mode==='production'?digest('tmc-indexnow:'+editorKey):null;
+  const indexNow=indexKey&&file!==':memory:'?indexNowWorker({origin:contentOrigin,key:indexKey,stateFile:file+'.indexnow.json',snapshot:async()=>{
+    const {documents}=store.published();
+    const catalogue=pageCatalogue(seed,documents);
+    const entries={};
+    for(const page of catalogue.paths.values()){
+      if(!page.indexable||documents[page.id]?.seo.indexable===false)continue;
+      const eventsPage=page.id==='/events'||documents[page.id]?.sections.some(section=>section.imported?.source==='events');
+      const events=eventsPage?pageEvents(await getEvents()):{};
+      const html=buildPage(page,{document:documents[page.id],siteSettings:documents[siteSettingsId],teamMembers:documents[teamPageId]?.teamMembers,catalogue,library,mode,portal,analytics:false,...events});
+      entries[page.canonical]=digest(html);
+    }
+    return entries;
+  }}):null;
   let cachedRevision;
   const gaEnabled=mode==='production'&&ga4;
   app.disable('x-powered-by');
@@ -73,6 +88,7 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
   registerForms(app, { store, mode, origin: mode === 'production' ? contentOrigin : undefined, delivery, seed });
   registerEditor(app, { store, key: editorKey, allowLocal: mode === 'preview' && previewLocal, getEvents, library,
     invalidatePages:()=>publicPages.clear() });
+  if(indexKey)app.get('/'+indexKey+'.txt',(_req,res)=>res.type('text').send(indexKey));
   app.get('/health', (_req, res) => res.type('text').send('ok\n'));
   app.use('/layout', express.static(localPath('content/styles/'), { fallthrough: false, index: false, maxAge: mode === 'production' ? '5m' : 0 }));
   app.get('/fonts/:name', (req, res) => {
@@ -103,7 +119,7 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
   app.get('/sitemap.xml', (_req, res) => {
     const { documents } = store.published();
     const entries = [...pageCatalogue(seed,documents).paths.values()].filter(page=>page.indexable&&documents[page.id]?.seo.indexable!==false).map(page=>
-      '<url><loc>' + escape(contentOrigin + page.path) + '</loc>' + (page.lastmod ? '<lastmod>' + escape(page.lastmod) + '</lastmod>' : '') + '</url>');
+      '<url><loc>' + escape(page.canonical) + '</loc>' + (page.lastmod ? '<lastmod>' + escape(page.lastmod) + '</lastmod>' : '') + '</url>');
     res.type('application/xml').send('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + entries.join('') + '</urlset>');
   });
   app.get(/.*/, async (req, res) => {
@@ -152,7 +168,7 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     }
     return res.sendStatus(status);
   });
-  return { app, store };
+  return { app, store, indexNow };
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
@@ -169,7 +185,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   const ga4=mode==='production'&&process.env.NODE_ENV==='production'&&process.env.TMC_GA4_ENABLED==='true';
   const countryLookup=ga4&&process.env.TMC_GA4_COUNTRY_DB?
     await loadCountryLookup(process.env.TMC_GA4_COUNTRY_DB):undefined;
-  const { app, store } = createWebsite({ mode, previewKey, previewLocal, delivery, ga4, countryLookup,
+  const { app, store, indexNow } = createWebsite({ mode, previewKey, previewLocal, delivery, ga4, countryLookup,
     editorKey,
     campaigns:analyticsCampaigns(process.env.TMC_GA4_CAMPAIGNS),
     file: process.env.TMC_WEBSITE_DATABASE || localPath('state/' + mode + '.sqlite')
@@ -189,11 +205,16 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   }
   const notifications = delivery ? setInterval(tick,15000) : null;
   if (notifications) tick();
+  let activeIndex;
+  const indexTick=()=>{if(!stopping&&!activeIndex)activeIndex=indexNow().catch(error=>console.error('IndexNow:',error.message)).finally(()=>{activeIndex=undefined;});};
+  const indexTimer=indexNow?setInterval(indexTick,300000):null;
+  if(indexTimer)indexTimer.unref();
   async function shutdown() {
     if (stopping) return;
     stopping = true;
     if (notifications) clearInterval(notifications);
-    await Promise.all([new Promise(resolve=>server.close(resolve)), activeDelivery]);
+    if(indexTimer)clearInterval(indexTimer);
+    await Promise.all([new Promise(resolve=>server.close(resolve)), activeDelivery,activeIndex]);
     store.close();
   }
   process.on('SIGTERM', shutdown);

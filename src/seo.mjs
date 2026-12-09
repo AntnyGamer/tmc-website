@@ -16,6 +16,13 @@ export function structuredData(page,options={}) {
     if(old)blocks.splice(blocks.indexOf(old),1,article);else blocks.push(article);
   }
   for(const block of blocks){
+    if(block.url&&block.url.startsWith(origin)&&block['@type']!=='Organization'&&block['@type']!=='WebSite'){
+      const previous=block.url;
+      block.url=page.canonical;
+      if(typeof block['@id']==='string'&&block['@id'].startsWith(previous+'#'))block['@id']=page.canonical+block['@id'].slice(previous.length);
+      const items=block.breadcrumb?.itemListElement;
+      if(items?.length){const last=items.at(-1);last.item=page.canonical;last.name=page.heading??last.name;}
+    }
     if(block['@type']==='Organization'&&block['@id']===organization['@id']){
       const socials=options.siteSettings?.socials;
       if(socials){
