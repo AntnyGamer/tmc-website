@@ -14,7 +14,7 @@ Run npm run check -- --media, npm test, and npm run test:browser. Set TMC_BROWSE
 
 ## Importing and delivering media
 
-Run node migration/capture.mjs to retrieve the pages listed in the preserved sitemaps into .cache/. Use --refresh only for a deliberate source reconciliation. Run npm run migrate to convert the capture into static presentation templates, public CMS rows, and the route and media catalogs. Keep migration/capture.mjs pointed at the Wix source before cutover. It must never be run against the replacement to regenerate its own baseline. The adjacent public-assets archive is preferred when running npm run assets. The importer checks the hashes from discovery/asset-manifest.json whenever available and generates size variants. Store public/media/ and its hashes with a release or private media backup. Production releases use an already staged copy and never need to contact the original asset hosts.
+Restore the local public-assets archive beside the repository and run npm run assets to verify original media hashes and generate responsive image variants. Production releases use a staged local media bundle. No external source downloads are required.
 
 The normalized HTML and CSS retain the original component identifiers and responsive layout. Script and app markup are filtered during import. Presentation styles derive from the original site. The custom population of the FAQ, forms, gallery, team, videos, and portal events is maintained in src/widgets.mjs. The original 1023px breakpoint is preserved and the editor supports an additional mobile override at 600px.
 
@@ -70,7 +70,7 @@ Read the latest preview snapshot ID from /var/lib/tmc-website-preview-backup/lat
 
 The public layouts start with the sanitized Wix SSR markup and generated stylesheet for each original route. The FAQ, team slideshow, videos, event galleries, and signup panel use the matching CSS modules from the Origami export with scoped class names. The server populates them from the exported CMS records and the standalone portal endpoints. Their client controls run on standard browser APIs and use the existing SSR templates and CMS snapshot. The event repeaters use partials retained from the original rendered markup and inject current portal data into the same grid.
 
-With the original export and captured page cache available, run `node migration/image-presentation.mjs` to regenerate authored crop regions and the original image-fit mapping. Run `node migration/interaction-presentation.mjs` to regenerate the timing and trigger data from the exported interaction configurations. The browser respects reduced motion. The original signup country flags retain their license alongside the local assets.
+The checked-in image-fit, crop and interaction presentation data is maintained locally. The browser respects reduced motion. The original signup country flags retain their license alongside the local assets.
 
 For visual reviews, wait for the Wix widgets and fonts to load, then capture full pages at the same viewport dimensions and compare open and closed states separately. Keep the capture set separate from deployments. Match cross-page styles and line counts as well as comparing screenshots.
 

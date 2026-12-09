@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { createReadStream, createWriteStream } from 'node:fs';
+import { createReadStream } from 'node:fs';
 import { copyFile, mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
 import { pipeline } from 'node:stream/promises';
 import { Transform } from 'node:stream';
@@ -33,14 +33,7 @@ async function ensure(name, source) {
       await copyFile(new URL(name, archive), temp);
     } catch (error) {
       if (error.code !== 'ENOENT') throw error;
-      const response = await fetch(source.url, { redirect: 'error', signal: AbortSignal.timeout(90000) });
-      if (!response.ok || !/^(?:image\/|video\/mp4)/.test(response.headers.get('content-type') ?? '')) throw Error(name + ' returned HTTP ' + response.status);
-      let size = 0;
-      const limit = new Transform({ transform(chunk, _, callback) {
-        size += chunk.length;
-        callback(size > 140 * 1024 * 1024 ? Error('File exceeds the migration size limit') : null, chunk);
-      } });
-      await pipeline(response.body, limit, createWriteStream(temp, { mode: 0o644 }));
+      throw Error('Missing local media archive file: '+name);
     }
     if (source.sha256 && await digest(temp) !== source.sha256) throw Error('Hash differs from the verified archive: ' + name);
     await rename(temp, file);
