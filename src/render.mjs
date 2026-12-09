@@ -26,12 +26,16 @@ const spotlightVideoPosters = new Set([
 ]);
 const sources = new Map(Object.values(seed.pages).map(page => [page.key, read('pages/' + (page.key??'home') + '.html')]));
 const layoutKeys=new Map(),layoutHashes=new Map();
+export const assetVersions=new Map();
 for(const key of sources.keys()){
   const name=key??'home';
   const hash=createHash('sha256').update(read('styles/'+name+'.css')).digest('hex');
+  assetVersions.set('/layout/'+name+'.css',hash.slice(0,16));
   if(!layoutHashes.has(hash))layoutHashes.set(hash,name);
   layoutKeys.set(name,layoutHashes.get(hash));
 }
+for(const name of ['site.css','site.js','blocks.css','blocks.js','analytics.js'])assetVersions.set('/'+name,createHash('sha256').update(readFileSync(new URL('../public/'+name,import.meta.url))).digest('hex').slice(0,16));
+const versioned=(path,base='')=>base+path+(!base&&assetVersions.has(path)?'?v='+assetVersions.get(path):'');
 const sharedFooter = load(sources.get('home'))('footer').toString();
 const componentSelector = 'main section, main h1, main h2, main h3, main h4, main p, main img, main video, main a, main [data-testid="internal-container-content"]';
 
@@ -310,7 +314,7 @@ export function buildPage(page, options = {}) {
     if (!spotlightVideoPosters.has(id)) return;
     video.attr('poster', '/posters/' + id + '.webp');
     if (video.attr('data-hook') === 'react-player-file') {
-      video.attr('preload', 'metadata');
+      if(!video.is('[autoplay]'))video.attr('preload', 'none');
     } else {
       const button = video.siblings('[data-hook="cover-media-play"]');
       button.replaceWith($('<a>').attr({
@@ -387,18 +391,18 @@ export function buildPage(page, options = {}) {
     '<link rel="preload" as="font" type="font/woff2" href="/fonts/gloock.woff2" crossorigin>':'';
   const script = options.canvas && !options.interactive ? '' :
     ($('form[data-application]').length && !options.canvas ? '<script src="/apply/phone.js" defer></script>' : '') +
-    '<script src="' + canvasBase + '/site.js" defer></script>' +
-    (imports.enhanced||effects||options.canvas?'<script src="'+canvasBase+'/blocks.js" defer></script>':'');
+    '<script src="' + versioned('/site.js',canvasBase) + '" defer></script>' +
+    (imports.enhanced||effects||options.canvas?'<script src="'+versioned('/blocks.js',canvasBase)+'" defer></script>':'');
   const style=styles||customDesign||imports.css?'<style>'+imports.css+'\n'+styles+'\n'+customDesign+'</style>':'';
-  const blockStyles=imports.enhanced||effects||globalLayout||options.canvas?'<link rel="stylesheet" href="'+canvasBase+'/blocks.css">':'';
+  const blockStyles=imports.enhanced||effects||globalLayout||options.canvas?'<link rel="stylesheet" href="'+versioned('/blocks.css',canvasBase)+'">':'';
   const frameFix = '<div id="SITE_CONTAINER">' + $('#main_MF').prop('outerHTML') + '</div>';
   const head = Object.entries(metadata).map(([name, value]) =>
     '<meta ' + (/^(og|article):/.test(name) ? 'property' : 'name') + '="' + e(name) + '" content="' + e(value) + '">').join('');
   return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
     preload + '<title>' + e(title) + '</title><link rel="canonical" href="' + e(page.canonical) + '">' + head + (options.canvas?'':'<link rel="alternate" type="application/rss+xml" title="The Moral Coalition" href="/rss.xml">') +
-    '<link rel="stylesheet" href="' + canvasBase + '/layout/' + (layoutKeys.get(page.key??'home')??page.key??'home') + '.css"><link rel="stylesheet" href="' + canvasBase + '/site.css">' + blockStyles + style +
+    '<link rel="stylesheet" href="' + versioned('/layout/'+(layoutKeys.get(page.key??'home')??page.key??'home')+'.css',canvasBase) + '"><link rel="stylesheet" href="' + versioned('/site.css',canvasBase) + '">' + blockStyles + style +
     (options.canvas || !schema.length ? '' : schema.map(block => '<script type="application/ld+json">' + json(block) + '</script>').join('')) +
     '</head><body class="responsive"' + (options.canvas ? ' data-canvas="true"' : '') + '><a class="site-skip" href="#' + e($('main').first().attr('id')) + '">Skip to content</a>' +
-    prompt + frameFix + script + (analytics?'<script src="/analytics.js" data-ga-path="'+e(analyticsPath(page))+'" data-campaigns="'+
+    prompt + frameFix + script + (analytics?'<script src="'+versioned('/analytics.js')+'" data-ga-path="'+e(analyticsPath(page))+'" data-campaigns="'+
       e((options.campaigns??[]).join(','))+'" defer></script>':'') + '</body></html>';
 }

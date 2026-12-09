@@ -229,7 +229,7 @@ test('shared section copies, uploaded crops and fonts, and custom intake cross t
   assert.equal(published('[data-import-instance] [data-component]').length,original.keys.length-1);
   assert.equal(new Set(published('[id]').toArray().map(node=>node.attribs.id)).size,published('[id]').length);
   assert.equal(published('header[data-managed-sticky] nav').length,1);
-  assert.equal(published('script[src="/blocks.js"]').length,1);
+  assert.equal(published('script[src]').toArray().filter(node=>new URL(node.attribs.src,'https://example.org').pathname==='/blocks.js').length,1);
   assert.equal(published('script[src="/_manage/editor.js"]').length,0);
   assert.equal(published('[data-managed-form="new-unknown"]').length,0);
   assert.equal((await get('/uploads/'+uploadedFont.file)).headers.get('content-type'),'font/woff2');

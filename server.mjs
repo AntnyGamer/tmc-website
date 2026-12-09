@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import {load} from 'cheerio';
 import compression from 'compression';
-import { buildPage,media,seed,variantsAtStart } from './src/render.mjs';
+import { buildPage,media,seed,variantsAtStart,assetVersions } from './src/render.mjs';
 import { mediaLibrary,ownerFile,referencedUploads } from './src/media-library.mjs';
 import { contentStore } from './src/store.mjs';
 import { contactDelivery,contactWorker } from './src/contact-delivery.mjs';
@@ -99,7 +99,11 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     invalidatePages:()=>publicPages.clear() });
   if(indexKey)app.get('/'+indexKey+'.txt',(_req,res)=>res.type('text').send(indexKey));
   app.get('/health', (_req, res) => res.type('text').send('ok\n'));
-  app.use('/layout', express.static(localPath('content/styles/'), { fallthrough: false, index: false, maxAge: mode === 'production' ? '5m' : 0 }));
+  const versionCache=res=>{
+    const url=new URL(res.req.originalUrl,'http://localhost');
+    if(mode==='production'&&assetVersions.get(url.pathname)&&url.searchParams.get('v')===assetVersions.get(url.pathname))res.setHeader('Cache-Control','public, max-age=31536000, immutable');
+  };
+  app.use('/layout', express.static(localPath('content/styles/'), { fallthrough: false, index: false, maxAge: mode === 'production' ? '5m' : 0,setHeaders:versionCache }));
   app.get('/fonts/:name', (req, res) => {
     if (!Object.hasOwn(fonts, req.params.name)) return res.sendStatus(404);
     return res.type('woff2').sendFile(fonts[req.params.name], { root: localPath('node_modules/'), maxAge: '1d' });
@@ -107,7 +111,7 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
   app.get('/favicon.ico', (_req, res) => res.redirect(302, '/media/341bf8_5da41766a9864e7c8802bc6522c5ac0f~mv2.png'));
   app.get('/apply/phone.js', (_req, res) => res.type('js').sendFile(
     'libphonenumber-js/bundle/libphonenumber-min.js', {root:localPath('node_modules/'),maxAge:'1d'}));
-  app.use(express.static(localPath('public/'), { index: false, redirect: false, maxAge: mode === 'production' ? '5m' : 0 }));
+  app.use(express.static(localPath('public/'), { index: false, redirect: false, maxAge: mode === 'production' ? '5m' : 0,setHeaders:versionCache }));
   app.get('/uploads/:name',(req,res)=>{
     const owner=ownerFile(req.params.name);
     const item=owner&&library.record(owner);
