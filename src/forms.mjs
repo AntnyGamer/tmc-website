@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
+import {formConfig,idPattern} from './document.mjs';
+import {pageCatalogue} from './pages.mjs';
 
 const email = z.email().max(254).transform(value => value.toLowerCase());
 const idempotency = z.uuid();
@@ -18,7 +20,31 @@ const demo = z.strictObject({
   captcha: z.literal('')
 });
 
-export function registerForms(app, { store, mode, origin, delivery }) {
+const customSubmission=z.strictObject({
+  key:idempotency,route:z.string().max(180),id:z.string().regex(idPattern),
+  values:z.record(z.string().regex(/^field-[a-f0-9-]{36}$/),z.union([z.string().trim().max(5000),z.boolean()]))
+    .refine(values=>Object.keys(values).length<=20&&Object.values(values).join('').length<=24_000),
+  consent:z.boolean(),website:z.literal(''),captcha:z.string().max(2048)
+});
+
+function submissionValues(fields, values) {
+  if(Object.keys(values).length!==fields.length)return null;
+  const answers=[];
+  for(const field of fields){
+    const value=values[field.id];
+    if(field.type==='checkbox'){
+      if(typeof value!=='boolean'||field.required&&!value)return null;
+    }else{
+      if(typeof value!=='string'||field.required&&!value||value.length>(field.type==='textarea'?5000:254))return null;
+      if(value&&(field.type==='email'&&!email.safeParse(value).success||
+        field.type==='tel'&&!/^[+0-9() .-]{4,40}$/.test(value)||
+        field.type==='select'&&!field.choices.includes(value)))return null;
+    }
+    answers.push({label:field.label,value});
+  }
+  return answers;
+}
+export function registerForms(app, { store, mode, origin, delivery, seed }) {
   const attempts = new Map();
   function limited(ip, now) {
     if (attempts.size > 5000) for (const [key, set] of attempts) if (set.expires <= now) attempts.delete(key);
@@ -30,9 +56,8 @@ export function registerForms(app, { store, mode, origin, delivery }) {
     }
     return ++set.count > 12;
   }
-  const handle = application => async (req, res) => {
+  function preflight(req,res){
     res.set('Cache-Control','no-store');
-    if (mode !== 'preview' && (application || !delivery)) return res.status(503).json({ error: 'This form is temporarily unavailable.' });
     const sameOrigin = origin ? [origin, 'https://themoralcoalition.org'].includes(req.get('origin')) :
       req.get('origin') === req.protocol + '://' + req.get('host');
     if (!sameOrigin || req.get('sec-fetch-site') === 'cross-site') {
@@ -40,6 +65,10 @@ export function registerForms(app, { store, mode, origin, delivery }) {
     }
     if (!req.is('application/json')) return res.status(415).json({ error: 'Use JSON for form submissions.' });
     if (limited(req.ip, Date.now())) return res.status(429).json({ error: 'Too many submissions. Try again later.' });
+  }
+  const handle = application => async (req, res) => {
+    if (mode !== 'preview' && (application || !delivery)) return res.status(503).json({ error: 'This form is temporarily unavailable.' });
+    if(preflight(req,res))return;
     const result = (application ? demo : contact).safeParse(req.body);
     if (!result.success) return res.status(400).json({ error: 'Check the fields and complete the required information.' });
     const { key, captcha, ...fields } = result.data;
@@ -61,4 +90,34 @@ export function registerForms(app, { store, mode, origin, delivery }) {
   };
   app.post('/submit/contact',handle(false));
   app.post('/submit/application',handle(true));
+  app.post('/submit/custom',async(req,res)=>{
+    if(preflight(req,res))return;
+    const preview=mode==='preview';
+    if(!preview&&!delivery)return res.status(503).json({error:'This form is temporarily unavailable.'});
+    const received=customSubmission.safeParse(req.body);
+    if(!received.success)return res.status(400).json({error:'Check the fields and try again.'});
+    const {key,route,id,values,consent,captcha}=received.data;
+    const {documents}=store.published();
+    const page=pageCatalogue(seed,documents).paths.get(route);
+    const doc=page&&documents[page.id];
+    const section=doc?.sections.find(item=>item.blocks.some(block=>block.id===id));
+    const ancestry=[section?.id,id];
+    let owner=id;
+    for(const group of section?.groups??[]){
+      if(group.members.includes(owner)){owner=group.id;ancestry.push(owner);}
+    }
+    const parentRemoved=doc&&ancestry.some(component=>doc.changes[component]?.removed);
+    const form=section?.blocks.find(item=>item.id===id&&item.type==='form');
+    const parsed=formConfig.safeParse(form?.config);
+    if(!parsed.success||parentRemoved)return res.status(404).json({error:'This form is unavailable.'});
+    const config=parsed.data;
+    const answers=submissionValues(config.fields,values);
+    if(!answers||Boolean(config.consent)!==consent)return res.status(400).json({error:'Check the fields and complete the required information.'});
+    const fingerprint=createHash('sha256').update('custom|'+page.id+'|'+id+'|'+key).digest('hex');
+    if(!preview&&!store.hasSubmission(fingerprint)&&!await delivery.verify(captcha,key,'custom_form').catch(()=>false))
+      return res.status(400).json({error:'Complete the security check and try again.'});
+    const kind=preview?'custom-preview':config.destination==='notify'?'custom-notify':'custom-inbox';
+    store.receive(fingerprint,kind,{route,id,title:config.title,answers,consent:config.consent||null});
+    return res.status(202).json({message:config.success});
+  });
 }

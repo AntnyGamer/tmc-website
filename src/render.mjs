@@ -5,6 +5,9 @@ import { eventCards, renderSlot } from './widgets.mjs';
 import { applySiteSettings } from './site-settings.mjs';
 import { analyticsPath } from './analytics.mjs';
 import { emptyDocument } from './document.mjs';
+import {blockMarkup} from '../editor/components.js';
+import {fontAlias,fontFace,fontPath} from './fonts.mjs';
+import {cloneImported,namespaceAnchors} from './imported-sections.mjs';
 import { insertGenericPage,updateArticle,updateBlog,updateNavigation } from './site-content.mjs';
 
 const root = new URL('../content/', import.meta.url);
@@ -48,9 +51,20 @@ function identify($) {
   return registry;
 }
 
-function insertSections($, registry, document, variants,library) {
+function insertSections($, registry, document, variants,options,page) {
+  const {library}=options;
   const main = $('main').first();
+  const css=[];
+  let fragment, enhanced=false;
   for (const section of document.sections) {
+    if(section.imported){
+      const {source,component}=section.imported;
+      const original=sourceSection(source,component);
+      const result=cloneImported({$,source,component,...original,registry,section,mount:main});
+      css.push(result.css);
+      fragment=result;
+      continue;
+    }
     const element = $('<section class="site-user-section">').attr({ 'data-page-section': section.id, 'data-component': section.id });
     const title = $('<h2>').text(section.title);
     element.append(title);
@@ -58,7 +72,14 @@ function insertSections($, registry, document, variants,library) {
     for (const block of section.blocks) {
       if(block.type==='image'&&!isAsset(block.src,'image',library))throw Error('Image is unavailable');
       if(block.type==='video'&&!isAsset(block.src,'video',library))throw Error('Video is unavailable');
-      const node = block.type==='gallery'?galleryBlock($,block.images,variants,library):
+      const custom=['gallery','popup','form'].includes(block.type);
+      if(custom)enhanced=true;
+      const node = custom?$(blockMarkup(block,{route:page.path,contactKey:options.contactKey,preview:options.mode!=='production'||options.canvas,
+        asset:value=>value,image:(src,alt,ratio)=>{
+          if(!isAsset(src,'image',library))throw Error('Gallery image is unavailable.');
+          return $(picture(src,alt,variants)).attr({'data-size-hint':'(max-width:600px) 96vw, 44vw',
+            style:'aspect-ratio:'+ratio}).toString();
+        }})):
         block.type==='list'?$(block.ordered?'<ol>':'<ul>').append(block.items.map(item=>$('<li>').text(item))):
         block.type==='video'? $('<video controls preload="metadata" playsinline>').attr({src:block.src,'aria-label':block.alt||'Video'}):
         block.type === 'image' ? $(picture(block.src, block.alt, variants)) :
@@ -70,21 +91,19 @@ function insertSections($, registry, document, variants,library) {
       registry.set(block.id, { ...block, label: block.text || block.alt || 'Image', parent: section.id, element: node,
         tag:node[0]?.name,editableText:['heading','paragraph','button','link'].includes(block.type) });
     }
+    for (const group of section.groups ?? []) {
+      const members=group.members.map(id=>registry.get(id).element);
+      const wrapper=$('<div>').attr({'data-component':group.id,'data-layer-group':''});
+      members[0].before(wrapper);
+      for (const member of members) {
+        registry.get(member.attr('data-component')).parent=group.id;
+        wrapper.append(member);
+      }
+      registry.set(group.id,{id:group.id,element:wrapper,parent:section.id,tag:'div',label:'Group'});
+    }
     main.append(element);
   }
-}
-
-function galleryBlock($,images,variants,library) {
-  const grid=$('<div>').attr({role:'group','aria-label':'Photo gallery',
-    style:'display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:12px'});
-  images.forEach(({src,alt},index)=>{
-    if(!isAsset(src,'image',library))throw Error('Gallery image is unavailable.');
-    const link=$('<a>').attr({href:src,target:'_blank',rel:'noopener','aria-label':alt?'Open photo: '+alt:'Open photo '+(index+1)});
-    const photo=$(picture(src,alt,variants)).attr({'data-size-hint':'(max-width:600px) 100vw, 33vw',
-      style:'display:block;width:100%;aspect-ratio:4/3;object-fit:cover'});
-    grid.append(link.append(photo));
-  });
-  return grid;
+  return {css:css.join('\n'),fragment,enhanced};
 }
 
 const variants = () => {
@@ -103,6 +122,7 @@ function renderAppearance(styles, id, level, rules) {
   const properties = Object.entries(styles).flatMap(([name, value]) => {
     if (name === 'hidden') return value ? ['display:none !important'] : ['display:revert-layer !important'];
     if(name==='columns')return ['display:grid !important','grid-template-columns:repeat('+value+',minmax(0,1fr)) !important'];
+    if(name==='fontFamily'&&value.startsWith('/uploads/'))return ['font-family:'+fontAlias(value)+',sans-serif !important'];
     if (name === 'width') return ['width:' + value + ' !important', 'max-width:100%'];
     return [cssName(name) + ':' + value + ' !important'];
   });
@@ -122,10 +142,11 @@ function richMarkup(runs) {
   }).join('');
 }
 
-function applyChanges($,doc,registry,{strict,library,variants}) {
+function applyChanges($,doc,registry,{strict,library,variants,canvas,canvasBase}) {
   const order = $('main').first().children('[data-page-section]').toArray();
   const lookup = new Map(order.map(element => [$(element).attr('data-page-section'), element]));
-  const rules = [];
+  const rules = [], fonts=new Set();
+  let enhanced=false;
   for (let level = 0; level < sizes.length; level++) {
     for (const [id, change] of Object.entries(doc.changes)) {
       const item = registry.get(id);
@@ -136,6 +157,12 @@ function applyChanges($,doc,registry,{strict,library,variants}) {
       const { element } = item;
       if (level === 0) {
         if (change.removed) element.remove();
+        if(change.motion&&(change.motion.animation!=='none'||change.motion.hover!=='none')){
+          const {animation,trigger,hover,duration,delay}=change.motion;
+          enhanced=true;
+          element.attr({'data-motion':animation,'data-motion-trigger':trigger,'data-hover-effect':hover,
+            'data-duration':String(duration),'data-delay':String(delay),style:(element.attr('style')??'')+';--motion-duration:'+duration+'ms'});
+        }
         if (item.editableText) {
           if(change.richText&&item.tag!=='a')(item.target??element).html(richMarkup(change.richText));
           else if(change.text!==undefined)(item.target??element).text(change.text);
@@ -145,10 +172,20 @@ function applyChanges($,doc,registry,{strict,library,variants}) {
           const kind=item.tag==='img'?'image':'video';
           if(!isAsset(change.src,kind,library))throw Error(kind==='image'?'Image is unavailable':'Video is unavailable');
           element.attr('src',change.src).removeAttr('srcset');
+          if(change.crop){
+            if(!isAsset(change.crop.source,'image',library))throw Error('The crop source is unavailable.');
+            element.removeAttr('width height');
+          }
         }
         if(change.alt!==undefined&&['img','video'].includes(item.tag))element.attr(item.tag==='img'?'alt':'aria-label',change.alt);
       }
-      renderAppearance(change.styles?.[sizes[level]], id, level, rules);
+      const appearance=change.styles?.[sizes[level]];
+      const font=appearance?.fontFamily;
+      if(fontPath.safeParse(font).success){
+        if(!library?.isFont(font))throw Error('The selected font is unavailable.');
+        fonts.add(font);
+      }
+      renderAppearance(appearance,id,level,rules);
     }
   }
   if (doc.sections.length || doc.order.length) $('main').first().addClass('site-flow');
@@ -176,7 +213,28 @@ function applyChanges($,doc,registry,{strict,library,variants}) {
       node.attr('loading', props.loading);
     }
   });
-  return rules.join('\n');
+  const base=canvas?canvasBase||'/_manage/assets':'';
+  return {css:[...fonts].map(path=>fontFace(path,base)).join('')+rules.join('\n'),enhanced};
+}
+
+function sourceSection(source, component) {
+  if(!sources.has(source))throw Error('Imported section source was not found.');
+  const $=load(sources.get(source));
+  const registry=identify($);
+  const node=registry.get(component)?.element;
+  if (!node?.is('main > section')) throw Error('Choose an imported top-level section.');
+  for(const motion of interactionPresentation[source]??[]){
+    $(motion.selector).attr('data-wix-motion',[motion.type,motion.trigger,motion.duration,motion.delay,motion.threshold,motion.direction??''].join(','));
+  }
+  return {sourceRoot:node,sourceRegistry:registry};
+}
+
+export function importPreview(page, source, component, options) {
+  const {sourceRoot}=sourceSection(source,component);
+  const count=sourceRoot.find('[data-component]').length+1;
+  const id='new-00000000-0000-4000-8000-000000000000';
+  const section={id,title:'Imported section',blocks:[],imported:{source,component,count}};
+  return buildPage(page,{...options,canvas:true,fragment:true,document:{...emptyDocument(),sections:[section]}});
 }
 
 export function buildPage(page, options = {}) {
@@ -190,15 +248,19 @@ export function buildPage(page, options = {}) {
   $('a[href="/home"]').attr('href', '/');
   $('img[data-hook="post-metadata-avatar"]:not([src])').attr({ src: articleAvatar, 'data-size-hint': '40px' });
   const registry = identify($);
-  insertSections($,registry,document,variants,options.library);
-  const styles=applyChanges($,document,registry,{...options,variants});
+  const imports=insertSections($,registry,document,variants,options,page);
+  const {css:styles,enhanced:effects}=applyChanges($,document,registry,{...options,variants});
+  if(options.canvas&&page.key)$('main').first().attr('data-import-source',page.key);
   if (options.strict) return;
   if (!options.canvas) for (const motion of interactionPresentation[page.key] ?? []) {
     $(motion.selector).attr('data-wix-motion', [motion.type,motion.trigger,motion.duration,motion.delay,motion.threshold,motion.direction??''].join(','));
   }
   const authoredImages = imagePresentation[page.key] ?? {};
   $('.migrated-image-element[id]').each((_, element) => {
-    const source = authoredImages[element.attribs.id];
+    const authored=element.attribs['data-import-original-id'];
+    const copy=authored&&$(element).closest('[data-import-instance]');
+    const entries=copy?.length?imagePresentation[copy.attr('data-import-source')]:authoredImages;
+    const source=entries?.[authored??element.attribs.id];
     const img = $(element).find('img').first();
     if (!source || img.attr('src') !== source.photo) return;
     if (source.fit) img.attr('data-wix-fit', source.fit);
@@ -209,6 +271,10 @@ export function buildPage(page, options = {}) {
     const node = $(element);
     node.html(renderSlot(node.attr('data-site-slot'), { ...options, cms: seed.cms, variants, upcoming: options.upcoming ?? [] }));
     if (node.attr('data-site-slot') === 'contact') node.attr('data-contact', options.mode ?? 'preview');
+  });
+  $('[data-import-instance]').each((_,element)=>{
+    const root=$(element);
+    for(const slot of root.find('[data-site-slot]'))namespaceAnchors($,$(slot),root.attr('data-import-instance'),true);
   });
   if (page.path === '/events' && options.past?.length) {
     const existing = new Set($('#comp-mukkyv651 h3').map((_,node) => $(node).text().trim().toLowerCase()).get());
@@ -224,7 +290,9 @@ export function buildPage(page, options = {}) {
     });
     menu.html('<summary class="tmc-menu-toggle" aria-label="Menu"><span aria-hidden="true"></span></summary>' + $.html(links));
   });
-  const customDesign=applySiteSettings($,options.siteSettings,variants);
+  const {css:customDesign,enhanced:globalLayout}=applySiteSettings($,options.siteSettings,variants,{
+    path:page.path,assetBase:options.canvas?options.canvasBase||'/_manage/assets':''
+  });
   updateBlog($,page,options.catalogue);
   $('main video[data-hook="cover-media-first-frame"],main video[data-hook="react-player-file"]').each((_, element) => {
     const video = $(element);
@@ -283,6 +351,7 @@ export function buildPage(page, options = {}) {
     });
     $('[srcset]').each((_,node)=>$(node).attr('srcset',$(node).attr('srcset').replaceAll('/uploads/',uploadBase+'/uploads/')));
   }
+  if(options.fragment)return {html:imports.fragment.root.toString(),css:imports.css,keys:imports.fragment.keys};
   const analytics=options.analytics&&!options.canvas;
   const controls='<button type="button" data-choice="allow">Allow analytics</button> '+
     '<button type="button" data-choice="decline">Turn analytics off</button>';
@@ -309,15 +378,17 @@ export function buildPage(page, options = {}) {
     (srcset?' imagesrcset="'+e(srcset)+'" imagesizes="'+e(hero.attr('sizes'))+'"':' href="'+homeHero+'"')+'>'+
     '<link rel="preload" as="font" type="font/woff2" href="/fonts/gloock.woff2" crossorigin>':'';
   const script = options.canvas && !options.interactive ? '' :
-    (page.path === '/apply' && !options.canvas ? '<script src="/apply/phone.js" defer></script>' : '') +
-    '<script src="' + canvasBase + '/site.js" defer></script>';
-  const style=styles||customDesign?'<style>'+styles+'\n'+customDesign+'</style>':'';
+    ($('form[data-application]').length && !options.canvas ? '<script src="/apply/phone.js" defer></script>' : '') +
+    '<script src="' + canvasBase + '/site.js" defer></script>' +
+    (imports.enhanced||effects||options.canvas?'<script src="'+canvasBase+'/blocks.js" defer></script>':'');
+  const style=styles||customDesign||imports.css?'<style>'+imports.css+'\n'+styles+'\n'+customDesign+'</style>':'';
+  const blockStyles=imports.enhanced||effects||globalLayout||options.canvas?'<link rel="stylesheet" href="'+canvasBase+'/blocks.css">':'';
   const frameFix = '<div id="SITE_CONTAINER">' + $('#main_MF').prop('outerHTML') + '</div>';
   const head = Object.entries(metadata).map(([name, value]) =>
     '<meta ' + (/^(og|article):/.test(name) ? 'property' : 'name') + '="' + e(name) + '" content="' + e(value) + '">').join('');
   return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
     preload + '<title>' + e(title) + '</title><link rel="canonical" href="' + e(page.canonical) + '">' + head +
-    '<link rel="stylesheet" href="' + canvasBase + '/layout/' + (page.key??'home') + '.css"><link rel="stylesheet" href="' + canvasBase + '/site.css">' + style +
+    '<link rel="stylesheet" href="' + canvasBase + '/layout/' + (page.key??'home') + '.css"><link rel="stylesheet" href="' + canvasBase + '/site.css">' + blockStyles + style +
     (options.canvas || !schema.length ? '' : schema.map(block => '<script type="application/ld+json">' + json(block) + '</script>').join('')) +
     '</head><body class="responsive"' + (options.canvas ? ' data-canvas="true"' : '') + '><a class="site-skip" href="#' + e($('main').first().attr('id')) + '">Skip to content</a>' +
     prompt + frameFix + script + (analytics?'<script src="/analytics.js" data-ga-path="'+e(analyticsPath(page))+'" data-campaigns="'+

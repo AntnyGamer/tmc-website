@@ -1,11 +1,28 @@
 import { z } from 'zod';
 import { address,picture } from './html.mjs';
+import {fontAlias,fontFace,fontPath} from './fonts.mjs';
 
 export const siteSettingsId='@site-settings';
 const title=z.string().trim().min(1).max(100);
 const href=z.string().max(1800).refine(value=>address(value,'https://www.themoralcoalition.org'));
 const colour=z.string().regex(/^#[a-f0-9]{6}$/i);
-const font=z.enum(['gloock','instrument-sans','system-ui']);
+const font=z.union([z.enum(['gloock','instrument-sans','system-ui']),fontPath]);
+const imagePath=z.string().regex(/^\/(?:media|uploads)\/[a-z0-9_~.-]+\.(?:png|avif|gif|jpe?g|svg|webp)$/i);
+const typePreset=z.strictObject({
+  size:z.number().int().min(12).max(96).optional(),weight:z.number().int().min(100).max(900).multipleOf(100).optional(),
+  leading:z.number().min(1).max(3).optional(),spacing:z.number().min(-3).max(8).optional()
+});
+const regionBlock=z.discriminatedUnion('type',[
+  z.strictObject({type:z.enum(['logo','menu','socials']),align:z.enum(['start','center','end'])}),
+  z.strictObject({type:z.literal('text'),align:z.enum(['start','center','end']),text:z.string().trim().min(1).max(500)}),
+  z.strictObject({type:z.literal('link'),align:z.enum(['start','center','end']),text:title,href}),
+  z.strictObject({type:z.literal('image'),align:z.enum(['start','center','end']),src:imagePath,alt:z.string().max(350)})
+]);
+const region=z.strictObject({
+  layout:z.enum(['row','column']),mobile:z.enum(['stack','wrap']),align:z.enum(['start','center','end','space-between']),
+  width:z.number().int().min(360).max(2000),padding:z.number().int().min(0).max(96),gap:z.number().int().min(0).max(96),
+  color:colour.optional(),background:colour.optional(),blocks:z.array(regionBlock).min(1).max(18)
+});
 const child=z.strictObject({label:title,href});
 const item=z.strictObject({label:title,href,children:z.array(child).max(12)});
 const networkNames=['facebook','youtube','x','tiktok','discord','reddit'];
@@ -18,11 +35,86 @@ export const siteSettingsSchema=z.strictObject({
   radius:z.number().int().min(0).max(100).optional(),
   spacing:z.number().int().min(4).max(96).optional(),
   navigation:z.array(item).max(18).optional(),
-  logo:z.string().regex(/^\/(?:media|uploads)\/[a-z0-9_~.-]+\.(?:png|avif|gif|jpe?g|svg|webp)$/i).optional(),
+  logo:imagePath.optional(),
+  stickyHeader:z.boolean().optional(),
+  headerLayout:region.optional(),footerLayout:region.optional(),
+  typography:z.strictObject({heading:typePreset.optional(),body:typePreset.optional(),button:typePreset.optional(),link:typePreset.optional()}).optional(),
   socials:z.partialRecord(z.enum(networkNames),socialUrl).optional()
 });
 
-export function applySiteSettings($,settings={},variants={}){
+export function validateSiteAssets(settings,library){
+  if(settings.logo&&!library.isImage(settings.logo))throw Error('The shared logo is unavailable.');
+  for(const font of [settings.headings,settings.body]){
+    if(fontPath.safeParse(font).success&&!library.isFont(font))throw Error('The selected font is unavailable.');
+  }
+  for(const region of [settings.headerLayout,settings.footerLayout]){
+    if(region?.blocks.some(block=>block.type==='image'&&!library.isImage(block.src)))throw Error('A layout image is unavailable.');
+  }
+}
+function renderRegions($,settings,variants,path){
+  let styled=false;
+  const siteLogo=$('header img').first().attr('src');
+  const sourceNav=$('header nav[aria-label="Site"] a[href]').toArray();
+  const sourceSocial=$('footer a[href]').toArray();
+  for(const position of ['header','footer']){
+    const region=settings[position+'Layout'];
+    if(!region)continue;
+    const current=$('#main_MF').find(position).first();
+    if(!current.length)continue;
+    styled=true;
+    const wrapper=$('<'+position+'>').attr('data-managed-region',position);
+    const inner=$('<div>').attr({'data-region-inner':'','data-layout':region.layout,'data-mobile':region.mobile,
+      style:'--region-width:'+region.width+'px;--region-gap:'+region.gap+'px;--region-padding:'+region.padding+'px;--region-align:'+region.align});
+    wrapper.append(inner);
+    if(region.color||region.background)wrapper.attr('style',
+      (region.color?'color:'+region.color+';':'')+(region.background?'background:'+region.background:''));
+    const logo=settings.logo||siteLogo;
+    const links=settings.navigation??sourceNav.map(node=>({label:$(node).text().trim(),href:$(node).attr('href'),children:[]}))
+      .filter(item=>item.label&&address(item.href,'https://www.themoralcoalition.org'));
+    function linkFor(href,label){
+      const link=$('<a>').attr('href',href).text(label);
+      if(href===path)link.attr('aria-current','page');
+      return link;
+    }
+    function nav(){
+      const node=$('<nav>').attr('aria-label',position==='header'?'Site navigation':'Footer navigation');
+      for(const {href,label,children} of links){
+        const link=linkFor(href,label);
+        if(!children?.length){node.append(link);continue;}
+        const details=$('<details>').append($('<summary>').text(label));
+        details.append($('<div>').append(link,...children.map(item=>linkFor(item.href,item.label))));
+        node.append(details);
+      }
+      return node;
+    }
+    for(const block of region.blocks){
+      const item=$('<div>').attr('data-region-item',block.align);
+      if(block.type==='logo'&&logo)item.append($('<a href="/">').append($(picture(logo,'The Moral Coalition home',variants,{sizes:'160px',lazy:position==='footer'}))));
+      if(block.type==='text')item.append($('<p>').text(block.text));
+      if(block.type==='link')item.append(linkFor(block.href,block.text));
+      if(block.type==='image')item.append($(picture(block.src,block.alt,variants,{sizes:'(max-width:600px) 90vw, 320px',lazy:position==='footer'})));
+      if(block.type==='menu')item.append(nav());
+      if(block.type==='socials'){
+        const socials=$('<nav aria-label="Social links">');
+        for(const network of networkNames){
+          const retained=sourceSocial.find(node=>{
+            const host=URL.parse(node.attribs.href)?.hostname;
+            return host?.split('.').includes(network)||network==='x'&&host?.split('.').includes('twitter')||
+              network==='discord'&&host==='discord.gg';
+          });
+          const href=settings.socials?.[network]??retained?.attribs.href;
+          if(href)socials.append(linkFor(href,network==='x'?'X':network[0].toUpperCase()+network.slice(1)));
+        }
+        item.append(socials);
+      }
+      inner.append(item);
+    }
+    current.replaceWith(wrapper);
+  }
+  if(settings.stickyHeader)$('#main_MF header').first().attr('data-managed-sticky','');
+  return styled||settings.stickyHeader;
+}
+export function applySiteSettings($,settings={},variants={},options={}){
   if(settings.header!==undefined){
     $('header [id$="_r_comp-mu4obuao"] p').text(settings.header);
   }
@@ -53,8 +145,25 @@ export function applySiteSettings($,settings={},variants={}){
   }
   if(settings.spacing!==undefined)roots.push('--managed-spacing:'+settings.spacing+'px');
   const css=roots.length?'#main_MF,#main_MF .theme-vars{'+roots.join(';')+'}':'';
-  return css+
-    (settings.headings?'#main_MF :is(h1,h2,h3,h4,h5,h6){font-family:'+settings.headings+'!important}':'')+
-    (settings.body?'#main_MF :is(p,li,button,.form-grid label){font-family:'+settings.body+'!important}':'')+
-    (settings.radius===undefined?'':'#main_MF :is(a.button,button.button,.site-form-wrap button){border-radius:'+settings.radius+'px!important}');
+  const fonts=new Set();
+  const family=value=>{
+    if(!fontPath.safeParse(value).success)return value;
+    fonts.add(value);
+    return fontAlias(value)+',sans-serif';
+  };
+  const headings=settings.headings?family(settings.headings):null;
+  const body=settings.body?family(settings.body):null;
+  const typography=Object.entries(settings.typography??{}).map(([role,values])=>{
+    const selector={heading:'h1,h2,h3,h4,h5,h6',body:'p,li,label',button:'button,a.button',link:'a:not(.button)'}[role];
+    const rules=Object.entries(values).map(([name,value])=>{
+      const [property,unit]={size:['font-size','px'],weight:['font-weight',''],leading:['line-height',''],spacing:['letter-spacing','px']}[name];
+      return property+':'+value+unit+'!important';
+    }).join(';');
+    return '#main_MF :is('+selector+'){'+rules+'}';
+  }).join('');
+  return {enhanced:renderRegions($,settings,variants,options.path),css:
+    [...fonts].map(path=>fontFace(path,options.assetBase)).join('')+css+typography+
+    (headings?'#main_MF :is(h1,h2,h3,h4,h5,h6){font-family:'+headings+'!important}':'')+
+    (body?'#main_MF :is(p,li,button,.form-grid label){font-family:'+body+'!important}':'')+
+    (settings.radius===undefined?'':'#main_MF :is(a.button,button.button,.site-form-wrap button){border-radius:'+settings.radius+'px!important}')};
 }
