@@ -5,7 +5,7 @@ export function structuredData(page,options={}) {
   const blocks=structuredClone(page.schema??[]);
   if(page.article){
     const old=blocks.find(block=>['Article','BlogPosting','NewsArticle'].includes(block['@type']));
-    const article={...old,'@context':context,'@type':old?.['@type']??'BlogPosting',headline:page.heading,
+    const article={...old,'@context':context,'@type':old?.['@type']??'BlogPosting',headline:options.articleHeadline||page.heading,
       author:{'@type':page.article.author==='The Moral Coalition'?'Organization':'Person',name:page.article.author},
       datePublished:old?.datePublished?.slice(0,10)===page.article.date?old.datePublished:page.article.date,
       publisher:organization,url:page.canonical,mainEntityOfPage:page.canonical};
