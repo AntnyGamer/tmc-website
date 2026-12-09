@@ -43,10 +43,12 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
   const publicPages=new Map();
   const indexKey=mode==='production'?"8fbca5723eb02fd1222a3e3a313e137a21c2ca52f8239260":null;
   let indexInput,indexSnapshot;
+  let sitemapEvents={};
   const indexNow=indexKey&&file!==':memory:'?indexNowWorker({origin:contentOrigin,key:indexKey,stateFile:file+'.indexnow.json',snapshot:async()=>{
     const {documents}=store.published();
     const catalogue=pageCatalogue(seed,documents);
     const events=pageEvents(await getEvents());
+    if(JSON.stringify(events)!==JSON.stringify(sitemapEvents)){sitemapEvents=events;imageXml=undefined;}
     const input=digest(JSON.stringify([documents,events,store.mediaList()]));
     if(input===indexInput)return indexSnapshot;
     const entries={};
@@ -56,6 +58,7 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
       const html=buildPage(page,{document:documents[page.id],siteSettings:documents[siteSettingsId],teamMembers:documents[teamPageId]?.teamMembers,catalogue,library,mode,portal,analytics:false,contactKey:delivery?.siteKey,...(eventsPage?events:{})});
       entries[page.canonical]=digest(html);
     }
+    refreshSitemap();
     indexInput=input;
     return indexSnapshot=entries;
   }}):null;
@@ -128,22 +131,24 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     res.type('application/rss+xml').send('<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>The Moral Coalition</title><link>'+contentOrigin+'/blog</link><description>Published articles from The Moral Coalition</description>'+items.join('')+'</channel></rss>');
   });
   let imageRevision,imageXml;
-  app.get('/sitemap.xml', (_req, res) => {
+  function refreshSitemap(){
     const {id,documents}=store.published();
-    if(imageRevision===id&&imageXml)return res.type('application/xml').send(imageXml);
+    if(imageRevision===id&&imageXml)return imageXml;
     const catalogue=pageCatalogue(seed,documents);
     const entries=[];
     for(const page of catalogue.paths.values()){
       if(!page.indexable||documents[page.id]?.seo.indexable===false)continue;
-      const $=load(buildPage(page,{document:documents[page.id],siteSettings:documents[siteSettingsId],teamMembers:documents[teamPageId]?.teamMembers,catalogue,library,mode,portal,analytics:false,contactKey:delivery?.siteKey}));
+      const $=load(buildPage({...page,lastmod:''},{document:documents[page.id],siteSettings:documents[siteSettingsId],teamMembers:documents[teamPageId]?.teamMembers,catalogue,library,mode,portal,analytics:false,contactKey:delivery?.siteKey,...(page.id==='/events'||documents[page.id]?.sections.some(section=>section.imported?.source==='events')?sitemapEvents:{})}));
       const images=new Set();
       $('main img[src]').each((_,node)=>{const src=$(node).attr('src');if(/^\/(?:media|uploads)\/[a-z0-9_~.-]+\.(?:avif|webp|png|jpe?g|gif|svg)$/i.test(src))images.add(contentOrigin+src);});
-      entries.push('<url><loc>'+escape(page.canonical)+'</loc>'+(page.lastmod?'<lastmod>'+escape(page.lastmod)+'</lastmod>':'')+[...images].slice(0,1000).map(url=>'<image:image><image:loc>'+escape(url)+'</image:loc></image:image>').join('')+'</url>');
+      entries.push({url:page.canonical,lastmod:page.lastmod,digest:digest($.html()),images:[...images].slice(0,1000)});
     }
+    const dates=store.sitemapDates(entries);
     imageRevision=id;
-    imageXml='<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">'+entries.join('')+'</urlset>';
-    res.type('application/xml').send(imageXml);
-  });
+    imageXml='<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">'+entries.map(({url,images})=>'<url><loc>'+escape(url)+'</loc>'+(dates.get(url)?'<lastmod>'+escape(dates.get(url))+'</lastmod>':'')+images.map(image=>'<image:image><image:loc>'+escape(image)+'</image:loc></image:image>').join('')+'</url>').join('')+'</urlset>';
+    return imageXml;
+  }
+  app.get('/sitemap.xml',(_req,res)=>res.type('application/xml').send(refreshSitemap()));
   app.get(/.*/, async (req, res) => {
     const path = req.path === '/' ? '/' : req.path.replace(/\/+$/, '');
     const {id,documents}=store.published();
