@@ -30,7 +30,7 @@ export const assetVersions=new Map();
 for(const key of new Set([...sources.keys()].map(key=>layoutKeys.get(key??'home')??key??'home'))){
   assetVersions.set('/layout/'+key+'.css',createHash('sha256').update(read('styles/'+key+'.css')).digest('hex').slice(0,16));
 }
-for(const name of ['site.css','site.js','blocks.css','blocks.js','analytics.js'])assetVersions.set('/'+name,createHash('sha256').update(readFileSync(new URL('../public/'+name,import.meta.url))).digest('hex').slice(0,16));
+for(const name of ['site.css','site.js','blocks.css','blocks.js','analytics.js','footer.css'])assetVersions.set('/'+name,createHash('sha256').update(readFileSync(new URL('../public/'+name,import.meta.url))).digest('hex').slice(0,16));
 const versioned=(path,base='')=>base+path+(!base&&assetVersions.has(path)?'?v='+assetVersions.get(path):'');
 const sharedFooter = load(sources.get('home'))('footer').toString();
 const componentSelector = 'main section, main h1, main h2, main h3, main h4, main p, main img, main video, main a, main [data-testid="internal-container-content"]';
@@ -251,7 +251,8 @@ export function buildPage(page, options = {}) {
   const variants=options.library?{...variantsAtStart,...options.library.variants()}:variantsAtStart;
   if(page.article?.cover&&!isAsset(page.article.cover,'image',options.library))throw Error('Cover image is unavailable');
   const $ = load(sources.get(page.key??'home'));
-  if (!$('footer').length) $('main').after(sharedFooter);
+  $('footer').remove();
+  $('main').first().after(sharedFooter);
   if(page.custom&&!page.key)insertGenericPage($,page,variants);
   updateArticle($,page,variants);
   $('a[href="/home"]').attr('href', '/');
@@ -396,7 +397,7 @@ export function buildPage(page, options = {}) {
     '<meta ' + (/^(og|article):/.test(name) ? 'property' : 'name') + '="' + e(name) + '" content="' + e(value) + '">').join('');
   return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
     preload + '<title>' + e(title) + '</title><link rel="canonical" href="' + e(page.canonical) + '">' + head + (options.canvas?'':'<link rel="alternate" type="application/rss+xml" title="The Moral Coalition" href="/rss.xml">') +
-    '<link rel="stylesheet" href="' + versioned('/layout/'+(layoutKeys.get(page.key??'home')??page.key??'home')+'.css',canvasBase) + '"><link rel="stylesheet" href="' + versioned('/site.css',canvasBase) + '">' + blockStyles + style +
+    '<link rel="stylesheet" href="' + versioned('/layout/'+(layoutKeys.get(page.key??'home')??page.key??'home')+'.css',canvasBase) + '"><link rel="stylesheet" href="' + versioned('/site.css',canvasBase) + '">' + '<link rel="stylesheet" href="'+versioned('/footer.css',canvasBase)+'">' + blockStyles + style +
     (options.canvas || !schema.length ? '' : schema.map(block => '<script type="application/ld+json">' + json(block) + '</script>').join('')) +
     '</head><body class="responsive"' + (options.canvas ? ' data-canvas="true"' : '') + '><a class="site-skip" href="#' + e($('main').first().attr('id')) + '">Skip to content</a>' +
     prompt + frameFix + script + (analytics?'<script src="'+versioned('/analytics.js')+'" data-ga-path="'+e(analyticsPath(page))+'" data-campaigns="'+
