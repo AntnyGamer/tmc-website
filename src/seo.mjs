@@ -39,5 +39,13 @@ export function structuredData(page,options={}) {
       ...(event.end!==event.start?{endDate:event.end}:{}),location:{'@type':'Place',name:event.location},
       ...(event.description?{description:event.description.replace(/\*\*|__/g,'')}:{}),...(/^https:\/\/portal\.themoralcoalition\.org\/tmc-event-photo\/\d+(?:\?v=\d+)?$/.test(event.photo??'')?{image:event.photo}:{})});
   }
+  if(page.custom&&!page.article&&!blocks.length)blocks.push({'@context':context,'@type':'WebPage','@id':page.canonical+'#webpage',url:page.canonical,name:options.articleHeadline||page.heading,publisher:organization});
+  if(page.article||page.path?.startsWith('/blog/category/')){
+    const blog=options.catalogue?.paths.get('/blog');
+    if(blog?.indexable&&!blocks.some(block=>block['@type']==='BreadcrumbList')){
+      const trail=[{name:'Home',item:origin+'/'},{name:blog.heading,item:blog.canonical},{name:options.articleHeadline||page.heading,item:page.canonical}];
+      blocks.push({'@context':context,'@type':'BreadcrumbList',itemListElement:trail.map((item,index)=>({'@type':'ListItem',position:index+1,...item}))});
+    }
+  }
   return blocks;
 }
