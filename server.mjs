@@ -41,24 +41,25 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
   const library=mediaLibrary(uploadDirectory,store,media,variantsAtStart);
   const getEvents = publicEvents(fetcher);
   const publicPages=new Map();
+  let publication;
+  function published(){
+    const id=store.publicationId();
+    if(publication?.id!==id){
+      const current=store.published();
+      publication={...current,catalogue:pageCatalogue(seed,current.documents)};
+    }
+    return publication;
+  }
   const indexKey=mode==='production'?"8fbca5723eb02fd1222a3e3a313e137a21c2ca52f8239260":null;
   let indexInput,indexSnapshot;
   let sitemapEvents={};
   const indexNow=indexKey&&file!==':memory:'?indexNowWorker({origin:contentOrigin,key:indexKey,stateFile:file+'.indexnow.json',snapshot:async()=>{
-    const {documents}=store.published();
-    const catalogue=pageCatalogue(seed,documents);
     const events=pageEvents(await getEvents());
     if(JSON.stringify(events)!==JSON.stringify(sitemapEvents)){sitemapEvents=events;imageXml=undefined;}
-    const input=digest(JSON.stringify([documents,events,store.mediaList()]));
+    const input=digest(JSON.stringify([published().id,events,store.mediaList()]));
     if(input===indexInput)return indexSnapshot;
-    const entries={};
-    for(const page of catalogue.paths.values()){
-      if(!page.indexable||documents[page.id]?.seo.indexable===false)continue;
-      const eventsPage=page.id==='/events'||documents[page.id]?.sections.some(section=>section.imported?.source==='events');
-      const html=buildPage(page,{document:documents[page.id],siteSettings:documents[siteSettingsId],teamMembers:documents[teamPageId]?.teamMembers,catalogue,library,mode,portal,analytics:false,contactKey:delivery?.siteKey,...(eventsPage?events:{})});
-      entries[page.canonical]=digest(html);
-    }
-    refreshSitemap();
+    imageXml=undefined;
+    const entries=refreshSitemap().entries;
     indexInput=input;
     return indexSnapshot=entries;
   }}):null;
@@ -111,8 +112,8 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     const owner=ownerFile(req.params.name);
     const item=owner&&library.record(owner);
     if(!item||item.archived)return res.sendStatus(404);
-    const {documents}=store.published();
-    const pages=[...pageCatalogue(seed,documents).paths.values()];
+    const {documents,catalogue}=published();
+    const pages=[...catalogue.paths.values()];
     const publicDocuments=pages.map(page=>documents[page.id]);
     publicDocuments.push(documents[siteSettingsId]);
     if(pages.some(page=>page.key==='our-team'||documents[page.id]?.sections.some(section=>section.imported?.source==='our-team'))){
@@ -125,16 +126,15 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     ? 'User-agent: *\nDisallow: /\n'
     : 'User-agent: *\nAllow: /\nDisallow: /_manage/\nDisallow: /analytics/\nSitemap: ' + contentOrigin + '/sitemap.xml\n'));
   app.get('/rss.xml', (_req,res)=>{
-    const {documents}=store.published();
-    const articles=[...pageCatalogue(seed,documents).paths.values()].filter(page=>page.article&&page.indexable&&documents[page.id]?.seo.indexable!==false).sort((a,b)=>b.article.date.localeCompare(a.article.date));
+    const {documents,catalogue}=published();
+    const articles=[...catalogue.paths.values()].filter(page=>page.article&&page.indexable&&documents[page.id]?.seo.indexable!==false).sort((a,b)=>b.article.date.localeCompare(a.article.date));
     const items=articles.map(page=>'<item><title>'+escape(page.heading)+'</title><link>'+escape(page.canonical)+'</link><guid>'+escape(page.canonical)+'</guid><pubDate>'+new Date(page.article.date).toUTCString()+'</pubDate><description>'+escape(page.article.summary)+'</description></item>');
     res.type('application/rss+xml').send('<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>The Moral Coalition</title><link>'+contentOrigin+'/blog</link><description>Published articles from The Moral Coalition</description>'+items.join('')+'</channel></rss>');
   });
-  let imageRevision,imageXml;
+  let imageRevision,imageXml,imageEntries;
   function refreshSitemap(){
-    const {id,documents}=store.published();
-    if(imageRevision===id&&imageXml)return imageXml;
-    const catalogue=pageCatalogue(seed,documents);
+    const {id,documents,catalogue}=published();
+    if(imageRevision===id&&imageXml)return {xml:imageXml,entries:imageEntries};
     const entries=[];
     for(const page of catalogue.paths.values()){
       if(!page.indexable||documents[page.id]?.seo.indexable===false)continue;
@@ -146,12 +146,13 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     const dates=store.sitemapDates(entries);
     imageRevision=id;
     imageXml='<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">'+entries.map(({url,images})=>'<url><loc>'+escape(url)+'</loc>'+(dates.get(url)?'<lastmod>'+escape(dates.get(url))+'</lastmod>':'')+images.map(image=>'<image:image><image:loc>'+escape(image)+'</image:loc></image:image>').join('')+'</url>').join('')+'</urlset>';
-    return imageXml;
+    imageEntries=Object.fromEntries(entries.map(entry=>[entry.url,entry.digest]));
+    return {xml:imageXml,entries:imageEntries};
   }
-  app.get('/sitemap.xml',(_req,res)=>res.type('application/xml').send(refreshSitemap()));
+  app.get('/sitemap.xml',(_req,res)=>res.type('application/xml').send(refreshSitemap().xml));
   app.get(/.*/, async (req, res) => {
     const path = req.path === '/' ? '/' : req.path.replace(/\/+$/, '');
-    const {id,documents}=store.published();
+    const {id,documents,catalogue}=published();
     const analyticsEnabled=analyticsAvailable(req);
     if(cachedRevision!==id){
       cachedRevision=id;
@@ -164,7 +165,6 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
       publicPages.set(cacheKey,cached);
       return res.type('html').send(cached);
     }
-    const catalogue=pageCatalogue(seed,documents);
     const destination=catalogue.aliases.get(path);
     if(destination&&destination!==path){
       const page=[...catalogue.byId.values()].find(candidate=>candidate.path===destination);

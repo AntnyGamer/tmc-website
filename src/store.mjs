@@ -18,6 +18,7 @@ export function contentStore(file) {
     'CREATE TABLE IF NOT EXISTS sitemap_state (url TEXT PRIMARY KEY, digest TEXT NOT NULL, modified TEXT NOT NULL);' +
     'INSERT OR IGNORE INTO publication (id,revision_id) VALUES(1,NULL);');
 
+  const publicationId = db.prepare('SELECT revision_id FROM publication WHERE id=1');
   const current = db.prepare('SELECT r.id, r.data FROM publication p LEFT JOIN revision r ON r.id=p.revision_id WHERE p.id=1');
   const drafts = db.prepare('SELECT * FROM draft ORDER BY path');
   const draft = db.prepare('SELECT * FROM draft WHERE path=?');
@@ -90,6 +91,7 @@ export function contentStore(file) {
         return Boolean(used.get(path,path,path));
       });
     },
+    publicationId() { return publicationId.get().revision_id ?? 0; },
     published() {
       const { id, data } = current.get();
       return { id: id ?? 0, documents: data ? JSON.parse(data) : {} };

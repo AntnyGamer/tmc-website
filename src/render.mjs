@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { load } from 'cheerio';
 import { address, escape as e, homeHero, json, picture } from './html.mjs';
@@ -24,6 +25,13 @@ const spotlightVideoPosters = new Set([
   '341bf8_b03f3da1a4c7427896d461c2cc259612'
 ]);
 const sources = new Map(Object.values(seed.pages).map(page => [page.key, read('pages/' + (page.key??'home') + '.html')]));
+const layoutKeys=new Map(),layoutHashes=new Map();
+for(const key of sources.keys()){
+  const name=key??'home';
+  const hash=createHash('sha256').update(read('styles/'+name+'.css')).digest('hex');
+  if(!layoutHashes.has(hash))layoutHashes.set(hash,name);
+  layoutKeys.set(name,layoutHashes.get(hash));
+}
 const sharedFooter = load(sources.get('home'))('footer').toString();
 const componentSelector = 'main section, main h1, main h2, main h3, main h4, main p, main img, main video, main a, main [data-testid="internal-container-content"]';
 
@@ -388,7 +396,7 @@ export function buildPage(page, options = {}) {
     '<meta ' + (/^(og|article):/.test(name) ? 'property' : 'name') + '="' + e(name) + '" content="' + e(value) + '">').join('');
   return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
     preload + '<title>' + e(title) + '</title><link rel="canonical" href="' + e(page.canonical) + '">' + head + (options.canvas?'':'<link rel="alternate" type="application/rss+xml" title="The Moral Coalition" href="/rss.xml">') +
-    '<link rel="stylesheet" href="' + canvasBase + '/layout/' + (page.key??'home') + '.css"><link rel="stylesheet" href="' + canvasBase + '/site.css">' + blockStyles + style +
+    '<link rel="stylesheet" href="' + canvasBase + '/layout/' + (layoutKeys.get(page.key??'home')??page.key??'home') + '.css"><link rel="stylesheet" href="' + canvasBase + '/site.css">' + blockStyles + style +
     (options.canvas || !schema.length ? '' : schema.map(block => '<script type="application/ld+json">' + json(block) + '</script>').join('')) +
     '</head><body class="responsive"' + (options.canvas ? ' data-canvas="true"' : '') + '><a class="site-skip" href="#' + e($('main').first().attr('id')) + '">Skip to content</a>' +
     prompt + frameFix + script + (analytics?'<script src="/analytics.js" data-ga-path="'+e(analyticsPath(page))+'" data-campaigns="'+
