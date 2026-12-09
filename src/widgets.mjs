@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { load } from 'cheerio';
 import { escape as e, picture } from './html.mjs';
+import {stepButton, teamMarkup, teamPortraitSizes} from '../editor/components.js';
 
 const partial = name => readFileSync(new URL('../content/partials/' + name + '.html', import.meta.url), 'utf8');
 const upcomingLayout = partial('events-upcoming');
@@ -46,27 +47,8 @@ function youtubeVideo(item, promo = false) {
     '</article>';
 }
 
-const chevron = direction => '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="' +
-  (direction < 0 ? 'M15.5 5 L8.5 12 L15.5 19' : 'M8.5 5 L15.5 12 L8.5 19') + '"/></svg>';
-const stepButton = (prefix, direction, label, state = '') => '<button type="button" class="' + prefix + (direction < 0 ? 'previous' : 'next') +
-  '" data-step="' + direction + '" aria-label="' + label + '"' + state + '>' + chevron(direction) + '</button>';
-
 function team(items, variants) {
-  const panels = [];
-  const count = Math.ceil(items.length / 4);
-  for (let i = 0; i < items.length; i += 4) {
-    panels.push('<div class="team-page" data-slide data-active="' + (i === 0) + '" aria-hidden="' + (i !== 0) +
-      '" role="group" aria-roledescription="slide" aria-label="Slide ' + (i / 4 + 1) + ' of ' + count + '">' +
-      items.slice(i, i + 4).map(item => '<article class="team-card"><div class="team-portrait">' +
-        picture(item.photo, item.altText || 'Portrait of ' + item.title, variants, { sizes: '(max-width: 1023px) 240px, 180px' }) +
-        '</div><div class="team-details"><p class="team-role">' + e(item.role) + '</p><h2 class="team-name">' +
-        e(item.title) + '</h2><p class="team-description">' + e(item.description) + '</p></div></article>').join('') + '</div>');
-  }
-  return '<div class="team-root"><div class="team-carousel" data-carousel role="region" aria-label="Key volunteers" aria-roledescription="carousel">' +
-    '<div class="team-pages" id="team-pages">' + panels.join('') + '</div>' + (count > 1 ?
-    stepButton('team-', -1, 'Previous team profiles', ' aria-controls="team-pages"') +
-    stepButton('team-', 1, 'Next team profiles', ' aria-controls="team-pages"') +
-    '<p class="team-counter" role="status" aria-live="polite" data-counter>1 / ' + count + '</p>' : '') + '</div></div>';
+  return teamMarkup(items, (photo, alt) => picture(photo, alt, variants, { sizes: teamPortraitSizes }));
 }
 
 function galleries(rows, variants) {
@@ -174,14 +156,14 @@ function upcomingEvents(rows) {
   return $.html() + cards('dialog').toArray().map(dialog=>cards.html(dialog)).join('');
 }
 
-export function renderSlot(slot, { cms, variants, mode, portal, upcoming, past, contactKey }) {
+export function renderSlot(slot, { cms, variants, mode, portal, upcoming, past, contactKey, teamMembers }) {
   switch (slot) {
     case 'contact': return contact(contactKey);
     case 'application': return application(mode, portal);
     case 'faq': return faq(cms.TmcFaqQuestions);
     case 'promo': return '<div class="video-root video-promo" data-featured-video>' + youtubeVideo(cms.TmcFeaturedVideos[0], true) + '</div>';
     case 'videos': return '<div class="video-root"><div class="video-gallery">' + cms.TmcFeaturedVideos.map(item=>youtubeVideo(item)).join('') + '</div></div>';
-    case 'team': return team(cms.TmcTeamMembers, variants);
+    case 'team': return team(teamMembers ?? cms.TmcTeamMembers, variants);
     case 'galleries': return galleries(cms.TmcEventPhotos, variants);
     case 'upcoming': return upcomingEvents(upcoming);
     default: throw Error('Unknown site widget: ' + slot);
