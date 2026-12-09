@@ -41,6 +41,11 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
   const library=mediaLibrary(uploadDirectory,store,media,variantsAtStart);
   const getEvents = publicEvents(fetcher);
   const publicPages=new Map();
+  function cachedPage(key){
+    const html=publicPages.get(key);
+    if(html!==undefined){publicPages.delete(key);publicPages.set(key,html);}
+    return html;
+  }
   let publication;
   function published(){
     const id=store.publicationId();
@@ -57,8 +62,9 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     const rows=await getEvents();
     if(!getEvents.ready)throw Error('Event feed not ready; indexing deferred');
     const events=pageEvents(rows);
-    if(JSON.stringify(events)!==JSON.stringify(sitemapEvents)){sitemapEvents=events;imageXml=undefined;}
-    const input=digest(JSON.stringify([published().id,events,store.mediaList()]));
+    const eventVersion=JSON.stringify(events);
+    if(eventVersion!==JSON.stringify(sitemapEvents)){sitemapEvents=events;imageXml=undefined;}
+    const input=digest(JSON.stringify([published().id,eventVersion,store.mediaList()]));
     if(input===indexInput)return indexSnapshot;
     const entries=refreshSitemap().entries;
     indexInput=input;
@@ -178,12 +184,8 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
       publicPages.clear();
     }
     let cacheKey=(analyticsEnabled?'ga:':'plain:')+req.path;
-    const cached=publicPages.get(cacheKey);
-    if(cached!==undefined){
-      publicPages.delete(cacheKey);
-      publicPages.set(cacheKey,cached);
-      return res.type('html').send(cached);
-    }
+    const cached=cachedPage(cacheKey);
+    if(cached!==undefined)return res.type('html').send(cached);
     const destination=catalogue.aliases.get(path);
     if(destination&&destination!==path){
       const page=[...catalogue.byId.values()].find(candidate=>candidate.path===destination);
@@ -198,8 +200,8 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     const events=eventsPage?pageEvents(await getEvents()):{};
     if(eventsPage){
       cacheKey+=':'+digest(JSON.stringify(events));
-      const cached=publicPages.get(cacheKey);
-      if(cached!==undefined){publicPages.delete(cacheKey);publicPages.set(cacheKey,cached);return res.type('html').send(cached);}
+      const cached=cachedPage(cacheKey);
+    if(cached!==undefined)return res.type('html').send(cached);
     }
     const html=buildPage(page,{document:documents[page.id],siteSettings:documents[siteSettingsId],teamMembers:documents[teamPageId]?.teamMembers,catalogue,library,mode,portal,
       analytics:analyticsEnabled&&!noindex,campaigns,contactKey:delivery?.siteKey,noindex:mode==='preview',...events});
