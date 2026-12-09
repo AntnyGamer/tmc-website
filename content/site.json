@@ -330,10 +330,10 @@
       "key": "home",
       "lastmod": "2026-12-07",
       "meta": {
-        "description": "The Moral Coalition is a youth-led Christian organization promoting faith in Christ, Christian morality, romantic and sexual decency, and faithfulness.",
+        "description": "Join The Moral Coalition, a Christian nonprofit in South Jersey promoting faith, traditional values, community service, and youth involvement.",
         "robots": "max-image-preview:large",
         "og:title": "Christian Youth Organization | The Moral Coalition",
-        "og:description": "The Moral Coalition is a youth-led Christian organization promoting faith in Christ, Christian morality, romantic and sexual decency, and faithfulness.",
+        "og:description": "Join The Moral Coalition, a Christian nonprofit in South Jersey promoting faith, traditional values, community service, and youth involvement.",
         "og:image": "https://www.themoralcoalition.org/media/341bf8_5da41766a9864e7c8802bc6522c5ac0f~mv2.png",
         "og:image:width": "2500",
         "og:image:height": "1330",
@@ -342,7 +342,7 @@
         "og:type": "website",
         "twitter:card": "summary_large_image",
         "twitter:title": "Christian Youth Organization | The Moral Coalition",
-        "twitter:description": "The Moral Coalition is a youth-led Christian organization promoting faith in Christ, Christian morality, romantic and sexual decency, and faithfulness.",
+        "twitter:description": "Join The Moral Coalition, a Christian nonprofit in South Jersey promoting faith, traditional values, community service, and youth involvement.",
         "twitter:image": "https://www.themoralcoalition.org/media/341bf8_5da41766a9864e7c8802bc6522c5ac0f~mv2.png"
       },
       "schema": [
@@ -404,14 +404,14 @@
       "indexable": true
     },
     "/events": {
-      "title": "Moral Events & Outreach | The Moral Coalition",
+      "title": "Christian Events in South Jersey | The Moral Coalition",
       "path": "/events",
       "key": "events",
       "lastmod": "2026-12-07",
       "meta": {
         "description": "See upcoming and past events from The Moral Coalition, learn how to get involved, and contact the organization.",
         "robots": "max-image-preview:large",
-        "og:title": "Moral Events & Outreach | The Moral Coalition",
+        "og:title": "Christian Events in South Jersey | The Moral Coalition",
         "og:description": "See upcoming and past events from The Moral Coalition, learn how to get involved, and contact the organization.",
         "og:image": "https://www.themoralcoalition.org/media/341bf8_5da41766a9864e7c8802bc6522c5ac0f~mv2.png",
         "og:image:width": "2500",
@@ -420,7 +420,7 @@
         "og:site_name": "The Moral Coalition",
         "og:type": "website",
         "twitter:card": "summary_large_image",
-        "twitter:title": "Moral Events & Outreach | The Moral Coalition",
+        "twitter:title": "Christian Events in South Jersey | The Moral Coalition",
         "twitter:description": "See upcoming and past events from The Moral Coalition, learn how to get involved, and contact the organization.",
         "twitter:image": "https://www.themoralcoalition.org/media/341bf8_5da41766a9864e7c8802bc6522c5ac0f~mv2.png"
       },
@@ -430,7 +430,7 @@
           "@type": "ContactPage",
           "@id": "https://www.themoralcoalition.org/events#webpage",
           "url": "https://www.themoralcoalition.org/events",
-          "name": "Moral Events & Outreach | The Moral Coalition",
+          "name": "Christian Events in South Jersey | The Moral Coalition",
           "description": "See upcoming and past events from The Moral Coalition, learn how to get involved, and contact the organization.",
           "mainEntity": {
             "@type": "Organization",
