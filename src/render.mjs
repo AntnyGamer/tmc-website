@@ -387,7 +387,7 @@ export function buildPage(page, options = {}) {
   const head = Object.entries(metadata).map(([name, value]) =>
     '<meta ' + (/^(og|article):/.test(name) ? 'property' : 'name') + '="' + e(name) + '" content="' + e(value) + '">').join('');
   return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
-    preload + '<title>' + e(title) + '</title><link rel="canonical" href="' + e(page.canonical) + '">' + head +
+    preload + '<title>' + e(title) + '</title><link rel="canonical" href="' + e(page.canonical) + '">' + head + (options.canvas?'':'<link rel="alternate" type="application/rss+xml" title="The Moral Coalition" href="/rss.xml">') +
     '<link rel="stylesheet" href="' + canvasBase + '/layout/' + (page.key??'home') + '.css"><link rel="stylesheet" href="' + canvasBase + '/site.css">' + blockStyles + style +
     (options.canvas || !schema.length ? '' : schema.map(block => '<script type="application/ld+json">' + json(block) + '</script>').join('')) +
     '</head><body class="responsive"' + (options.canvas ? ' data-canvas="true"' : '') + '><a class="site-skip" href="#' + e($('main').first().attr('id')) + '">Skip to content</a>' +

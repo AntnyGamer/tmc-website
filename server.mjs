@@ -3,6 +3,7 @@ import { chmodSync } from 'node:fs';
 import { dirname,join,resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
+import {load} from 'cheerio';
 import compression from 'compression';
 import { buildPage,media,seed,variantsAtStart } from './src/render.mjs';
 import { mediaLibrary,ownerFile,referencedUploads } from './src/media-library.mjs';
@@ -120,11 +121,28 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
   app.get('/robots.txt', (_req, res) => res.type('text').send(mode === 'preview'
     ? 'User-agent: *\nDisallow: /\n'
     : 'User-agent: *\nAllow: /\nDisallow: /_manage/\nDisallow: /analytics/\nSitemap: ' + contentOrigin + '/sitemap.xml\n'));
+  app.get('/rss.xml', (_req,res)=>{
+    const {documents}=store.published();
+    const articles=[...pageCatalogue(seed,documents).paths.values()].filter(page=>page.article&&page.indexable&&documents[page.id]?.seo.indexable!==false).sort((a,b)=>b.article.date.localeCompare(a.article.date));
+    const items=articles.map(page=>'<item><title>'+escape(page.heading)+'</title><link>'+escape(page.canonical)+'</link><guid>'+escape(page.canonical)+'</guid><pubDate>'+new Date(page.article.date).toUTCString()+'</pubDate><description>'+escape(page.article.summary)+'</description></item>');
+    res.type('application/rss+xml').send('<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>The Moral Coalition</title><link>'+contentOrigin+'/blog</link><description>Published articles from The Moral Coalition</description>'+items.join('')+'</channel></rss>');
+  });
+  let imageRevision,imageXml;
   app.get('/sitemap.xml', (_req, res) => {
-    const { documents } = store.published();
-    const entries = [...pageCatalogue(seed,documents).paths.values()].filter(page=>page.indexable&&documents[page.id]?.seo.indexable!==false).map(page=>
-      '<url><loc>' + escape(page.canonical) + '</loc>' + (page.lastmod ? '<lastmod>' + escape(page.lastmod) + '</lastmod>' : '') + '</url>');
-    res.type('application/xml').send('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + entries.join('') + '</urlset>');
+    const {id,documents}=store.published();
+    if(imageRevision===id&&imageXml)return res.type('application/xml').send(imageXml);
+    const catalogue=pageCatalogue(seed,documents);
+    const entries=[];
+    for(const page of catalogue.paths.values()){
+      if(!page.indexable||documents[page.id]?.seo.indexable===false)continue;
+      const $=load(buildPage(page,{document:documents[page.id],siteSettings:documents[siteSettingsId],teamMembers:documents[teamPageId]?.teamMembers,catalogue,library,mode,portal,analytics:false,contactKey:delivery?.siteKey}));
+      const images=new Set();
+      $('main img[src]').each((_,node)=>{const src=$(node).attr('src');if(/^\/(?:media|uploads)\/[a-z0-9_~.-]+\.(?:avif|webp|png|jpe?g|gif|svg)$/i.test(src))images.add(contentOrigin+src);});
+      entries.push('<url><loc>'+escape(page.canonical)+'</loc>'+(page.lastmod?'<lastmod>'+escape(page.lastmod)+'</lastmod>':'')+[...images].slice(0,1000).map(url=>'<image:image><image:loc>'+escape(url)+'</image:loc></image:image>').join('')+'</url>');
+    }
+    imageRevision=id;
+    imageXml='<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">'+entries.join('')+'</urlset>';
+    res.type('application/xml').send(imageXml);
   });
   app.get(/.*/, async (req, res) => {
     const path = req.path === '/' ? '/' : req.path.replace(/\/+$/, '');

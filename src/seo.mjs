@@ -6,7 +6,7 @@ export function structuredData(page,options={}) {
   if(page.article){
     const old=blocks.find(block=>['Article','BlogPosting','NewsArticle'].includes(block['@type']));
     const article={...old,'@context':context,'@type':old?.['@type']??'BlogPosting',headline:options.articleHeadline||page.heading,
-      author:{'@type':page.article.author==='The Moral Coalition'?'Organization':'Person',name:page.article.author},
+      author:page.article.author===organization.name?organization:{'@type':'Person',name:page.article.author},
       datePublished:old?.datePublished?.slice(0,10)===page.article.date?old.datePublished:page.article.date,
       publisher:organization,url:page.canonical,mainEntityOfPage:page.canonical};
     if(page.lastmod&&page.lastmod.slice(0,10)>=page.article.date)article.dateModified=page.lastmod;else delete article.dateModified;
@@ -37,9 +37,9 @@ export function structuredData(page,options={}) {
     if(typeof event.location!=='string'||!event.location.trim())continue;
     blocks.push({'@context':context,'@type':'Event',name:event.title,startDate:event.start,
       ...(event.end!==event.start?{endDate:event.end}:{}),location:{'@type':'Place',name:event.location},
-      ...(event.description?{description:event.description.replace(/\*\*|__/g,'')}:{}),...(/^https:\/\/portal\.themoralcoalition\.org\/tmc-event-photo\/\d+(?:\?v=\d+)?$/.test(event.photo??'')?{image:event.photo}:{})});
+      ...(typeof event.description==='string'&&event.description?{description:event.description.replace(/\*\*|__/g,'')}:{}),...(/^https:\/\/portal\.themoralcoalition\.org\/tmc-event-photo\/\d+(?:\?v=\d+)?$/.test(event.photo??'')?{image:event.photo}:{})});
   }
-  if(page.custom&&!page.article&&!blocks.length)blocks.push({'@context':context,'@type':'WebPage','@id':page.canonical+'#webpage',url:page.canonical,name:options.articleHeadline||page.heading,publisher:organization});
+  if(!page.article&&!blocks.length&&page.indexable)blocks.push({'@context':context,'@type':'WebPage','@id':page.canonical+'#webpage',url:page.canonical,name:options.articleHeadline||page.heading,publisher:organization});
   if(page.article||page.path?.startsWith('/blog/category/')){
     const blog=options.catalogue?.paths.get('/blog');
     if(blog?.indexable&&!blocks.some(block=>block['@type']==='BreadcrumbList')){
