@@ -1,0 +1,36 @@
+﻿const origin='https://www.themoralcoalition.org';
+const organization={'@type':'Organization','@id':origin+'/#organization',name:'The Moral Coalition'};
+const context='https://schema.org';
+export function structuredData(page,options={}) {
+  const blocks=structuredClone(page.schema??[]);
+  if(page.article){
+    const old=blocks.find(block=>['Article','BlogPosting','NewsArticle'].includes(block['@type']));
+    const article={...old,'@context':context,'@type':old?.['@type']??'BlogPosting',headline:page.heading,
+      author:{'@type':page.article.author==='The Moral Coalition'?'Organization':'Person',name:page.article.author},
+      datePublished:old?.datePublished?.slice(0,10)===page.article.date?old.datePublished:page.article.date,
+      publisher:organization,url:page.canonical,mainEntityOfPage:page.canonical};
+    if(page.lastmod)article.dateModified=page.lastmod;
+    if(page.article.summary)article.description=page.article.summary;
+    if(page.article.cover)article.image=origin+page.article.cover;
+    else if(page.managed)delete article.image;
+    if(old)blocks.splice(blocks.indexOf(old),1,article);else blocks.push(article);
+  }
+  for(const block of blocks){
+    if(block['@type']==='Organization'&&block['@id']===organization['@id']){
+      const socials=options.siteSettings?.socials;
+      if(socials){
+        const hosts={facebook:'facebook.com',youtube:'youtube.com',x:'x.com',tiktok:'tiktok.com',discord:'discord.com',reddit:'reddit.com'};
+        const network=url=>{try{return new URL(url).hostname.replace(/^www\./,'');}catch{return '';}};
+        block.sameAs=[...new Set([...(block.sameAs??[]).filter(url=>!Object.keys(socials).some(key=>network(url)===hosts[key])),...Object.values(socials)])];
+      }
+      if(options.siteSettings?.logo)block.logo={'@type':'ImageObject',url:origin+options.siteSettings.logo};
+    }
+  }
+  if(page.path==='/events')for(const event of options.upcoming??[]){
+    if(!event.location?.trim())continue;
+    blocks.push({'@context':context,'@type':'Event',name:event.title,startDate:event.start,
+      ...(event.end!==event.start?{endDate:event.end}:{}),location:{'@type':'Place',name:event.location},
+      ...(event.description?{description:event.description.replace(/\*\*|__/g,'')}:{}),...(event.photo?{image:event.photo}:{})});
+  }
+  return blocks;
+}

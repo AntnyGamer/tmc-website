@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { load } from 'cheerio';
 import { address, escape as e, homeHero, json, picture } from './html.mjs';
 import { eventCards, renderSlot } from './widgets.mjs';
+import { structuredData } from './seo.mjs';
 import { applySiteSettings } from './site-settings.mjs';
 import { analyticsPath } from './analytics.mjs';
 import { emptyDocument } from './document.mjs';
@@ -316,9 +317,7 @@ export function buildPage(page, options = {}) {
     if(page.article.summary)metadata.description=page.article.summary;
     if(page.article.cover)metadata['og:image']='https://www.themoralcoalition.org'+page.article.cover;
   }
-  const schema=page.custom&&page.article?[{'@context':'https://schema.org','@type':'Article',headline:page.heading,
-    datePublished:page.article.date,author:{'@type':'Person',name:page.article.author},mainEntityOfPage:page.canonical,
-    ...(page.article.cover?{image:'https://www.themoralcoalition.org'+page.article.cover}:{})}]:page.schema;
+  const schema=structuredData(page,options);
   if (document.seo.description !== undefined) metadata.description = document.seo.description;
   if (document.seo.title) metadata['og:title'] = document.seo.title;
   if (options.noindex || document.seo.indexable === false || !page.indexable) metadata.robots = 'noindex, nofollow';
