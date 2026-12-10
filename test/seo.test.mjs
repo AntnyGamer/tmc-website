@@ -73,3 +73,10 @@ test('all configured social platforms automatically appear in metadata',()=>{
   const links=[{label:'New platform',href:'https://example.org/profile'},{label:'Community',href:'https://example.net/group'}];
   assert.deepEqual(structuredData(page,{siteSettings:{socials:links}})[0].sameAs,links.map(link=>link.href));
 });
+
+test('rendered footer links take precedence over configured socials in metadata',()=>{
+  const page={schema:[{'@type':'Organization','@id':'https://www.themoralcoalition.org/#organization',sameAs:['https://example.org/directory']}]};
+  const siteSettings={socials:[{label:'Hidden',href:'https://example.net/hidden'}]};
+  assert.deepEqual(structuredData(page,{siteSettings,footerSocialUrls:[]})[0].sameAs,['https://example.org/directory']);
+  assert.deepEqual(structuredData(page,{siteSettings,footerSocialUrls:['https://example.net/visible','https://example.net/visible']})[0].sameAs,['https://example.org/directory','https://example.net/visible']);
+});

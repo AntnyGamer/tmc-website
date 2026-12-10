@@ -5,7 +5,7 @@ export function socialHost(href){
   return host==='discord.gg'?'discord.com':host==='twitter.com'?'x.com':host;
 }
 export function socialLinks(value){
-  if(Array.isArray(value))return value.map(({label,href})=>({label,href}));
+  if(Array.isArray(value))return value;
   return defaultSocials.map(link=>{
     const key=socialHost(link.href)?.split('.')[0];
     return {...link,href:value?.[key]??link.href};
