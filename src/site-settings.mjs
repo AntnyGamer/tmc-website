@@ -30,7 +30,7 @@ const socialUrl=z.string().trim().max(1800).refine(value=>{
   const url=URL.parse(value);
   return value.startsWith('https://')&&url?.protocol==='https:'&&!url.username&&!url.password&&address(value,'https://www.themoralcoalition.org');
 });
-const socialList=z.array(z.strictObject({label:title.refine(value=>!/[|\r\n]/.test(value)),href:socialUrl,identity:z.boolean().optional()})).max(20).refine(links=>new Set(links.map(link=>URL.parse(link.href)?.href)).size===links.length,'Duplicate social URLs');
+const socialList=z.array(z.strictObject({label:title.refine(value=>!/[|\r\n]/.test(value)),href:socialUrl})).max(20).refine(links=>new Set(links.map(link=>URL.parse(link.href)?.href)).size===links.length,'Duplicate social URLs');
 export const siteSettingsSchema=z.strictObject({
   header:z.string().trim().max(240).optional(),
   footer:z.string().trim().max(240).optional(),
