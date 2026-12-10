@@ -26,7 +26,10 @@ export function structuredData(page,options={}) {
     }
     if(block['@type']==='Organization'&&block['@id']===organization['@id']){
       const hosts=new Set([...defaultSocials.map(link=>socialHost(link.href)),'reddit.com']);
-      block.sameAs=[...new Set([...(block.sameAs??[]).filter(url=>!hosts.has(socialHost(url))),...socialLinks(options.siteSettings?.socials).map(link=>link.href)])];
+      block.sameAs=[...new Set([...(block.sameAs??[]).filter(url=>!hosts.has(socialHost(url))),...socialLinks(options.siteSettings?.socials).filter(link=>{
+        const host=socialHost(link.href);
+        return ['youtube.com','x.com','tiktok.com','instagram.com'].includes(host);
+      }).map(link=>link.href)])];
       if(options.siteSettings?.logo)block.logo={'@type':'ImageObject',url:origin+options.siteSettings.logo};
     }
   }
