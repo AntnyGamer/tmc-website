@@ -26,7 +26,11 @@ const region=z.strictObject({
 const child=z.strictObject({label:title,href});
 const item=z.strictObject({label:title,href,children:z.array(child).max(12)});
 import {socialLinks,socialHost} from './socials.mjs';
-const socialUrl=z.string().max(1800).refine(value=>value.startsWith('https://')&&address(value,'https://www.themoralcoalition.org'));
+const socialUrl=z.string().trim().max(1800).refine(value=>{
+  const url=URL.parse(value);
+  return value.startsWith('https://')&&url?.protocol==='https:'&&!url.username&&!url.password&&address(value,'https://www.themoralcoalition.org');
+});
+const socialList=z.array(z.strictObject({label:title,href:socialUrl})).max(20).refine(links=>new Set(links.map(link=>URL.parse(link.href)?.href)).size===links.length,'Duplicate social URLs');
 export const siteSettingsSchema=z.strictObject({
   header:z.string().trim().max(240).optional(),
   footer:z.string().trim().max(240).optional(),
@@ -39,7 +43,7 @@ export const siteSettingsSchema=z.strictObject({
   stickyHeader:z.boolean().optional(),
   headerLayout:region.optional(),footerLayout:region.optional(),
   typography:z.strictObject({heading:typePreset.optional(),body:typePreset.optional(),button:typePreset.optional(),link:typePreset.optional()}).optional(),
-  socials:z.union([z.array(z.strictObject({label:title,href:socialUrl})).max(20),z.record(z.string(),socialUrl)]).optional()
+  socials:z.union([socialList,z.partialRecord(z.enum(['facebook','youtube','x','tiktok','discord','reddit']),socialUrl)]).optional()
 });
 
 export function validateSiteAssets(settings,library){
@@ -94,8 +98,10 @@ function renderRegions($,settings,variants,path){
       if(block.type==='image')item.append($(picture(block.src,block.alt,variants,{sizes:'(max-width:600px) 90vw, 320px',lazy:position==='footer'})));
       if(block.type==='menu')item.append(nav());
       if(block.type==='socials'){
+        const links=socialLinks(settings.socials);
+        if(!links.length)continue;
         const socials=$('<nav aria-label="Social links">');
-        for(const {href,label} of socialLinks(settings.socials))socials.append(linkFor(href,label));
+        for(const {href,label} of links)socials.append(linkFor(href,label));
         item.append(socials);
       }
       inner.append(item);
@@ -126,7 +132,9 @@ export function applySiteSettings($,settings={},variants={},options={}){
   if(list.length){
     const templates=new Map(list.children('li').toArray().map(node=>[socialHost($(node).find('a').attr('href')),$(node)]));
     list.empty();
-    for(const {href,label} of socialLinks(settings.socials)){
+    const links=socialLinks(settings.socials);
+    if(!links.length)list.closest('nav').remove();
+    for(const {href,label} of links){
       const template=templates.get(socialHost(href));
       const item=template?template.clone():$('<li class="_listItem_nclkt_22">').append(
         $('<a class="_link_nclkt_28" target="_blank" rel="noopener noreferrer">').append(
