@@ -66,3 +66,9 @@ test('empty social settings remove the footer navigation and community links are
   assert.ok(!org.sameAs.some(url=>/reddit|discord|facebook/.test(url)));
   assert.deepEqual(structuredData(page,{siteSettings:{socials:[]}})[0].sameAs,['https://example.org/directory']);
 });
+
+test('new official profile platforms can be included without changing code',()=>{
+  const page={schema:[{'@type':'Organization','@id':'https://www.themoralcoalition.org/#organization'}]};
+  const links=[{label:'New platform',href:'https://example.org/profile',identity:true},{label:'Community',href:'https://example.net/group',identity:false}];
+  assert.deepEqual(structuredData(page,{siteSettings:{socials:links}})[0].sameAs,[links[0].href]);
+});

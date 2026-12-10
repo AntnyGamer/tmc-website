@@ -30,7 +30,7 @@ const socialUrl=z.string().trim().max(1800).refine(value=>{
   const url=URL.parse(value);
   return value.startsWith('https://')&&url?.protocol==='https:'&&!url.username&&!url.password&&address(value,'https://www.themoralcoalition.org');
 });
-const socialList=z.array(z.strictObject({label:title,href:socialUrl})).max(20).refine(links=>new Set(links.map(link=>URL.parse(link.href)?.href)).size===links.length,'Duplicate social URLs');
+const socialList=z.array(z.strictObject({label:title.refine(value=>!/[|\r\n]/.test(value)),href:socialUrl,identity:z.boolean().optional()})).max(20).refine(links=>new Set(links.map(link=>URL.parse(link.href)?.href)).size===links.length,'Duplicate social URLs');
 export const siteSettingsSchema=z.strictObject({
   header:z.string().trim().max(240).optional(),
   footer:z.string().trim().max(240).optional(),
@@ -130,7 +130,7 @@ export function applySiteSettings($,settings={},variants={},options={}){
   }
   const list=$('footer nav[aria-label="Social Bar"] ul');
   if(list.length){
-    const templates=new Map(list.children('li').toArray().map(node=>[socialHost($(node).find('a').attr('href')),$(node)]));
+    const templates=new Map(list.children('li').toArray().map(node=>[$(node).attr('data-social-host')??socialHost($(node).find('a').attr('href')),$(node)]));
     list.empty();
     const links=socialLinks(settings.socials);
     if(!links.length)list.closest('nav').remove();
@@ -140,6 +140,7 @@ export function applySiteSettings($,settings={},variants={},options={}){
         $('<a class="_link_nclkt_28" target="_blank" rel="noopener noreferrer">').append(
           $('<div class="_svgWrapper_nclkt_2" aria-hidden="true">').append(
             $('<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="12" fill="#555"/><path d="M8 12h8m-4-4 4 4-4 4" stroke="white" stroke-width="2" fill="none"/></svg>'))));
+      item.removeAttr('data-social-host');
       item.find('a').attr({href,'aria-label':label});
       list.append(item);
     }

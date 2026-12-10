@@ -2248,7 +2248,9 @@ function getGlobal(){
   settings.socials=$('social-links').value.split('\n').filter(line=>line.trim()).map(line=>{
     const separator=line.indexOf('|');
     if(separator===-1)throw Error('Enter each social label and URL separated by |.');
-    return {label:line.slice(0,separator).trim(),href:line.slice(separator+1).trim()};
+    const parts=line.split('|').map(part=>part.trim());
+    if(parts.length>3||parts.length===3&&parts[2]!=='profile')throw Error('Use label | HTTPS URL | profile (optional).');
+    return {label:parts[0],href:parts[1],identity:parts[2]==='profile'};
   });
   if($('global-sticky').checked)settings.stickyHeader=true;
   for(const position of ['header','footer']){
@@ -2271,7 +2273,7 @@ function setGlobal(settings){
     input.value=name==='navigation'?(property??[]).flatMap(entry=>[entry.label+' | '+entry.href,
       ...entry.children.map(child=>'  '+child.label+' | '+child.href)]).join('\n'):property??'';
   }
-  $('social-links').value=(settings.socials??[]).map(({label,href})=>label+' | '+href).join('\n');
+  $('social-links').value=(settings.socials??[]).map(({label,href,identity})=>label+' | '+href+(identity?' | profile':'')).join('\n');
 }
 async function saveGlobal(){
   const result=await request('site-settings',{version:globalVersion,settings:getGlobal()});

@@ -1,26 +1,32 @@
 [
   {
     "href": "https://www.facebook.com/groups/985514493914453",
-    "label": "Facebook group"
+    "label": "Facebook group",
+    "identity": false
   },
   {
     "href": "https://www.youtube.com/@TheMoralCoalition",
-    "label": "YouTube"
+    "label": "YouTube",
+    "identity": true
   },
   {
     "href": "https://x.com/MoralCoalition",
-    "label": "X (Twitter)"
+    "label": "X (Twitter)",
+    "identity": true
   },
   {
     "href": "https://tiktok.com/@the.moral.coalition",
-    "label": "TikTok"
+    "label": "TikTok",
+    "identity": true
   },
   {
     "href": "https://discord.gg/bQ99756CaE",
-    "label": "Discord"
+    "label": "Discord",
+    "identity": false
   },
   {
     "href": "https://www.instagram.com/the.moral.coalition/",
-    "label": "Instagram"
+    "label": "Instagram",
+    "identity": true
   }
 ]
