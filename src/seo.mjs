@@ -1,3 +1,4 @@
+import {defaultSocials,socialLinks,socialHost} from './socials.mjs';
 const origin='https://www.themoralcoalition.org';
 const organization={'@type':'Organization','@id':origin+'/#organization',name:'The Moral Coalition'};
 const context='https://schema.org';
@@ -24,12 +25,8 @@ export function structuredData(page,options={}) {
       if(items?.length){const last=items.at(-1);last.item=page.canonical;last.name=page.heading??last.name;}
     }
     if(block['@type']==='Organization'&&block['@id']===organization['@id']){
-      const socials=options.siteSettings?.socials;
-      if(socials){
-        const hosts={facebook:'facebook.com',youtube:'youtube.com',x:'x.com',tiktok:'tiktok.com',discord:'discord.com',reddit:'reddit.com'};
-        const network=url=>{try{return new URL(url).hostname.replace(/^www\./,'');}catch{return '';}};
-        block.sameAs=[...new Set([...(block.sameAs??[]).filter(url=>!Object.keys(socials).some(key=>network(url)===hosts[key])),...Object.values(socials)])];
-      }
+      const hosts=new Set([...defaultSocials.map(link=>socialHost(link.href)),'reddit.com']);
+      block.sameAs=[...new Set([...(block.sameAs??[]).filter(url=>!hosts.has(socialHost(url))),...(options.footerSocialUrls??socialLinks(options.siteSettings?.socials).map(link=>link.href))])];
       if(options.siteSettings?.logo)block.logo={'@type':'ImageObject',url:origin+options.siteSettings.logo};
     }
   }

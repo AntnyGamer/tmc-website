@@ -326,7 +326,8 @@ export function buildPage(page, options = {}) {
     if(page.article.summary)metadata.description=page.article.summary;
     if(page.article.cover)metadata['og:image']='https://www.themoralcoalition.org'+page.article.cover;
   }
-  const schema=structuredData(page,{...options,articleHeadline:$('main h1').first().text().trim()});
+  const footerSocialUrls=$('footer nav[aria-label="Social Bar"] a[href],footer nav[aria-label="Social links"] a[href]').map((_,node)=>$(node).attr('href')).get();
+  const schema=structuredData(page,{...options,footerSocialUrls,articleHeadline:$('main h1').first().text().trim()});
   if(metadata['og:url'])metadata['og:url']=page.canonical;
   if (document.seo.description !== undefined) metadata.description = document.seo.description;
   if (document.seo.title) metadata['og:title'] = document.seo.title;
