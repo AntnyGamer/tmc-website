@@ -25,7 +25,7 @@ const region=z.strictObject({
 });
 const child=z.strictObject({label:title,href});
 const item=z.strictObject({label:title,href,children:z.array(child).max(12)});
-const networkNames=['facebook','youtube','x','tiktok','discord','reddit'];
+import {socialLinks,socialHost} from './socials.mjs';
 const socialUrl=z.string().max(1800).refine(value=>value.startsWith('https://')&&address(value,'https://www.themoralcoalition.org'));
 export const siteSettingsSchema=z.strictObject({
   header:z.string().trim().max(240).optional(),
@@ -39,7 +39,7 @@ export const siteSettingsSchema=z.strictObject({
   stickyHeader:z.boolean().optional(),
   headerLayout:region.optional(),footerLayout:region.optional(),
   typography:z.strictObject({heading:typePreset.optional(),body:typePreset.optional(),button:typePreset.optional(),link:typePreset.optional()}).optional(),
-  socials:z.partialRecord(z.enum(networkNames),socialUrl).optional()
+  socials:z.union([z.array(z.strictObject({label:title,href:socialUrl})).max(20),z.record(z.string(),socialUrl)]).optional()
 });
 
 export function validateSiteAssets(settings,library){
@@ -55,7 +55,6 @@ function renderRegions($,settings,variants,path){
   let styled=false;
   const siteLogo=$('header img').first().attr('src');
   const sourceNav=$('header nav[aria-label="Site"] a[href]').toArray();
-  const sourceSocial=$('footer a[href]').toArray();
   for(const position of ['header','footer']){
     const region=settings[position+'Layout'];
     if(!region)continue;
@@ -96,15 +95,7 @@ function renderRegions($,settings,variants,path){
       if(block.type==='menu')item.append(nav());
       if(block.type==='socials'){
         const socials=$('<nav aria-label="Social links">');
-        for(const network of networkNames){
-          const retained=sourceSocial.find(node=>{
-            const host=URL.parse(node.attribs.href)?.hostname;
-            return host?.split('.').includes(network)||network==='x'&&host?.split('.').includes('twitter')||
-              network==='discord'&&host==='discord.gg';
-          });
-          const href=settings.socials?.[network]??retained?.attribs.href;
-          if(href)socials.append(linkFor(href,network==='x'?'X':network[0].toUpperCase()+network.slice(1)));
-        }
+        for(const {href,label} of socialLinks(settings.socials))socials.append(linkFor(href,label));
         item.append(socials);
       }
       inner.append(item);
@@ -131,13 +122,19 @@ export function applySiteSettings($,settings={},variants={},options={}){
       node.attr(attributes);
     });
   }
-  if(settings.socials){
-    $('footer a[href]').each((_,element)=>{
-      const item=$(element);
-      const host=URL.parse(item.attr('href'))?.hostname.replace(/^www\./,'');
-      const key=host==='discord.gg'||host==='discord.com'?'discord':host==='twitter.com'?'x':host?.split('.')[0];
-      if(key&&networkNames.includes(key)&&settings.socials[key])item.attr('href',settings.socials[key]);
-    });
+  const list=$('footer nav[aria-label="Social Bar"] ul');
+  if(list.length){
+    const templates=new Map(list.children('li').toArray().map(node=>[socialHost($(node).find('a').attr('href')),$(node)]));
+    list.empty();
+    for(const {href,label} of socialLinks(settings.socials)){
+      const template=templates.get(socialHost(href));
+      const item=template?template.clone():$('<li class="_listItem_nclkt_22">').append(
+        $('<a class="_link_nclkt_28" target="_blank" rel="noopener noreferrer">').append(
+          $('<div class="_svgWrapper_nclkt_2" aria-hidden="true">').append(
+            $('<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="12" fill="#555"/><path d="M8 12h8m-4-4 4 4-4 4" stroke="white" stroke-width="2" fill="none"/></svg>'))));
+      item.find('a').attr({href,'aria-label':label});
+      list.append(item);
+    }
   }
   const roots=[];
   for(const [input,variable] of [['brand','--wst-accent-1-color'],['surface','--wst-base-1-color'],['text','--wst-base-2-color']]){

@@ -2126,7 +2126,7 @@ $('crop-apply').onclick=()=>task(async()=>{
 });
 let globalVersion=0,globalRevision=0;
 const globalFields=['header','footer','brand','surface','text','headings','body','radius','spacing','navigation','logo'];
-const socials=['facebook','youtube','x','tiktok','discord','reddit'];
+
 const fonts=['gloock','instrument-sans','system-ui'];
 let readRegion={},readTypography;
 function regionEditor(position,saved){
@@ -2245,8 +2245,11 @@ function getGlobal(){
       settings.navigation=navigation;
     }else settings[name]=input.type==='number'?Number(input.value):input.value.trim();
   }
-  const social=Object.fromEntries(socials.map(name=>[name,$('social-'+name).value.trim()]).filter(([,url])=>url));
-  if(Object.keys(social).length)settings.socials=social;
+  settings.socials=$('social-links').value.split('\n').filter(line=>line.trim()).map(line=>{
+    const separator=line.indexOf('|');
+    if(separator===-1)throw Error('Enter each social label and URL separated by |.');
+    return {label:line.slice(0,separator).trim(),href:line.slice(separator+1).trim()};
+  });
   if($('global-sticky').checked)settings.stickyHeader=true;
   for(const position of ['header','footer']){
     const layout=readRegion[position]?.();
@@ -2268,7 +2271,7 @@ function setGlobal(settings){
     input.value=name==='navigation'?(property??[]).flatMap(entry=>[entry.label+' | '+entry.href,
       ...entry.children.map(child=>'  '+child.label+' | '+child.href)]).join('\n'):property??'';
   }
-  for(const name of socials)$('social-'+name).value=settings.socials?.[name]??'';
+  $('social-links').value=(settings.socials??[]).map(({label,href})=>label+' | '+href).join('\n');
 }
 async function saveGlobal(){
   const result=await request('site-settings',{version:globalVersion,settings:getGlobal()});

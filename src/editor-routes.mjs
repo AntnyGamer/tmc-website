@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { cropRequest, documentSchema, emptyDocument, templateSchema } from './document.mjs';
 import { pageEvents } from './events.mjs';
 import { commitPage,descriptor,newPageId,pageCatalogue,pageRecord,pageSettingsSchema,reservePage } from './pages.mjs';
+import {socialLinks} from './socials.mjs';
 import { siteSettingsId,siteSettingsSchema,validateSiteAssets } from './site-settings.mjs';
 import { uploadLimit } from './media-library.mjs';
 import { buildPage, importPreview, media, seed } from './render.mjs';
@@ -192,7 +193,7 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
   });
   router.get('/site-settings',(_req,res)=>{
     const draft=store.draft(siteSettingsId);
-    res.json({version:draft.version,revision:store.published().id,settings:draft.document??{}});
+    res.json({version:draft.version,revision:store.published().id,settings:{...draft.document,socials:socialLinks(draft.document?.socials)}});
   });
   router.post('/site-settings',(req,res)=>{
     if(Object.hasOwn(req.body??{},'settings')){
