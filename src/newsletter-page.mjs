@@ -23,6 +23,5 @@ export function ensureNewsletterPage(store, seed) {
       blocks:[{id:'new-newsletter-form',type:'newsletter'}]}]
   });
   reservePage(seed,documents,id,pageRecord(seed,id,document));
-  const {version} = store.save(id,0,document,actor);
-  store.publish(id,current.id,version,actor,(draft,docs)=>commitPage(seed,id,draft,docs));
+  store.createPublished(id,document,actor,(draft,docs)=>commitPage(seed,id,draft,docs));
 }
