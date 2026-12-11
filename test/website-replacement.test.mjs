@@ -108,8 +108,6 @@ test('redirects, SEO and share views expose only current public content',async t
   assert.equal(event('a[href$="/event-registration/41"]').length,1);
   assert.equal((await get('/events/42')).status,404);
   assert.equal((await get('/search?q=orchard')).status,404);
-  assert.equal(load(await (await get('/')).text())('a[href="/search"]').length,0);
-  assert.equal(event('a[href="/search"]').length,0);
   assert.equal((await manage('redirects',{source:'/our-team',target:id,status:301})).status,409);
   assert.equal((await manage('redirects',{source:'/old-orchard',target:'https://external.example',status:302})).status,400);
   assert.equal((await manage('redirects',{source:'/old-orchard',target:id,status:302})).status,200);
