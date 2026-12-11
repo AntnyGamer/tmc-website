@@ -3,6 +3,4 @@ node_modules/
 state/
 public/media/
 coverage/
-playwright-report/
-test-results/
 .env*

@@ -8,9 +8,9 @@ $ npm ci
 $ npm run assets
 $ npm start
 
-Open http://127.0.0.1:4173/ and http://127.0.0.1:4173/_manage/. The editor is available through loopback in development. It saves drafts, publishes to the local preview, and restores a prior publication. An isolated browser test uses a separate in-memory database on port 4179.
+Open http://127.0.0.1:4173/ and http://127.0.0.1:4173/_manage/. The editor is available through loopback in development. It saves drafts, publishes to the local preview, and restores a prior publication.
 
-Run npm run check -- --media, npm test, and npm run test:browser. Set TMC_BROWSER_CHANNEL=chrome to use an installed Chrome instead of Playwright Chromium. On a fresh machine, run npx playwright install chromium first. The CI workflow checks the portable templates and runs the server tests without requiring the asset bundle.
+Run npm run check -- --media and npm test. The CI workflow checks the portable templates and runs the server tests without requiring the asset bundle.
 
 ## Importing and delivering media
 
