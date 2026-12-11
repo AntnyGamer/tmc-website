@@ -576,11 +576,9 @@ body{margin:0;font:10px Arial,Helvetica,sans-serif}
 .editor-move{position:fixed;z-index:100001;width:24px;height:24px;border:2px solid white;border-radius:3px;background:#1373e6;color:white;cursor:move;touch-action:none;padding:0;font:16px/20px system-ui}
 .editor-move[hidden]{display:none!important}
 
-/* Keep shared footer socials on one row and preserve desktop CTA typography. */
+/* Preserve desktop CTA typography. */
 #comp-mwwe14ye h1 { text-align: center; }
 @media (min-width: 1024px) { #comp-mwwe14ye h1 { position:relative; left:1.35vw; } }
-[id$="_r_comp-mu4d6v9t"] ._container_nclkt_13 { display:flex; flex-wrap:nowrap; justify-content:center; column-gap:clamp(8px, 1.5vw, 30px); }
-[id$="_r_comp-mu4d6v9t"] ._container_nclkt_13 > li { min-width:0; flex-shrink:1; }
 @media (min-width: 1024px) {
   [id$="_comp-mu4obuao"] p { white-space:nowrap; }
   #comp-mu4d4bt7 .wixui-button__label { white-space:nowrap; }
