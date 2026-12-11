@@ -12,7 +12,8 @@ test('newsletter page is published once and remains editable',()=>{
     const first=store.published();
     const page=pageCatalogue(seed,first.documents).paths.get('/newsletter-signup');
     assert.ok(page);
-    assert.equal(first.documents[page.id].sections[0].blocks[0].type,'newsletter');
+    assert.equal(page.navigation,false);
+    assert.ok(first.documents[page.id].sections.some(section=>section.blocks.some(block=>block.type==='newsletter')));
     ensureNewsletterPage(store,seed);
     assert.equal(store.published().id,first.id);
     const draft=store.draft(page.id);

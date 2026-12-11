@@ -17,7 +17,7 @@ export function ensureNewsletterPage(store, seed) {
       store.redirect(slug) || store.redirect(slug+'/')) return;
   const document = documentSchema.parse({
     ...emptyDocument(),
-    page: {title:'Newsletter',slug,visibility:'public',navigation:true,navOrder:100},
+    page: {title:'Newsletter',slug,visibility:'public',navigation:false,navOrder:100},
     seo: {description:'Subscribe to receive news and updates from The Moral Coalition.'},
     sections: [{id:'new-newsletter-section',title:'Subscribe to the TMC newsletter',
       blocks:[{id:'new-newsletter-form',type:'newsletter'}]}]
