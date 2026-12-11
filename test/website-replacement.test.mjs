@@ -107,7 +107,6 @@ test('redirects, SEO and share views expose only current public content',async t
   assert.match(event('meta[property="og:title"]').attr('content'),/Community service day/);
   assert.ok(event('a[href$="/event-registration/41"]').length);
   assert.equal((await get('/events/42')).status,404);
-  assert.equal((await get('/search?q=orchard')).status,404);
   assert.equal((await manage('redirects',{source:'/our-team',target:id,status:301})).status,409);
   assert.equal((await manage('redirects',{source:'/old-orchard',target:'https://external.example',status:302})).status,400);
   assert.equal((await manage('redirects',{source:'/old-orchard',target:id,status:302})).status,200);

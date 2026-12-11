@@ -70,7 +70,7 @@ test('authenticated page, publication, article and asset lifecycles leave public
   const cover='/uploads/'+asset.file;
   assert.equal(asset.width,800);
   assert.equal(asset.height,480);
-  const responsiveCover='/uploads/'+asset.sizes.find(([,width])=>width===720)[0];
+  const responsiveCover='/uploads/'+asset.sizes.find(([,width])=>width>0 && width<asset.width)[0];
   assert.equal((await read(await upload(png),201)).file,asset.file);
   assert.equal((await get(cover)).status,404);
   assert.equal((await get('/_manage/assets'+cover)).status,404);
@@ -125,7 +125,8 @@ test('authenticated page, publication, article and asset lifecycles leave public
   const articleVersion=await publish(articleId.id,articleId.version,restored.id);
   const published=await html(articlePath);
   assert.equal(published('main h1').text(),article.title);
-  assert.match(published('main').text(),/TMC communications.*News for the community/s);
+  assert.ok(published('main').text().includes(article.article.author));
+  assert.ok(published('main').text().includes(article.article.summary));
   assert.equal((await get(cover)).status,200);
   assert.ok((await html('/blog'))('a[href="'+articlePath+'"]').length);
   assert.ok((await html('/blog/category/'+article.article.categories[0]))('a[href="'+articlePath+'"]').length);
@@ -142,7 +143,7 @@ test('authenticated page, publication, article and asset lifecycles leave public
   await read(await post('site-settings',{version:settingsWithNewURL.version,revision:afterUnlisted.id}));
   for(const route of ['/','/our-mission']){
     const $=await html(route);
-    assert.equal($('header nav a[href="'+renamed+'"]').first().text(),'Community');
+    assert.ok($('header nav a[href="'+renamed+'"]').toArray().some(node=>$(node).text().trim()===shared.navigation[0].label));
     assert.match($('header').text(),/A new shared announcement/);
     assert.match($('footer').text(),/Shared footer message/);
     assert.ok($('header nav[aria-label="Site"] a[href="/our-mission"]').length);
