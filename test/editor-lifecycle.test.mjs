@@ -176,6 +176,8 @@ test('shared section copies, uploaded crops and fonts, and custom intake cross t
   const first=load(await(await manage('canvas?path=/')).text())('main > section[data-component]').first().attr('data-component');
   const original=await withJson(await manage('section-source?'+new URLSearchParams({source:'home',component:first})));
   assert.ok(original.keys.includes(first));
+  const copiedText=load(original.html).text().trim();
+  assert.ok(copiedText);
   const imported={id:key(),title:'Copied section',blocks:[],imported:{source:'home',component:first,count:original.keys.length}};
   const template={section:true,value:imported,changes:{[imported.id]:{layerName:'Shared copy fixture'}}};
   const shared=await withJson(await post('templates',template),201);
@@ -225,6 +227,7 @@ test('shared section copies, uploaded crops and fonts, and custom intake cross t
   await withJson(await post('site-settings',{version:global.version,revision:revision.id}));
   const published=load(await(await get('/our-mission')).text());
   assert.match(published('main').text(),/Fixture intake/);
+  assert.ok(published('main').text().includes(copiedText));
   assert.equal(new Set(published('[id]').toArray().map(node=>node.attribs.id)).size,published('[id]').length);
   assert.equal(published('script[src="/_manage/editor.js"]').length,0);
   assert.equal(published('[data-managed-form="new-unknown"]').length,0);
