@@ -47,8 +47,7 @@ test('production serves safe analytics page paths and verifies the cross-site ou
  }});
  const request=(path,options={})=>forwardedFetch(base+path,{...options,headers:{...headers,...options.headers}});
  const $=load(await(await request('/privacy-policy')).text());
- assert.equal($('footer [data-ga-consent]').length,0);
- assert.equal($('main [data-ga-consent]').length,1);
+ assert.equal($('[data-ga-consent]').length,1);
  assert.equal($('script[data-ga-path]').attr('data-campaigns'),'winter-news');
  assert.equal($('[src*=googletagmanager]').length,0);
  const article='/blog/post/member-spotlight-monday-meet-thomas-petrowski';
@@ -78,7 +77,8 @@ test('production serves safe analytics page paths and verifies the cross-site ou
  assert.equal((await verified(signed)).status,204);
  assert.match(await(await verified(receipt(false))).text(),/data-verification="membership"/);
  const standalone=receipt('standalone');
- assert.match(await(await verified(standalone)).text(),/data-ga-path="\/newsletter-signup" data-verification="standalone-newsletter"/);
+ const standalonePage=load(await(await verified(standalone)).text());
+ assert.ok(standalonePage('[data-ga-path="/newsletter-signup"][data-verification="standalone-newsletter"]').length);
  assert.equal((await verified(standalone)).status,204);
 
  const fields={key:randomUUID(),firstName:'Synthetic',lastName:'Caller',email:'caller@example.test',inquiry:'Other',

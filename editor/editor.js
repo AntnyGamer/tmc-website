@@ -1197,7 +1197,7 @@ const articleControl={
 };
 function editablePage(){
   if(!state.doc.page){
-    const {protected:_protected,legacyArticle:_legacy,...fields}=state.pageSettings;
+    const {protected:_protected,...fields}=state.pageSettings;
     state.doc.page=structuredClone(fields);
   }
   return state.doc.page;

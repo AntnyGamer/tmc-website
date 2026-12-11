@@ -271,7 +271,7 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
     const original=draft.document??emptyDocument();
     const {template:_template,aliases:_aliases,publishedDate:_date,...content}=original;
     const originalTeam=page.id===teamPageId?{originalTeam:seed.cms.TmcTeamMembers.map(({position:_position,...member})=>member)}:{};
-    res.json({...draft,document:content,settings:descriptor(seed,page),revision:store.published().id,...originalTeam});
+    res.json({...draft,document:content,settings:descriptor(page),revision:store.published().id,...originalTeam});
 
   });
   router.post('/draft', (req, res) => {

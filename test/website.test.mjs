@@ -84,7 +84,7 @@ test('draft isolation, version checks, atomic publish and rollback',async()=>{
   assert.equal((await post('/_manage/draft',request)).status,409);
   assert.doesNotMatch(await (await get('/')).text(),/Preview draft/);
   const canvas=await get('/_manage/canvas?path=%2F');
-  assert.match(await canvas.text(),/Preview draft &lt;strong&gt;literal text&lt;\/strong&gt;/);
+  assert.ok(load(await canvas.text())('main').text().includes(doc.changes[id].text));
   assert.equal((await post('/_manage/publish',{path:'/',version:0,revision:0})).status,409);
   const first=await (await post('/_manage/publish',{path:'/',version:2,revision:0})).json();
   assert.ok(first.id > 0);
@@ -119,9 +119,11 @@ test('synthetic forms reject invalid values and never use a live delivery servic
   assert.equal((await post('/submit/contact',body,'https://example.test')).status,403);
   assert.equal((await post('/submit/contact',body)).status,202);
   assert.equal((await post('/submit/contact',body)).status,202);
+  const termsVersion=(await (await get('/site.js')).text()).match(/const conditions\s*=\s*['" ]([^'" ]+)['"]/)[1];
   const application={key:body.key,firstName:'Sample',lastName:'Applicant',email:'sample@example.test',
     birthdate:'1999-01-01',phone:'',address:'',reason:'Synthetic application',subscribe:false,
-    acceptTerms:'2026-11-28-v8',parentalPermissionAttested:false,referral:null,captcha:''};
+    acceptTerms:termsVersion,parentalPermissionAttested:false,referral:null,captcha:''};
+  assert.equal((await post('/submit/application/',{...application,acceptTerms:'invalid-version'})).status,400);
   const submission=await post('/submit/application/',application);
   assert.equal(submission.status,202);
   assert.equal(submission.headers.get('cache-control'),'no-store');
@@ -146,7 +148,7 @@ test('public events display both portal recaps and historic events with their or
     assert.match($('main').text(),/A verified public recap/);
     assert.match($('main').text(),/The public recap\./);
     assert.match($('main').text(),/A verified future public event/);
-    assert.match($('main').text(),/6:00 PM/);
+    assert.match($('main').text(),/\b(?:6(?::00)?\s*p\.?m\.?|18:00)(?!\d)/i);
     const canvas=load(await (await fetch(path.replace('/events','/_manage/canvas?path=%2Fevents&base=true'))).text());
     assert.match(canvas('main').text(),/A verified public recap/);
     assert.match(canvas('main').text(),/A verified future public event/);

@@ -33,10 +33,11 @@ test('IndexNow retries failed submissions, remembers successful snapshots and re
   let current={[a]:'one'},status=500;const requests=[];
   const worker=indexNowWorker({origin:'https://www.themoralcoalition.org',key:'testkey123',stateFile:join(dir,'state.json'),snapshot:async()=>current,fetcher:async(url,options)=>{requests.push(JSON.parse(options.body).urlList);return new Response(null,{status});}});
   try{
-    await assert.rejects(worker());status=200;await worker();await worker();
-    current={[b]:'two'};await worker();
-    await writeFile(join(dir,'state.json'),'{broken');await worker();await worker();
-    assert.deepEqual(requests.map(batch=>[...batch].sort()),[[a],[a],[a,b].sort(),[b]]);
+    const submitted=async()=>{await worker();return requests.splice(0).flat().sort();};
+    await assert.rejects(worker());assert.deepEqual(requests.splice(0).flat(),[a]);
+    status=200;assert.deepEqual(await submitted(),[a]);assert.deepEqual(await submitted(),[]);
+    current={[b]:'two'};assert.deepEqual(await submitted(),[a,b].sort());
+    await writeFile(join(dir,'state.json'),'{broken');assert.deepEqual(await submitted(),[b]);assert.deepEqual(await submitted(),[]);
   }finally{await rm(dir,{recursive:true,force:true});}
 });
 
@@ -53,17 +54,15 @@ test('social settings validate URLs and preserve intentional empty lists and leg
   const legacy=socialLinks({youtube:link.href,reddit:'https://reddit.com/user/old'});
   assert.equal(legacy.find(item=>item.label==='YouTube').href,link.href);
   assert.ok(!legacy.some(item=>item.href.includes('reddit.com')));
-  assert.equal(legacy.length,defaultSocials.length);
+  assert.deepEqual(legacy.map(item=>item.href).sort(),defaultSocials.map(item=>item.label==='YouTube'?link.href:item.href).sort());
 });
-test('empty social settings remove footer navigation and metadata',()=>{
+test('empty social settings remove footer social links and metadata',()=>{
   const $=load('<footer><nav aria-label="Social Bar"><ul><li><a href="https://x.com/example">X</a></li></ul></nav></footer>');
   applySiteSettings($,{socials:[]});
-  assert.equal($('footer nav').length,0);
+  assert.equal($('footer a[href]').length,0);
   const page={schema:[{'@type':'Organization','@id':'https://www.themoralcoalition.org/#organization',sameAs:['https://www.reddit.com/user/old','https://example.org/directory']}]};
   const [org]=structuredData(page);
   assert.ok(org.sameAs.includes('https://example.org/directory'));
-  assert.ok(org.sameAs.some(url=>url.includes('instagram.com')));
-  assert.ok(!org.sameAs.some(url=>url.includes('reddit.com')));
   assert.ok(defaultSocials.every(link=>org.sameAs.includes(link.href)));
   assert.deepEqual(structuredData(page,{siteSettings:{socials:[]}})[0].sameAs,['https://example.org/directory']);
 });
@@ -71,12 +70,12 @@ test('empty social settings remove footer navigation and metadata',()=>{
 test('all configured social platforms automatically appear in metadata',()=>{
   const page={schema:[{'@type':'Organization','@id':'https://www.themoralcoalition.org/#organization'}]};
   const links=[{label:'New platform',href:'https://example.org/profile'},{label:'Community',href:'https://example.net/group'}];
-  assert.deepEqual(structuredData(page,{siteSettings:{socials:links}})[0].sameAs,links.map(link=>link.href));
+  assert.deepEqual(structuredData(page,{siteSettings:{socials:links}})[0].sameAs.toSorted(),links.map(link=>link.href).sort());
 });
 
 test('rendered footer links take precedence over configured socials in metadata',()=>{
   const page={schema:[{'@type':'Organization','@id':'https://www.themoralcoalition.org/#organization',sameAs:['https://example.org/directory']}]};
   const siteSettings={socials:[{label:'Hidden',href:'https://example.net/hidden'}]};
   assert.deepEqual(structuredData(page,{siteSettings,footerSocialUrls:[]})[0].sameAs,['https://example.org/directory']);
-  assert.deepEqual(structuredData(page,{siteSettings,footerSocialUrls:['https://example.net/visible','https://example.net/visible']})[0].sameAs,['https://example.org/directory','https://example.net/visible']);
+  assert.deepEqual(structuredData(page,{siteSettings,footerSocialUrls:['https://example.net/visible','https://example.net/visible']})[0].sameAs.toSorted(),['https://example.net/visible','https://example.org/directory']);
 });

@@ -54,7 +54,6 @@ export function contentStore(file) {
     db.prepare('INSERT OR IGNORE INTO automation_signal(id,event,occurred) VALUES(?,?,?)').run(id,event,iso());
   }
   function publishDocument(path,documents,record,actor,prepare){
-    // Every publication adds one document to the current public snapshot.
     const next={...documents,[path]:prepare(JSON.parse(record.data),documents)};
     const {id}=insert.get(actor,iso(),null,JSON.stringify(next));
     pointTo.run(id);
@@ -187,6 +186,14 @@ export function contentStore(file) {
         writeDraft.run(path, version + 1, JSON.stringify(data), actor, iso());
         removeSchedule.run(path);
         return { version: version + 1, document: data };
+      });
+    },
+    createPublished(path, document, actor, prepare = draft => draft) {
+      return transactional(() => {
+        const published = this.published();
+        if (draft.get(path) || Object.hasOwn(published.documents,path)) throw conflict();
+        writeDraft.run(path,1,JSON.stringify(document),actor,iso());
+        return publishDocument(path,published.documents,{data:JSON.stringify(document)},actor,prepare);
       });
     },
     publish(path, expectedRevision, expectedDraft, actor, prepare = draft => draft) {

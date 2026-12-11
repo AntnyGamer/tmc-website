@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto';
 import {readFile,writeFile,rename} from 'node:fs/promises';
 export const digest=value=>createHash('sha256').update(value).digest('hex');
-export function changedUrls(previous,current){
+function changedUrls(previous,current){
   return [...new Set([...Object.keys(previous),...Object.keys(current)])].filter(url=>previous[url]!==current[url]);
 }
 export function indexNowWorker({origin,key,stateFile,snapshot,fetcher=fetch}){
