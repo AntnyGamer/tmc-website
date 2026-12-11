@@ -1,15 +1,17 @@
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 import { Router,raw,static as serveStatic } from 'express';
 import { z } from 'zod';
 import { cropRequest, documentSchema, emptyDocument, templateSchema } from './document.mjs';
 import { pageEvents } from './events.mjs';
-import { commitPage,descriptor,newPageId,pageCatalogue,pageRecord,pageSettingsSchema,reservePage } from './pages.mjs';
+import { commitPage,descriptor,livePage,newPageId,pageCatalogue,pageRecord,pageSettingsSchema,reservePage } from './pages.mjs';
 import {socialLinks} from './socials.mjs';
 import { siteSettingsId,siteSettingsSchema,validateSiteAssets } from './site-settings.mjs';
 import { uploadLimit } from './media-library.mjs';
 import { buildPage, importPreview, media, seed } from './render.mjs';
 import {teamPageId} from '../editor/components.js';
+import {publicMetadata} from './public-discovery.mjs';
 
 const file = path => fileURLToPath(new URL('../' + path, import.meta.url));
 const equals = (left, right) => timingSafeEqual(createHash('sha256').update(left).digest(), createHash('sha256').update(right).digest());
@@ -25,9 +27,22 @@ const mediaBatch=z.strictObject({files:z.array(z.string().max(80)).min(1).max(10
 const settingsDraft=z.strictObject({version,settings:siteSettingsSchema});
 const settingsPublish=z.strictObject({version,revision:version});
 const bad = message => Object.assign(Error(message), { status: 400 });
+const contentOnly=({aliases,publishedDate,...content}={})=>content;
+const articleVersion=doc=>createHash('sha256').update(JSON.stringify(contentOnly(doc??undefined))).digest('hex');
+const sourcePath=z.string().max(180).regex(/^\/[a-z0-9_-]+(?:\/[a-z0-9_-]+)*$/i);
+const unsafeSource=/^\/(?:_|api(?:\/|$)|analytics(?:\/|$)|assets(?:\/|$)|submit(?:\/|$)|search(?:\/|$)|events\/\d+(?:\/|$)|media(?:\/|$)|uploads(?:\/|$)|layout(?:\/|$)|fonts(?:\/|$)|health(?:\/|$)|error404(?:\/|$))/i;
+const inboxQuery=z.strictObject({before:z.string().max(90).optional(),q:z.string().trim().max(120).optional(),
+  read:z.enum(['','read','unread']).optional(),kind:z.enum(['','contact','contact-preview','custom-inbox','custom-notify','custom-preview']).optional()});
+const csv=value=>'"'+String(value??'').replace(/^([\s\uFEFF]*[=+@-]|[\r\n\t])/u,"'$1").replaceAll('"','""')+'"';
+
+export function commitScheduledArticle(path,draft,documents){
+  const page=pageRecord(seed,path,draft);
+  if(!page?.article||!['public','unlisted'].includes(page.visibility))throw bad('Choose a live article draft.');
+  return commitPage(seed,path,draft,documents);
+}
 
 
-export function registerEditor(app, { store, key, allowLocal, getEvents, library, invalidatePages }) {
+export function registerEditor(app, { store, key, allowLocal, getEvents, library, links, invalidatePages }) {
   const router = Router();
   let receivingUpload=false;
   app.use('/_manage', router);
@@ -63,6 +78,7 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
   function validateAddress(id, page){
     reservePage(seed, store.published().documents, id, page);
     reservePage(seed, store.draftDocuments(), id, page);
+    if(store.redirect(page.path))throw Object.assign(Error('A manual redirect uses that address.'),{status:409});
   }
   const valid = (page, doc) => {
     if(doc.teamMembers && page.id!==teamPageId)throw bad('Edit team members on the Our Team page.');
@@ -72,6 +88,7 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
     catch (error) { throw bad(error.message); }
   };
   router.get('/ready', (_req,res)=>res.sendStatus(204));
+  router.get('/automation-events',(req,res)=>req.portal&&req.siteActor==='0'?res.json(store.automationSignals()):res.sendStatus(404));
   router.get('/', (_req, res) => res.sendFile('index.html', { root: file('editor/') }));
   router.get('/editor.js', (_req, res) => res.sendFile('editor.js', { root: file('editor/') }));
   router.get('/components.js', (_req,res)=>res.sendFile('components.js',{root:file('editor/')}));
@@ -139,6 +156,97 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
       media:Object.keys(media).filter(name=>!name.endsWith('.mp4'))
     });
   });
+  router.get('/articles',(_req,res)=>{
+    const {documents}=store.published();
+    const drafts=store.draftDocuments();
+    const schedules=new Map(store.articleSchedules().map(item=>[item.path,item]));
+    const pages=pageCatalogue(seed,{...documents,...drafts});
+    res.json([...pages.byId.values()].filter(page=>page.article).map(page=>{
+      const initial=pageRecord(seed,page.id,documents[page.id]);
+      const saved=store.draft(page.id);
+      const schedule=schedules.get(page.id);
+      const edited=Boolean(drafts[page.id]&&!isDeepStrictEqual(contentOnly(drafts[page.id]),contentOnly(documents[page.id])));
+      const published=Boolean(initial&&['public','unlisted'].includes(initial.visibility));
+      return {id:page.id,title:page.heading,path:page.path,published,edited,version:saved.version,savedAt:saved.savedAt,
+        date:page.article.date,visibility:page.visibility,schedule,
+        state:page.visibility==='trash'?'trashed':schedule&&!schedule.failure?'scheduled':edited||!published?'draft':'published'};
+    }));
+  });
+  router.get('/article-campaign',(req,res)=>{
+    const query=parse(z.strictObject({path:z.string().max(180),digest:z.string().regex(/^[a-f0-9]{64}$/).optional()}),req.query);
+    const draft=store.draft(query.path);
+    const {documents}=store.published();
+    const current=pageRecord(seed,query.path,documents[query.path]);
+    const ready=Boolean(current?.article&&current.indexable&&documents[query.path]?.seo?.indexable!==false&&
+      (!query.digest||query.digest===articleVersion(documents[query.path])));
+    if(query.digest)return res.json({ready,canonical:ready?current.canonical:null});
+    const page=findPage(query.path,draft.document);
+    if(!page.article||!page.indexable||draft.document?.seo?.indexable===false)throw bad('Choose a public article draft.');
+    return res.json({id:page.id,title:page.heading,summary:page.article.summary,canonical:page.canonical,
+      cover:page.article.cover,digest:articleVersion(draft.document),scheduled:store.articleSchedules().find(item=>item.path===page.id&&!item.failure)?.due??null,
+      ready:ready&&articleVersion(draft.document)===articleVersion(documents[page.id])});
+  });
+  router.post('/article-schedule',(req,res)=>{
+    const path=findPage(req.body?.path).id;
+    if(req.body.cancel===true){
+      const {version:expected,due}=parse(z.strictObject({path:z.string(),cancel:z.literal(true),version,due:z.iso.datetime()}),req.body);
+      return res.json({cancelled:store.cancelSchedule(path,expected,due)});
+    }
+    const {due,previousDue,version:expected}=parse(z.strictObject({path:z.string(),version,due:z.iso.datetime(),previousDue:z.iso.datetime().nullable().optional()}),req.body);
+    const time=Date.parse(due);
+    if(time<=Date.now()||time>Date.now()+366*86400_000)throw bad('Choose a future time within the next year.');
+    res.json(store.scheduleArticle(path,expected,new Date(time).toISOString(),req.siteActor,(draft,documents)=>{
+      commitScheduledArticle(path,draft,documents);
+      valid(findPage(path,draft),draft);
+    },previousDue));
+  });
+  router.get('/seo',(_req,res)=>{
+    const {documents}=store.published();
+    const pages=[...pageCatalogue(seed,documents).byId.values()].filter(page=>page.id!=='/error404')
+      .map(page=>publicMetadata(page,documents[page.id]));
+    const duplicates={title:new Map(),description:new Map()};
+    for(const page of pages.filter(item=>item.indexable)){
+      for(const field of Object.keys(duplicates)){
+        const value=page[field].trim().toLowerCase();
+        if(value)duplicates[field].set(value,(duplicates[field].get(value)??0)+1);
+      }
+    }
+    res.json({sitemap:'/sitemap.xml',rows:pages.map(page=>({...page,
+      issues:['title','description'].flatMap(field=>!page[field].trim()?['Missing '+field]:
+        page.indexable&&duplicates[field].get(page[field].trim().toLowerCase())>1?['Duplicate '+field]:[])}))});
+  });
+  router.get('/link-scan',(_req,res)=>res.json(links.status()));
+  router.post('/link-scan',(_req,res)=>{
+    if(!links.start())return res.status(409).json({error:'A scan is running or recently started.'});
+    res.status(202).json({started:true});
+  });
+  router.get('/redirects',(_req,res)=>{
+    const catalogue=pageCatalogue(seed,store.published().documents);
+    res.json({
+      automatic:[...catalogue.aliases].map(([source,destination])=>({source,destination,status:301})),
+      manual:store.redirects().map(item=>({...item,destination:catalogue.byId.get(item.target)?.path??'',active:Boolean(catalogue.paths.get(catalogue.byId.get(item.target)?.path))})),
+      destinations:[...catalogue.paths.values()].filter(page=>page.id!=='/error404').map(page=>({id:page.id,path:page.path,title:page.heading}))
+    });
+  });
+  router.post('/redirects',(req,res)=>{
+    if(req.body?.remove===true){
+      const {source}=parse(z.strictObject({source:sourcePath,remove:z.literal(true)}),req.body);
+      return res.json({removed:store.removeRedirect(source)});
+    }
+    const {source,target,status}=parse(z.strictObject({source:sourcePath,target:z.string().max(180),
+      status:z.union([z.literal(301),z.literal(302),z.literal(307),z.literal(308)])}),req.body);
+    const {documents}=store.published();
+    const catalogue=pageCatalogue(seed,documents);
+    const drafts=pageCatalogue(seed,{...documents,...store.draftDocuments()});
+    const destination=catalogue.byId.get(target);
+    if(!destination||!livePage(destination)||destination.id==='/error404')throw bad('Choose a published website page.');
+    if(unsafeSource.test(source)||catalogue.aliases.has(source)||catalogue.aliases.has(source+'/')||
+      [...drafts.byId.values(),...catalogue.byId.values()].some(page=>page.path.toLowerCase()===source.toLowerCase())){
+      throw Object.assign(Error('The address is reserved or already used by a page or automatic redirect.'),{status:409});
+    }
+    store.saveRedirect(source,target,status);
+    return res.json({source,destination:destination.path,status});
+  });
   router.post('/page', (req,res)=>{
     const {page:fields,from}=parse(create,req.body);
     const id=newPageId();
@@ -205,8 +313,20 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
     res.json(store.publish(siteSettingsId,payload.revision,payload.version,req.siteActor));
   });
   router.get('/form-inbox',(req,res)=>{
-    const {before}=parse(z.strictObject({before:z.string().max(90).optional()}),req.query);
-    res.json(store.formInbox(before));
+    const {before,q='',read,kind}=parse(inboxQuery,req.query);
+    res.json(store.formInbox(before,20,{search:q.toLowerCase(),read,kind}));
+  });
+  router.post('/form-inbox',(req,res)=>{
+    const {id,read}=parse(z.strictObject({id:z.string().regex(/^[a-f0-9]{64}$/),read:z.boolean()}),req.body);
+    res.json({changed:store.markSubmission(id,read)});
+  });
+  router.get('/form-inbox-export',(req,res)=>{
+    const {q='',read,kind}=parse(inboxQuery,req.query);
+    const rows=store.formInbox(undefined,1001,{search:q.toLowerCase(),read,kind});
+    if(rows.length>1000)throw Object.assign(Error('Filter the export to no more than 1,000 submissions.'),{status:409});
+    return res.attachment('tmc-form-submissions.csv').type('text/csv').send(
+      ['"ID","Received","Form","Read","Field","Answer"',...rows.flatMap(item=>item.answers.map(({label,value})=>
+        [item.id,item.receivedAt,item.title,item.readAt?'Yes':'No',label,value].map(csv).join(',')))].join('\r\n'));
   });
   router.get('/history', (_req, res) => res.json(store.revisions()));
   router.post('/restore', (req, res) => {

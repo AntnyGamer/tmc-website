@@ -8,9 +8,9 @@ $ npm ci
 $ npm run assets
 $ npm start
 
-Open http://127.0.0.1:4173/ and http://127.0.0.1:4173/_manage/. The editor is available through loopback in development. It saves drafts, publishes to the local preview, and restores a prior publication. An isolated browser test uses a separate in-memory database on port 4179.
+Open http://127.0.0.1:4173/ and http://127.0.0.1:4173/_manage/. The editor is available through loopback in development. It saves drafts, publishes to the local preview, and restores a prior publication.
 
-Run npm run check -- --media, npm test, and npm run test:browser. Set TMC_BROWSER_CHANNEL=chrome to use an installed Chrome instead of Playwright Chromium. On a fresh machine, run npx playwright install chromium first. The CI workflow checks the portable templates and runs the server tests without requiring the asset bundle.
+Run npm run check -- --media and npm test. The CI workflow checks the portable templates and runs the server tests without requiring the asset bundle.
 
 ## Importing and delivering media
 
@@ -90,6 +90,20 @@ The Caddy example adds X-TMC-Geo-Client-IP by overwriting any submitted value wi
 Before enabling the tag, use GA4 Admin → Data streams → the existing stream. Keep the Enhanced measurement bundle off. The browser sets send_page_view=false globally before tag initialization and explicitly sends one page_view, a bounded scroll-depth event, and selected success events. Turn on email data redaction. Verify that this Google tag has no linked ads destinations, form collection or user-provided data collection. No Measurement Protocol credential is used.
 
 Standard geography, traffic, device, browser, operating system, engagement, session and individual page dimensions are available for consenting visits. Common public routes use their normal path. Article, category and editable content use stable report paths to keep authored slugs and titles out of analytics. To look up a report path, inspect the page's analytics.js tag and its data-ga-path attribute. Configure TMC_GA4_CAMPAIGNS as a comma-separated list of public campaign labels. The browser accepts only those labels and known traffic source and medium values. Visits with other query parameters are skipped so private tokens and personally identifying values never become analytics input. Unknown referrers and their original paths are excluded. The website keeps development, preview and admin URLs out of production measurement.
+
+## Articles, search and site management
+
+Open **Pages → Manage articles** for published, draft, scheduled and trashed articles. Scheduling pins the saved version and accepts an explicit UTC offset. Saving or discarding the draft cancels its schedule. Manual publication consumes the schedule. Restoring an older publication pauses existing schedules for review. A scheduled publication updates one article in the current public snapshot and uses the usual RSS, sitemap and IndexNow pipeline.
+
+The portal editor proxy provides the SEO overview, same-site redirects, link scans and form inbox. Manual redirects reference a published page by its stable identifier, so a later slug change keeps the manual destination current. Imported and automatic redirects retain precedence. SEO shows sitemap eligibility and metadata issues. Use the search engine's own tools for actual indexing status.
+
+Production link scans run up to daily and can be requested in Website management. The scanner checks a bounded portion of external destinations per pass, rotates through the list, and keeps the most recent results. Local previews scan internal links only. A blocked request or transient network error is shown separately from an HTTP 404 or 410. External links with query parameters are checked with HEAD, and their parameters stay out of saved results. Scans do not request external destinations that resolve to private networks.
+
+The public search page at `/search` indexes published indexable page and article metadata, editable content, and events from the public feed. Visitors can share an article or an individual public event. Share providers follow the configured social links. Copy link is available with or without a supported share provider.
+
+The Newsletter signup element sends consent to the updated portal through the existing loopback editor trust relationship. It uses the website's existing Turnstile credentials. Preview submissions simulate success without sending email or creating consent. The portal collects verified consent and can send campaigns about a saved article after it becomes public. The form inbox and its exports stay at authenticated management routes.
+
+Schedules, manual redirects, read markers, automation signals and link scan records live in the existing SQLite file and are covered by the online database backup. Retaining the database on rollback preserves the added tables. Older releases ignore those tables and can still serve the last publication.
 
 Contact events require a newly stored message. Donation tracking applies to the known GoFundMe link and measures clicks. The portal sends a short-lived signed receipt after email verification. The website consumes it once, honors the website's consent setting, and emits the eligible membership and newsletter events through its own Google tag. The portal verification page uses a hidden website frame and loads no tag. Verify the four key events in Realtime after approved production activation.
 

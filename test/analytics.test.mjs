@@ -37,7 +37,7 @@ function forwardedFetch(url,{method='GET',headers={},body}={}){
 }
 
 function receipt(subscribed,at=Date.now()){
- const data=['v1',at,randomUUID(),subscribed?'2':'1'].join('.');
+ const data=['v1',at,randomUUID(),subscribed==='standalone'?'3':subscribed?'2':'1'].join('.');
  return data+'.'+createHmac('sha256',key).update('tmc-analytics-verification-v1\n'+data).digest('hex');
 }
 
@@ -77,6 +77,9 @@ test('production serves safe analytics page paths and verifies the cross-site ou
  assert.ok(!html.includes(signed));
  assert.equal((await verified(signed)).status,204);
  assert.match(await(await verified(receipt(false))).text(),/data-verification="membership"/);
+ const standalone=receipt('standalone');
+ assert.match(await(await verified(standalone)).text(),/data-ga-path="\/newsletter-signup" data-verification="standalone-newsletter"/);
+ assert.equal((await verified(standalone)).status,204);
 
  const fields={key:randomUUID(),firstName:'Synthetic',lastName:'Caller',email:'caller@example.test',inquiry:'Other',
   message:'Private fixture content',website:'',captcha:'valid-fixture'};

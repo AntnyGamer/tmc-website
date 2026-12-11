@@ -285,7 +285,7 @@ function newElements(main) {
       const tag=block.type==='list'?(block.ordered?'ol':'ul'):
         {paragraph:'p',heading:'h3',link:'a',button:'a',image:'img',video:'video',divider:'hr',spacer:'div',gallery:'div'}[block.type];
       let node;
-      if(['gallery','popup','form'].includes(block.type)){
+      if(['gallery','popup','form','newsletter'].includes(block.type)){
         const template=make('template');
         template.innerHTML=blockMarkup(block,{asset:mediaUrl,route:state.pageSettings.slug,preview:true,image:(src,alt,ratio)=>{
           const photo=make('img');
@@ -1041,6 +1041,11 @@ $('publish').addEventListener('click',() => task(async () => {
   const result=await request('publish',{path:state.path,version:state.version,revision:state.revision});
   state.revision=result.id; setStatus(state.dirty ? 'Page published. New changes are unsaved.' : 'Page published');
 }));
+$('article-newsletter').addEventListener('click',()=>task(async()=>{
+  if(state.dirty)await saveDraft();
+  if(state.dirty){setStatus('Save the newest changes before preparing the campaign.',true);return;}
+  location.assign('/website-management?article='+encodeURIComponent(state.path)+'#campaigns');
+}));
 $('discard').addEventListener('click',() => task(async () => {
   if (!confirm('Replace this draft with the current published page?')) return;
   await request('discard',{path:state.path,version:state.version}); await loadPage(state.path);
@@ -1118,7 +1123,7 @@ $('block-add').addEventListener('click',() => {
     type==='popup'?{id,type,config:{title:'Announcement',text:'',button:'Read announcement',trigger:'click',threshold:5}}:
     type==='form'?{id,type,config:{title:'New form',destination:'inbox',consent:'',success:'Thank you. Your submission was received.',
       fields:[{id:'field-'+crypto.randomUUID(),type:'email',label:'Email address',required:true}]}}:
-    ['divider','spacer'].includes(type)?{id,type}:asset?{id,type,src:asset.path,alt:asset.alt}:
+    ['divider','spacer','newsletter'].includes(type)?{id,type}:asset?{id,type,src:asset.path,alt:asset.alt}:
     ['link','button'].includes(type) ? {id,type,text:type==='button'?'New button':'New link',href:'/'} : {id,type,text:type==='heading'?'New heading':'New paragraph'};
   edit(() => { section.blocks.push(block); state.selected=id; }); select(id,true);
 });
@@ -1247,6 +1252,7 @@ function showPageSettings(){
   $('page-trash').hidden=fields.visibility==='trash';
   $('page-restore').hidden=fields.visibility!=='trash';
   $('article-panel').hidden=!fields.article;
+  $('article-newsletter').hidden=!fields.article||fields.visibility!=='public'||!location.pathname.startsWith('/api/website/');
   if(!fields.article)return;
   for(const [id,name] of Object.entries(articleControl)){
     const input=$(id);
@@ -1702,30 +1708,143 @@ $('block-config-form').onsubmit=event=>{
 };
 let inboxCursor='';
 async function loadInbox(){
-  const rows=await request('form-inbox'+(inboxCursor?'?before='+encodeURIComponent(inboxCursor):''));
+  const query=new URLSearchParams(new FormData($('form-inbox-filter')));
+  $('form-inbox-export').href='./form-inbox-export?'+query;
+  if(inboxCursor)query.set('before',inboxCursor);
+  const rows=await request('form-inbox?'+query);
   const content=$('form-inbox-content');
-  $('form-inbox-status').textContent=!rows.length&&!inboxCursor?'No form submissions yet.':'';
+  $('form-inbox-status').textContent=!rows.length&&!inboxCursor?'No matching submissions.':'';
   for(const item of rows){
     const row=document.createElement('details'),head=document.createElement('summary'),body=document.createElement('dl');
-    head.textContent=item.title+' · '+new Date(item.receivedAt).toLocaleString();
+    const update=()=>{head.textContent=item.title+' · '+new Date(item.receivedAt).toLocaleString()+' · '+(item.readAt?'Read':'Unread');};
+    update();
     for(const {label,value} of [...item.answers,...(item.consent?[{label:'Accepted consent',value:item.consent}]:[])]){
       const term=document.createElement('dt'),answer=document.createElement('dd');
       term.textContent=label;answer.textContent=typeof value==='boolean'?(value?'Yes':'No'):value;body.append(term,answer);
     }
-    row.append(head,body);content.append(row);
+    const mark=button(item.readAt?'Mark unread':'Mark read',async()=>{
+      try{
+        const read=!item.readAt;
+        await request('form-inbox',{id:item.id,read});
+        item.readAt=read?new Date().toISOString():null;
+        mark.textContent=read?'Mark unread':'Mark read';
+        update();
+      }catch(error){$('form-inbox-status').textContent=error.message;}
+    });
+    row.append(head,body,mark);
+    if(item.notifiedAt){
+      const notification=document.createElement('p');
+      notification.textContent='Email notification accepted '+new Date(item.notifiedAt).toLocaleString();
+      row.append(notification);
+    }
+    content.append(row);
     inboxCursor=item.receivedAt+item.id;
   }
   $('form-inbox-more').hidden=rows.length<20;
 }
-function openInbox(){
+function refreshInbox(){
   $('form-inbox-content').replaceChildren();inboxCursor='';
-  $('inbox-dialog').showModal();
   loadInbox().catch(error=>{$('form-inbox-status').textContent=error.message;});
 }
+function openInbox(){
+  $('inbox-dialog').showModal();
+  refreshInbox();
+}
+$('form-inbox-filter').onsubmit=event=>{event.preventDefault();refreshInbox();};
 $('form-inbox-open').onclick=openInbox;
 $('form-inbox-more').onclick=()=>loadInbox().catch(error=>{$('form-inbox-status').textContent=error.message;});
 $('form-inbox-close').onclick=()=>$('inbox-dialog').close();
 $('inbox-dialog').addEventListener('close',()=>$('form-inbox-content').replaceChildren());
+
+let articles=[];
+const articlesDialog=$('articles-dialog');
+function renderArticles(){
+  const content=$('articles-content');
+  const query=$('articles-query').value.toLowerCase().trim();
+  const filter=$('articles-filter').value;
+  const alphabetical=$('articles-sort').value==='title';
+  const selected=articles.filter(item=>(!filter||filter===item.state)&&[item.title,item.path].some(value=>value.toLowerCase().includes(query)))
+    .sort((a,b)=>alphabetical?a.title.localeCompare(b.title):b.date.localeCompare(a.date)||a.title.localeCompare(b.title));
+  content.replaceChildren();
+  if(!selected.length)content.textContent='No matching articles.';
+  for(const item of selected){
+    const row=document.createElement('details');
+    const heading=document.createElement('summary');
+    const details=document.createElement('p');
+    const actions=document.createElement('div');
+    actions.className='inline';
+    heading.textContent=item.title+' · '+item.state;
+    details.textContent=[item.path,item.date,item.published&&item.edited?'Published with draft changes':'',
+      item.schedule?.failure??(item.schedule?'Scheduled for '+new Date(item.schedule.due).toLocaleString():'')].filter(Boolean).join(' · ');
+    actions.append(button('Open editor',()=>task(async()=>{
+      if(state.dirty&&!confirm('Discard unsaved changes and open this article?'))return;
+      articlesDialog.close();
+      await loadPage(item.id);
+    })));
+    if(item.published){
+      const link=document.createElement('a');
+      link.href='https://www.themoralcoalition.org'+item.path;
+      link.target='_blank';
+      link.rel='noopener';
+      link.textContent='View on website';
+      actions.append(link);
+    }
+    if(item.visibility==='public'&&location.pathname.startsWith('/api/website/')){
+      const campaign=document.createElement('a');
+      campaign.href='/website-management?article='+encodeURIComponent(item.id)+'#campaigns';
+      campaign.textContent='Prepare newsletter campaign';
+      actions.append(campaign);
+    }
+    row.append(heading,details,actions);
+    if(item.version>0&&item.edited&&['public','unlisted'].includes(item.visibility)){
+      const form=document.createElement('form');
+      form.className='fields';
+      const label=document.createElement('label');
+      label.textContent='Publish time with UTC offset';
+      const time=document.createElement('input');
+      time.required=true;
+      time.placeholder='2026-12-12T18:00-05:00';
+      time.value=item.schedule?.due??'';
+      label.append(time);
+      const note=document.createElement('p');
+      note.textContent='Use an ISO date and time with an explicit offset, for example −05:00 in New York in winter. Saving a new draft cancels this schedule.';
+      const submit=document.createElement('button');
+      submit.textContent=item.schedule?'Update schedule':'Schedule publication';
+      form.append(label,note,submit);
+      form.onsubmit=async event=>{
+        event.preventDefault();
+        submit.disabled=true;
+        try{
+          const value=time.value.trim();
+          if(!/^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d(?:\.\d{3})?)?(?:Z|[+-]\d\d:\d\d)$/.test(value)||!Number.isFinite(Date.parse(value))){
+            throw Error('Include a valid date, time and UTC offset.');
+          }
+          await request('article-schedule',{path:item.id,version:item.version,due:new Date(value).toISOString(),previousDue:item.schedule?.due??null});
+          await loadArticles('Article scheduled.');
+        }catch(error){$('articles-status').textContent=error.message;}
+        finally{submit.disabled=false;}
+      };
+      row.append(form);
+    }
+    if(item.schedule)actions.append(button('Cancel schedule',async()=>{
+      try{await request('article-schedule',{path:item.id,cancel:true,version:item.schedule.version,due:item.schedule.due});await loadArticles('Schedule cancelled.');}
+      catch(error){$('articles-status').textContent=error.message;}
+    }));
+    content.append(row);
+  }
+}
+async function loadArticles(message=''){
+  $('articles-status').textContent='Loading articles…';
+  articles=await request('articles');
+  $('articles-status').textContent=message;
+  renderArticles();
+}
+$('articles-open').onclick=()=>{
+  articlesDialog.showModal();
+  loadArticles().catch(error=>{$('articles-status').textContent=error.message;});
+};
+$('articles-close').onclick=()=>articlesDialog.close();
+for(const id of ['articles-query','articles-filter','articles-sort'])$(id).addEventListener('input',renderArticles);
 
 let clipboard,styleClipboard;
 function selectedManaged(){
@@ -2322,7 +2441,11 @@ task(async () => {
     onEnd:() => edit(() => { state.doc.order=sectionSortable.toArray(); })
   });
   if(matchMedia('(max-width:760px)').matches)setupViewport('mobile');
-  await loadPage('/');
+  const requested=new URLSearchParams(location.search).get('page');
+  await loadPage(state.pages.some(page=>page.id===requested)?requested:'/');
+  const tool=new URLSearchParams(location.search).get('tool');
+  if(tool==='articles')$('articles-open').click();
+  if(tool==='forms')openInbox();
 });
 
 const toolLabels={layers:'Layers',pages:'Pages and articles',insert:'Insert',history:'Publishing history'};

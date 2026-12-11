@@ -8,6 +8,7 @@ import { applySiteSettings } from './site-settings.mjs';
 import { analyticsPath } from './analytics.mjs';
 import { emptyDocument } from './document.mjs';
 import {blockMarkup} from '../editor/components.js';
+import {sharing} from './public-discovery.mjs';
 import {fontAlias,fontFace,fontPath} from './fonts.mjs';
 import {cloneImported,namespaceAnchors} from './imported-sections.mjs';
 import { insertGenericPage,updateArticle,updateBlog,updateNavigation } from './site-content.mjs';
@@ -81,7 +82,7 @@ function insertSections($, registry, document, variants,options,page) {
     for (const block of section.blocks) {
       if(block.type==='image'&&!isAsset(block.src,'image',library))throw Error('Image is unavailable');
       if(block.type==='video'&&!isAsset(block.src,'video',library))throw Error('Video is unavailable');
-      const custom=['gallery','popup','form'].includes(block.type);
+      const custom=['gallery','popup','form','newsletter'].includes(block.type);
       if(custom)enhanced=true;
       const node = custom?$(blockMarkup(block,{route:page.path,contactKey:options.contactKey,preview:options.mode!=='production'||options.canvas,
         asset:value=>value,image:(src,alt,ratio)=>{
@@ -292,6 +293,7 @@ export function buildPage(page, options = {}) {
     $('#comp-mx25f23y ul').first().prepend(eventCards(past, true));
   }
   updateNavigation($,options.catalogue,options.siteSettings);
+  if(!options.canvas)$('footer').first().append('<p class="tmc-footer-search"><a href="/search">Search the website</a></p>');
   $('.tmc-mobile-menu').each((_, element) => {
     const menu = $(element);
     const links = menu.find('nav');
@@ -304,6 +306,12 @@ export function buildPage(page, options = {}) {
     path:page.path,assetBase:options.canvas?options.canvasBase||'/_manage/assets':''
   });
   updateBlog($,page,options.catalogue);
+  if(page.article&&page.indexable&&document.seo.indexable!==false&&!options.canvas){
+    const actions=sharing(page.canonical,page.heading,options.siteSettings);
+    const original=$('main [aria-label="Social Share"]').first();
+    if(original.length)original.replaceWith(actions);
+    else $('main').first().append(actions);
+  }
   $('main video[data-hook="cover-media-first-frame"],main video[data-hook="react-player-file"]').each((_, element) => {
     const video = $(element);
     const src = video.attr('src') ?? video.find('source').first().attr('src');
@@ -326,10 +334,18 @@ export function buildPage(page, options = {}) {
     if(page.article.summary)metadata.description=page.article.summary;
     if(page.article.cover)metadata['og:image']='https://www.themoralcoalition.org'+page.article.cover;
   }
+  if(page.article){
+    metadata['og:title']??=page.title;
+    metadata['og:description']??=metadata.description||page.article.summary;
+    metadata['og:image']??='https://www.themoralcoalition.org'+(page.article.cover||'/media/341bf8_5da41766a9864e7c8802bc6522c5ac0f~mv2.png');
+    metadata['og:url']=page.canonical;
+    metadata['og:type']='article';
+  }
   const footerSocialUrls=$('footer nav[aria-label="Social Bar"] a[href],footer nav[aria-label="Social links"] a[href]').map((_,node)=>$(node).attr('href')).get();
   const schema=structuredData(page,{...options,footerSocialUrls,articleHeadline:$('main h1').first().text().trim()});
   if(metadata['og:url'])metadata['og:url']=page.canonical;
   if (document.seo.description !== undefined) metadata.description = document.seo.description;
+  if (page.article&&document.seo.description !== undefined) metadata['og:description'] = document.seo.description;
   if (document.seo.title) metadata['og:title'] = document.seo.title;
   if (options.noindex || document.seo.indexable === false || !page.indexable) metadata.robots = 'noindex, nofollow';
   const title = document.seo.title || page.title;

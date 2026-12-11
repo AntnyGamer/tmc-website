@@ -576,11 +576,9 @@ body{margin:0;font:10px Arial,Helvetica,sans-serif}
 .editor-move{position:fixed;z-index:100001;width:24px;height:24px;border:2px solid white;border-radius:3px;background:#1373e6;color:white;cursor:move;touch-action:none;padding:0;font:16px/20px system-ui}
 .editor-move[hidden]{display:none!important}
 
-/* Keep shared footer socials on one row and preserve desktop CTA typography. */
+/* Preserve desktop CTA typography. */
 #comp-mwwe14ye h1 { text-align: center; }
 @media (min-width: 1024px) { #comp-mwwe14ye h1 { position:relative; left:1.35vw; } }
-[id$="_r_comp-mu4d6v9t"] ._container_nclkt_13 { display:flex; flex-wrap:nowrap; justify-content:center; column-gap:clamp(8px, 1.5vw, 30px); }
-[id$="_r_comp-mu4d6v9t"] ._container_nclkt_13 > li { min-width:0; flex-shrink:1; }
 @media (min-width: 1024px) {
   [id$="_comp-mu4obuao"] p { white-space:nowrap; }
   #comp-mu4d4bt7 .wixui-button__label { white-space:nowrap; }
@@ -595,3 +593,16 @@ body{margin:0;font:10px Arial,Helvetica,sans-serif}
 
 /* Article titles are not truncated; allow font descenders to paint fully. */
 #main_MF h1.wixui-collapsible-text__text { overflow:visible; -webkit-line-clamp:unset; }
+.tmc-share{position:relative;z-index:1;display:flex;gap:.75rem;flex-wrap:wrap;align-items:center;padding:1rem;margin:1rem auto;max-width:70rem}
+.tmc-share button,.discovery-main button{padding:.55rem .8rem;background:#563164;color:#fff;border:0;border-radius:.35rem;cursor:pointer}
+.tmc-footer-search{text-align:center;padding:1rem}
+.discovery-nav,.discovery-main{padding:1rem max(1rem,calc((100vw - 55rem)/2))}
+.discovery-nav{display:flex;justify-content:space-between;flex-wrap:wrap;gap:1rem;border-bottom:1px solid #e7dfea}
+.discovery-nav nav,.discovery-main form div{display:flex;gap:1rem;flex-wrap:wrap}
+.discovery-main{line-height:1.55}
+.discovery-main form label{display:block;margin:0 0 .4rem}
+.discovery-main input{font:inherit;padding:.55rem;width:min(24rem,100%)}
+.discovery-results{list-style:none;padding:0}
+.discovery-results li{border-bottom:1px solid #e7dfea;padding:.8rem 0}
+.discovery-results :is(p,h2){margin:.25rem 0}
+.discovery-event-image{max-width:min(100%,40rem);max-height:26rem;object-fit:contain}
