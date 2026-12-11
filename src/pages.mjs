@@ -103,11 +103,10 @@ export function reservePage(seed,documents,id,record) {
   }
 }
 
-export function descriptor(seed,page) {
-  const base=Object.hasOwn(seed.pages,page.id)?seed.pages[page.id]:undefined;
+export function descriptor(page) {
   return {
     title:page.heading, slug:page.path, visibility:page.visibility, navigation:page.navigation, navOrder:page.navOrder,
-    protected:page.protected, ...(page.article?{article:page.article}:{}), legacyArticle:Boolean(base?.path.startsWith(articleRoot))
+    protected:page.protected, ...(page.article?{article:page.article}:{})
   };
 }
 

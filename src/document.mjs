@@ -49,7 +49,7 @@ const teamMembers = z.array(z.strictObject({
   description:z.string().max(2500), altText:z.string().trim().max(350), photo:image
 })).max(maxTeamMembers).refine(rows=>new Set(rows.map(row=>row._id)).size===rows.length,'Team members must have unique IDs.');
 const video = z.string().regex(/^\/(?:media|uploads)\/[a-z0-9_~.-]+\.mp4$/i);
-export const cropBoxSchema=z.strictObject({
+const cropBoxSchema=z.strictObject({
   x:z.number().int().min(0).max(95),y:z.number().int().min(0).max(95),
   w:z.number().int().min(5).max(100),h:z.number().int().min(5).max(100),
   fx:z.number().int().min(0).max(100),fy:z.number().int().min(0).max(100)
@@ -66,7 +66,7 @@ const patch = z.strictObject({
   styles: z.strictObject({ desktop: look.optional(), tablet: look.optional(), mobile: look.optional() }).optional(),
   removed: z.boolean().optional()
 });
-export const fieldSchema=z.strictObject({
+const fieldSchema=z.strictObject({
   id:z.string().regex(/^field-[a-f0-9-]{36}$/),type:z.enum(['text','email','tel','textarea','select','checkbox']),
   label:z.string().trim().min(1).max(140),required:z.boolean(),choices:z.array(z.string().trim().min(1).max(80)).max(20).optional()
 }).refine(field=>field.type==='select'?Boolean(field.choices?.length):!field.choices?.length,'Select fields need at least one option.');
@@ -100,7 +100,7 @@ const block = z.discriminatedUnion('type', [
 const id = z.string().regex(idPattern);
 const group = z.strictObject({id, members:z.array(id).min(2).max(50)});
 const imported=z.strictObject({source:z.string().max(180).regex(/^[a-z0-9_-]+$/),component:id, count:z.number().int().min(1).max(900)});
-export const sectionSchema = z.strictObject({
+const sectionSchema = z.strictObject({
   id, title:z.string().min(1).max(180), blocks:z.array(block).max(50), groups:z.array(group).max(24).optional(),imported:imported.optional()
 });
 const sections = z.array(sectionSchema).max(60);
