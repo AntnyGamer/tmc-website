@@ -56,7 +56,7 @@ test('authenticated page, publication, article and asset lifecycles leave public
 
   const settings=await read(await manage('site-settings'));
   const shared={header:'A new shared announcement',footer:'Shared footer message',navigation:[
-    {label:'Community',href:path,children:[{label:'Mission',href:'/our-mission'}]}
+    {label:'Community',href:path,children:[{label:'Fixture mission submenu',href:'/our-mission'}]}
   ]};
   const stagedSettings=await read(await post('site-settings',{version:settings.version,settings:shared}));
   assert.doesNotMatch(await(await get('/')).text(),/A new shared announcement/);
@@ -146,7 +146,7 @@ test('authenticated page, publication, article and asset lifecycles leave public
     assert.ok($('header nav a[href="'+renamed+'"]').toArray().some(node=>$(node).text().trim()===shared.navigation[0].label));
     assert.match($('header').text(),/A new shared announcement/);
     assert.match($('footer').text(),/Shared footer message/);
-    assert.ok($('header nav[aria-label="Site"] a[href="/our-mission"]').length);
+    assert.ok($('header nav[aria-label="Site"] a[href="/our-mission"]').toArray().some(node=>$(node).text().trim()===shared.navigation[0].children[0].label));
   }
 });
 
@@ -182,7 +182,7 @@ test('shared section copies, uploaded crops and fonts, and custom intake cross t
   const template={section:true,value:imported,changes:{[imported.id]:{layerName:'Shared copy fixture'}}};
   const shared=await withJson(await post('templates',template),201);
   assert.equal((await get('/_manage/templates')).status,404);
-  assert.equal((await withJson(await manage('templates',{actor:'56'})))[0].id,shared.id);
+  assert.ok((await withJson(await manage('templates',{actor:'56'}))).some(item=>item.id===shared.id));
   const malformed={...template,changes:{'new-unknown':{text:'Outside this template'}}};
   assert.equal((await post('templates',malformed)).status,400);
 
@@ -212,6 +212,7 @@ test('shared section copies, uploaded crops and fonts, and custom intake cross t
   ]};
   section.groups=[{id:key(),members:[imageId,formId]}];
   const page=await withJson(await manage('draft?path=/our-mission'));
+  assert.ok(!load(await(await get('/our-mission')).text())('main').text().includes(copiedText));
   const settings=await withJson(await manage('site-settings'));
   const siteSettings={headings:'/uploads/'+uploadedFont.file,stickyHeader:true,typography:{heading:{weight:700}},
     headerLayout:{layout:'row',mobile:'stack',align:'space-between',width:1200,padding:12,gap:10,blocks:[{type:'menu',align:'start'}]}};

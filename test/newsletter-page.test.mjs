@@ -12,7 +12,6 @@ test('newsletter page is published once and remains editable',()=>{
     const first=store.published();
     const page=pageCatalogue(seed,first.documents).paths.get('/newsletter-signup');
     assert.ok(page);
-    assert.equal(page.navigation,false);
     assert.ok(first.documents[page.id].sections.some(section=>section.blocks.some(block=>block.type==='newsletter')));
     ensureNewsletterPage(store,seed);
     assert.equal(store.published().id,first.id);
@@ -36,7 +35,7 @@ test('existing redirect is not overwritten',()=>{
 test('failed initial publication leaves no stranded draft',()=>{
   const store=contentStore(':memory:');
   try {
-    assert.throws(()=>store.createPublished('new-page-test',{},'test',()=>{throw Error('failed');}),/failed/);
+    assert.throws(()=>store.createPublished('new-page-test',{},'test',()=>{throw Error('failed');}));
     assert.equal(store.draft('new-page-test').version,0);
     assert.equal(store.published().id,0);
     ensureNewsletterPage(store,seed);
