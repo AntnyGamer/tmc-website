@@ -55,7 +55,7 @@ test('social settings validate URLs and preserve intentional empty lists and leg
   assert.ok(!legacy.some(item=>item.href.includes('reddit.com')));
   assert.equal(legacy.length,defaultSocials.length);
 });
-test('empty social settings remove footer a[href]igation and metadata',()=>{
+test('empty social settings remove footer social links and metadata',()=>{
   const $=load('<footer><nav aria-label="Social Bar"><ul><li><a href="https://x.com/example">X</a></li></ul></nav></footer>');
   applySiteSettings($,{socials:[]});
   assert.equal($('footer a[href]').length,0);
