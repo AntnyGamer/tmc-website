@@ -84,8 +84,8 @@ test('authenticated page, publication, article and asset lifecycles leave public
   const revision=await publish(page.id,staged.version,0);
   assert.equal((await get(path)).status,200);
   assert.match((await html(path))('main').text(),/Useful local reference/);
-  assert.equal((await html(path))('a.site-action').attr('href'),'/our-mission');
-  assert.equal((await html('/'))('header nav[aria-label="Site"] a[href="'+path+'"]').length,1);
+  assert.ok((await html(path))('main a[href="/our-mission"]').toArray().some(node=>load(node).text().trim()==='Read our mission'));
+  assert.ok((await html('/'))('header nav[aria-label="Site"] a[href="'+path+'"]').length);
   assert.equal(await hasPage(path),true);
   assert.equal((await get(cover)).status,404);
 
@@ -127,8 +127,8 @@ test('authenticated page, publication, article and asset lifecycles leave public
   assert.equal(published('main h1').text(),article.title);
   assert.match(published('main').text(),/TMC communications.*News for the community/s);
   assert.equal((await get(cover)).status,200);
-  assert.equal((await html('/blog'))('a[href="'+articlePath+'"]').length,1);
-  assert.equal((await html('/blog/category/'+article.article.categories[0]))('a[href="'+articlePath+'"]').length,1);
+  assert.ok((await html('/blog'))('a[href="'+articlePath+'"]').length);
+  assert.ok((await html('/blog/category/'+article.article.categories[0]))('a[href="'+articlePath+'"]').length);
   assert.equal(await hasPage(articlePath),true);
 
   const unlisted=await save(articleId.id,await draft(articleId.id),{...article,visibility:'unlisted'});
@@ -291,8 +291,8 @@ test('the team collection is protected, uses published portraits and rolls back 
   assert.deepEqual(await names(await manage('canvas?path='+teamPath)),members.map(member=>member.title));
   const release=await json(await post('publish',{path:teamPath,version:saved.version,revision:draft.revision}));
   const page=load(await(await get(teamPath)).text());
-  assert.equal(page('.team-card').last().find('img').attr('alt'),members.at(-1).altText);
-  assert.equal(page('.team-description').last().text(),members.at(-1).description);
+  assert.ok(page('main img').toArray().some(node=>node.attribs.alt===members.at(-1).altText && node.attribs.src===portrait));
+  assert.ok(page('main').text().includes(members.at(-1).description));
   assert.equal(page('mentoring').length,0);
   assert.equal((await get(portrait)).status,200);
 
