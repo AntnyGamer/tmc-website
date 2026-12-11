@@ -33,10 +33,11 @@ test('IndexNow retries failed submissions, remembers successful snapshots and re
   let current={[a]:'one'},status=500;const requests=[];
   const worker=indexNowWorker({origin:'https://www.themoralcoalition.org',key:'testkey123',stateFile:join(dir,'state.json'),snapshot:async()=>current,fetcher:async(url,options)=>{requests.push(JSON.parse(options.body).urlList);return new Response(null,{status});}});
   try{
-    await assert.rejects(worker());status=200;await worker();await worker();
-    current={[b]:'two'};await worker();
-    await writeFile(join(dir,'state.json'),'{broken');await worker();await worker();
-    assert.deepEqual(requests.map(batch=>[...batch].sort()),[[a],[a],[a,b].sort(),[b]]);
+    const submitted=async()=>{await worker();return requests.splice(0).flat().sort();};
+    await assert.rejects(worker());assert.deepEqual(requests.splice(0).flat(),[a]);
+    status=200;assert.deepEqual(await submitted(),[a]);assert.deepEqual(await submitted(),[]);
+    current={[b]:'two'};assert.deepEqual(await submitted(),[a,b].sort());
+    await writeFile(join(dir,'state.json'),'{broken');assert.deepEqual(await submitted(),[b]);assert.deepEqual(await submitted(),[]);
   }finally{await rm(dir,{recursive:true,force:true});}
 });
 
@@ -53,7 +54,7 @@ test('social settings validate URLs and preserve intentional empty lists and leg
   const legacy=socialLinks({youtube:link.href,reddit:'https://reddit.com/user/old'});
   assert.equal(legacy.find(item=>item.label==='YouTube').href,link.href);
   assert.ok(!legacy.some(item=>item.href.includes('reddit.com')));
-  assert.equal(legacy.length,defaultSocials.length);
+  assert.deepEqual(legacy.map(item=>item.href).sort(),defaultSocials.map(item=>item.label==='YouTube'?link.href:item.href).sort());
 });
 test('empty social settings remove footer social links and metadata',()=>{
   const $=load('<footer><nav aria-label="Social Bar"><ul><li><a href="https://x.com/example">X</a></li></ul></nav></footer>');

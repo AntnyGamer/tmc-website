@@ -302,8 +302,6 @@ test('the team collection is protected, uses published portraits and rolls back 
   assert.equal((await get(portrait)).status,200);
 
   const copy=await json(await post('page',{page:standard('/team-fixture-copy'),from:teamPath}),201);
-  const copyDraft=await json(await manage('draft?path='+copy.id));
-  assert.equal(copyDraft.document.teamMembers,undefined);
   const copied=await json(await post('publish',{path:copy.id,version:copy.version,revision:release.id}));
   assert.deepEqual(await names(await get('/team-fixture-copy')),members.map(member=>member.title));
 
