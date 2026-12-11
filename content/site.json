@@ -2491,7 +2491,7 @@
         "categoryPosition": 5,
         "categoryId": "a1ee3748-9099-4c63-ae7c-1c4c5da539af",
         "answer": "No. We accept members of all religions or no religion into The Moral Coalition as long as they demonstrate support for or a genuine interest in the goals and viewpoints of our organization.",
-        "category": "Politics",
+        "category": "Ideology",
         "title": "Do I have to be a Christian to join the organization?"
       },
       {
@@ -2500,13 +2500,6 @@
         "answer": "Each application is manually reviewed to confirm that applicants are genuine and interested in our mission. This helps protect the safety and privacy of our members and volunteers and maintain our community standards. Approved members receive instructions for activating their TMC Portal account, where they can access organizational resources, events, and announcements.",
         "category": "Membership",
         "title": "Why do I have to submit an application to join?"
-      },
-      {
-        "categoryPosition": 2,
-        "categoryId": "b939c000-30ca-4399-b6af-d40c0ab79f97",
-        "answer": "Any business, donation, or partnership inquiries should be sent to our email (themoralcoalition@gmail.com). Please ensure that you specify that the email is related to business, donations, or partnership inquiries in the subject of your email.",
-        "category": "Contact",
-        "title": "How do I contact you for business inquiries?"
       },
       {
         "categoryPosition": 3,
@@ -2526,7 +2519,7 @@
         "categoryPosition": 5,
         "categoryId": "a1ee3748-9099-4c63-ae7c-1c4c5da539af",
         "answer": "None of our funds are used to give donations to politicians. Our goal is to do everything we can in a safe and legal manner. If you believe a politician shares our values and wish to donate to them, you may do so with your personal funds.",
-        "category": "Politics",
+        "category": "Ideology",
         "title": "Do you use funds to donate to politicians?"
       },
       {
@@ -2539,9 +2532,9 @@
       {
         "categoryPosition": 2,
         "categoryId": "b939c000-30ca-4399-b6af-d40c0ab79f97",
-        "answer": "You are able to contact the owner of The Moral Coalition through any of our social media. However, we strongly encourage you to ask any questions and inquiries through only our email (themoralcoalition@gmail.com) or our X/Twitter account (@MoralCoalition). Responses will likely be from the owner rather than any volunteers.",
+        "answer": "You are able to contact the owner of The Moral Coalition through any of our social media. However, we strongly encourage you to ask any questions and inquiries through only our email (themoralcoalition@gmail.com) or our X/Twitter account (@MoralCoalition). Responses will likely be from the owner rather than any volunteers. Any business, donation, or partnership inquiries should be sent to our email. Please ensure that you specify the nature of your inquiry in the subject of your email.",
         "category": "Contact",
-        "title": "How can I contact the owner/volunteers of The Moral Coalition?"
+        "title": "How can I contact The Moral Coalition?"
       },
       {
         "categoryPosition": 3,
@@ -2561,7 +2554,7 @@
         "categoryPosition": 5,
         "categoryId": "a1ee3748-9099-4c63-ae7c-1c4c5da539af",
         "answer": "The Moral Coalition does not have a standard political ideology. We support viewpoints that align with our values, no matter what \"side of the aisle\" they may be on. Members of our organization have varying political ideologies, so setting a specific ideology would be impractical for our organization.",
-        "category": "Politics",
+        "category": "Ideology",
         "title": "Does The Moral Coalition have a set political ideology?"
       },
       {
@@ -2570,13 +2563,6 @@
         "answer": "To apply, provide your real first and last name, email address, date of birth, and reason for wanting to join. Your phone number and address are optional. Applicants under 18 must have permission from a parent or guardian. You must accept our Terms & Conditions. If approved, you will receive instructions to activate your TMC Portal account. Your information is handled in accordance with our Privacy Policy.",
         "category": "Membership",
         "title": "What information do I have to give you to apply?"
-      },
-      {
-        "categoryPosition": 3,
-        "categoryId": "2e6f806f-b6ff-4b53-a58d-8713a96487f3",
-        "answer": "We currently accept donations through GoFundMe, Cash App ($MoralCoalition), and cash in person.",
-        "category": "Donating",
-        "title": "Do you accept any other donation methods like Venmo, Square, or Cash App?"
       },
       {
         "categoryPosition": 4,
