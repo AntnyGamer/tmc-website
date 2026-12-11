@@ -8,6 +8,7 @@ import compression from 'compression';
 import { buildPage,media,seed,variantsAtStart,assetVersions,layoutKeys } from './src/render.mjs';
 import { mediaLibrary,ownerFile,referencedUploads } from './src/media-library.mjs';
 import { contentStore } from './src/store.mjs';
+import { ensureNewsletterPage } from './src/newsletter-page.mjs';
 import { contactDelivery,contactWorker } from './src/contact-delivery.mjs';
 import { registerForms } from './src/forms.mjs';
 import { analyticsCampaigns, registerAnalyticsPreferences } from './src/analytics.mjs';
@@ -40,6 +41,7 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
   if (mode === 'production' && editorKey.length < 32) throw Error('Production requires a separate website editor service key');
   const app = express();
   const store=contentStore(file);
+  ensureNewsletterPage(store,seed);
   const library=mediaLibrary(uploadDirectory,store,media,variantsAtStart);
   const getEvents = publicEvents(fetcher);
   const publicPages=new Map();
