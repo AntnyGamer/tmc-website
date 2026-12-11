@@ -2525,7 +2525,7 @@
       {
         "categoryPosition": 5,
         "categoryId": "a1ee3748-9099-4c63-ae7c-1c4c5da539af",
-        "answer": "None of our funds are used to give donations to politicians. Our goal is to operate in a safe and lawful manner. If you believe a politician shares our values and wish to donate to them, you may do so with your personal funds.",
+        "answer": "None of our funds are used to give donations to politicians. Our goal is to do everything we can in a safe and legal manner. If you believe a politician shares our values and wish to donate to them, you may do so with your personal funds.",
         "category": "Politics",
         "title": "Do you use funds to donate to politicians?"
       },
@@ -2598,6 +2598,20 @@
         "answer": "While we understand that society may never be perfect, success for us would be to make an impact on the national or global stage and start to get the word out on real moral and traditional values. Our success is measured by our overall impact, not on the unrealistic goal of a 100% perfect world.",
         "category": "Goals",
         "title": "What does \"success\" look like for your movement?"
+      },
+      {
+        "categoryPosition": 1,
+        "categoryId": "a23119c8-6823-4185-b351-217dada96897",
+        "answer": "Yes. You can participate remotely through online activities, discussions, and opportunities available through the TMC Portal. You do not need to live near our in-person activities to become a member.",
+        "category": "Membership",
+        "title": "Can I participate remotely?"
+      },
+      {
+        "categoryPosition": 4,
+        "categoryId": "99394a78-8703-467f-a11d-4bff25816a26",
+        "answer": "The Moral Coalition is based in South Jersey, primarily serving communities in Gloucester and Camden counties. We also welcome members who participate remotely from outside the area.",
+        "category": "Goals",
+        "title": "Where is The Moral Coalition based?"
       }
     ],
     "TmcFeaturedVideos": [
