@@ -19,8 +19,12 @@ export function ensureNewsletterPage(store, seed) {
     ...emptyDocument(),
     page: {title:'Newsletter',slug,visibility:'public',navigation:false,navOrder:100},
     seo: {description:'Subscribe to receive news and updates from The Moral Coalition.'},
-    sections: [{id:'new-newsletter-section',title:'Subscribe to the TMC newsletter',
-      blocks:[{id:'new-newsletter-form',type:'newsletter'}]}]
+    sections: [{id:'new-newsletter-section',title:'Stay connected with our mission',
+      blocks:[
+        {id:'new-newsletter-intro',type:'paragraph',text:'Get updates on The Moral Coalition events, community service opportunities, and latest news, delivered to your inbox.'},
+        {id:'new-newsletter-form',type:'newsletter'},
+        {id:'new-newsletter-note',type:'paragraph',text:'Only updates from The Moral Coalition. Unsubscribe whenever you wish.'}
+      ]}]
   });
   reservePage(seed,documents,id,pageRecord(seed,id,document));
   store.createPublished(id,document,actor,(draft,docs)=>commitPage(seed,id,draft,docs));
