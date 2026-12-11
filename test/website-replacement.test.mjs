@@ -1,0 +1,167 @@
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {once} from 'node:events';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {backup,DatabaseSync} from 'node:sqlite';
+import {test} from 'node:test';
+import {load} from 'cheerio';
+import {createWebsite} from '../server.mjs';
+import {contentStore} from '../src/store.mjs';
+import {commitScheduledArticle} from '../src/editor-routes.mjs';
+import {emptyDocument} from '../src/document.mjs';
+import {checkExternal} from '../src/link-checker.mjs';
+
+const articles=(slug,title)=>({
+  title,slug:'/blog/post/'+slug,visibility:'public',navigation:false,navOrder:100,
+  article:{author:'The Moral Coalition',date:'2026-12-11',summary:'A short synthetic description',cover:'',categories:[],tags:[]}
+});
+const homepage={...emptyDocument(),sections:[{id:'new-'+randomUUID(),title:'Newsletter fixture',
+  blocks:[{id:'new-'+randomUUID(),type:'newsletter'}]}]};
+const portal='http://127.0.0.1:3000/api/newsletter/website-signup';
+const fixtureEvent={id:'41',title:'Community service day',description:'Join the park cleanup.',location:'Meeting hall',
+  starts_at:new Date(Date.now()+2*86400_000).toISOString(),time_zone:'America/New_York',registration_open:true};
+const editorKey='synthetic-website-integration-key-no-live-credentials';
+
+async function start(t,options={}){
+  const website=createWebsite({fetcher:async()=>Response.json({items:[fixtureEvent]}),...options});
+  const server=website.app.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  const host='http://127.0.0.1:'+server.address().port;
+  t.after(async()=>{website.links.stop();await new Promise(resolve=>server.close(resolve));website.store.close();});
+  return {website,get:(path,options)=>fetch(host+path,options),manage:(path,data,actor='7')=>fetch(host+'/_manage/'+path,{
+    ...(data===undefined?{}:{method:'POST',body:JSON.stringify(data)}),
+    headers:{Origin:host,'Content-Type':'application/json',...(options.editorKey?{Authorization:'Bearer '+editorKey,'X-TMC-Actor':actor}:{})}
+  })};
+}
+
+test('scheduled articles survive a reopen, publish only their saved version, and cancel on edits',async t=>{
+  const directory=await mkdtemp(join(tmpdir(),'tmc-article-schedule-'));
+  let reopened;
+  t.after(async()=>{
+    reopened?.close();
+    await rm(directory,{recursive:true,force:true});
+  });
+  const filename=join(directory,'site.sqlite');
+  const first=contentStore(filename);
+  const slug='new-page-'+randomUUID(),other='new-page-'+randomUUID();
+  const content={...emptyDocument(),page:articles('scheduled-fixture','Schedule fixture')};
+  first.save(slug,0,content,'1');
+  first.save(other,0,{...emptyDocument(),page:articles('draft-fixture','Private draft fixture')},'1');
+  const due=new Date(Date.now()+60_000).toISOString();
+  const later=new Date(Date.now()+90_000).toISOString();
+  first.scheduleArticle(slug,1,due,'1',(draft,docs)=>commitScheduledArticle(slug,draft,docs));
+  first.saveRedirect('/retired-article',slug,301);
+  const backupFile=join(directory,'backup.sqlite');
+  const source=new DatabaseSync(filename,{readOnly:true});
+  try{await backup(source,backupFile);}finally{source.close();}
+  const restored=contentStore(backupFile);
+  try{
+    assert.equal(restored.articleSchedules()[0].path,slug);
+    assert.equal(restored.redirect('/retired-article').target,slug);
+  }finally{restored.close();}
+  assert.equal(first.publishScheduled(new Date().toISOString(),commitScheduledArticle),0);
+  first.close();
+  reopened=contentStore(filename);
+  assert.equal(reopened.publishScheduled(later,commitScheduledArticle),1);
+  assert.equal(reopened.publishScheduled(later,commitScheduledArticle),0);
+  assert.equal(reopened.published().documents[slug].page.title,'Schedule fixture');
+  assert.equal(reopened.published().documents[other],undefined);
+  const {events}=Object.groupBy(reopened.automationSignals(),item=>item.event==='article_published'?'events':'other');
+  assert.equal(events.length,1);
+  reopened.scheduleArticle(other,1,due,'1',(draft,docs)=>commitScheduledArticle(other,draft,docs));
+  reopened.save(other,1,{...content,page:articles('draft-fixture','Changed draft fixture')},'1');
+  assert.equal(reopened.publishScheduled(later,commitScheduledArticle),0);
+});
+
+test('search, redirects, SEO and share views expose only current public content',async t=>{
+  const {get,manage}=await start(t);
+  const saved=await manage('page',{page:articles('orchard-fixture','Unique orchard fixture')});
+  assert.equal(saved.status,201,await saved.clone().text());
+  const {id,version}=await saved.json();
+  const search=()=>get('/search?q=orchard').then(response=>response.text());
+  assert.doesNotMatch(await search(),/Unique orchard fixture/);
+  assert.equal((await manage('publish',{path:id,version,revision:0})).status,200);
+  assert.match(await search(),/Unique orchard fixture/);
+  const article=await manage('article-campaign?path='+encodeURIComponent(id));
+  const details=await article.json();
+  assert.equal(details.ready,true);
+  assert.equal(details.canonical,'https://www.themoralcoalition.org/blog/post/orchard-fixture');
+  assert.deepEqual(await (await manage('article-campaign?'+new URLSearchParams({path:id,digest:details.digest}))).json(),
+    {ready:true,canonical:details.canonical});
+  const html=load(await (await get('/blog/post/orchard-fixture')).text());
+  assert.equal(html('[data-share-url]').attr('data-share-url'),details.canonical);
+  assert.equal(html('meta[property="og:type"]').attr('content'),'article');
+  assert.match(await (await get('/search?q=cleanup')).text(),/Community service day/);
+  const event=load(await (await get('/events/41')).text());
+  assert.match(event('meta[property="og:title"]').attr('content'),/Community service day/);
+  assert.equal(event('a[href$="/event-registration/41"]').length,1);
+  assert.equal((await get('/events/42')).status,404);
+  assert.equal((await get('/search?q=orchard')).headers.get('x-robots-tag'),'noindex');
+  assert.equal((await manage('redirects',{source:'/our-team',target:id,status:301})).status,409);
+  assert.equal((await manage('redirects',{source:'/old-orchard',target:'https://external.example',status:302})).status,400);
+  assert.equal((await manage('redirects',{source:'/old-orchard',target:id,status:302})).status,200);
+  const redirect=await get('/old-orchard',{redirect:'manual'});
+  assert.equal(redirect.status,302);
+  assert.equal(redirect.headers.get('location'),'/blog/post/orchard-fixture');
+  const seo=await (await manage('seo')).json();
+  assert.equal(seo.rows.find(item=>item.id===id).indexable,true);
+  assert.match(await (await get('/rss.xml')).text(),/Unique orchard fixture/);
+  assert.match(await (await get('/sitemap.xml')).text(),/orchard-fixture/);
+  assert.equal((await get('/llms.txt')).status,200);
+  assert.equal((await manage('redirects',{source:'/old-orchard',remove:true})).status,200);
+  assert.equal((await get('/old-orchard',{redirect:'manual'})).status,404);
+});
+
+test('published newsletter blocks forward only validated consent and preview never contacts the portal',async t=>{
+  const calls=[];
+  const delivery={siteKey:'synthetic-key',verify:async(captcha,_key,action)=>captcha==='fixture'&&action==='custom_form'};
+  const fetcher=async (url,options)=>{
+    calls.push([url,options]);
+    return url===portal?Response.json({accepted:true},{status:202}):Response.json({items:[]});
+  };
+  const production=await start(t,{mode:'production',editorKey,delivery,fetcher});
+  const preview=await start(t,{delivery,fetcher});
+  const form={key:randomUUID(),route:'/',id:homepage.sections[0].blocks[0].id,email:'Sample@Example.test',consent:true,captcha:'fixture',website:''};
+  async function install({manage}){
+    const draft=await manage('draft',{path:'/',version:0,document:homepage});
+    assert.equal(draft.status,200,await draft.clone().text());
+    assert.equal((await manage('publish',{path:'/',version:1,revision:0})).status,200);
+  }
+  async function post(site,body){
+    const origin=site===production?'https://www.themoralcoalition.org':new URL((await site.get('/health')).url).origin;
+    return site.get('/submit/newsletter',{
+      method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(body)
+    });
+  }
+  assert.equal((await post(production,form)).status,404);
+  await install(production);
+  assert.equal((await post(production,{...form,consent:false})).status,400);
+  assert.equal((await post(production,{...form,captcha:'invalid'})).status,400);
+  assert.equal((await post(production,form)).status,202);
+  assert.equal(calls.length,1);
+  assert.equal(calls[0][0],portal);
+  assert.deepEqual(JSON.parse(calls[0][1].body),{email:'sample@example.test',consent:true});
+  await install(preview);
+  assert.equal((await post(preview,form)).status,202);
+  assert.equal(calls.length,1);
+});
+
+test('external link checks pin a public DNS answer and revalidate destinations after redirects',async()=>{
+  const calls=[];
+  const resolver=async host=>host==='excluded.example.test'
+    ?[{address:'192.168.1.20',family:4}]:[{address:'93.184.216.34',family:4}];
+  const redirect=async (url,target,method)=>{
+    calls.push([url.hostname,target.address,method]);
+    return {status:302,redirect:'https://excluded.example.test/'};
+  };
+  const blocked=await checkExternal('https://public.example.test/',{resolver,fetchHeaders:redirect});
+  assert.equal(blocked.state,'unverified');
+  assert.deepEqual(calls,[['public.example.test','93.184.216.34','HEAD']]);
+  const definitive=await checkExternal('https://public.example.test/',{resolver,fetchHeaders:async(_url,_endpoint,method)=>
+    ({status:method==='HEAD'?405:404})});
+  assert.equal(definitive.state,'broken');
+  assert.equal((await checkExternal('https://public.example.test/',{resolver,fetchHeaders:async()=>({status:403})})).state,'unverified');
+  assert.equal((await checkExternal('https://public.example.test/',{resolver,fetchHeaders:async()=>({status:503})})).state,'temporary');
+});

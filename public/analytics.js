@@ -89,8 +89,8 @@
     loader.dataset.tmcGoogleTag='';
     document.head.append(loader);
     if(verification){
-      emit('membership_application_completed');
-      if(verification==='newsletter')emit('newsletter_subscription_confirmed');
+      if(verification!=='standalone-newsletter')emit('membership_application_completed');
+      if(verification==='newsletter'||verification==='standalone-newsletter')emit('newsletter_subscription_confirmed');
     }else{
       emit('page_view');
       window.addEventListener('scroll',observeScroll,{passive:true});

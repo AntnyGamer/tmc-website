@@ -27,6 +27,7 @@
         <button type="button" id="preview" aria-pressed="false">Preview</button>
         <button type="button" id="save">Save draft</button>
         <button type="button" id="publish" class="primary">Publish</button>
+        <button type="button" id="article-newsletter" hidden>Prepare newsletter campaign</button>
       </div>
     </div>
   </header>
@@ -52,6 +53,7 @@
       <div id="tool-pages" class="tool-pane" hidden>
         <div class="actions">
           <div class="inline"><button type="button" id="page-create">New page</button><button type="button" id="post-create">New article</button></div>
+          <button type="button" id="articles-open">Manage articles</button>
           <button type="button" id="page-duplicate">Duplicate current page</button>
           <label>Find a page <input id="page-search" type="search" placeholder="Search pages and posts"></label>
           <div id="page-results" class="page-results"></div>
@@ -59,7 +61,7 @@
       </div>
       <div id="tool-insert" class="tool-pane" hidden>
         <div class="actions">
-          <div id="block-tools"><label>Element <select id="block-type" aria-label="Element"><option value="heading">Heading</option><option value="paragraph">Paragraph</option><option value="link">Link</option><option value="button">Button</option><option value="image">Image</option><option value="video">Video</option><option value="list">List</option><option value="gallery">Gallery</option><option value="popup">Popup</option><option value="form">Form</option><option value="divider">Divider</option><option value="spacer">Spacer</option></select></label><button type="button" id="block-add">Add element</button></div>
+          <div id="block-tools"><label>Element <select id="block-type" aria-label="Element"><option value="heading">Heading</option><option value="paragraph">Paragraph</option><option value="link">Link</option><option value="button">Button</option><option value="image">Image</option><option value="video">Video</option><option value="list">List</option><option value="gallery">Gallery</option><option value="popup">Popup</option><option value="form">Form</option><option value="newsletter">Newsletter signup</option><option value="divider">Divider</option><option value="spacer">Spacer</option></select></label><button type="button" id="block-add">Add element</button></div>
           <label>Section template <select id="template"><option value="hero">Hero and action</option><option value="features">Feature list</option><option value="contact">Contact and action</option><optgroup label="Shared with administrators" id="saved-templates"></optgroup><optgroup label="Previously saved in this browser" id="legacy-templates"></optgroup></select></label>
           <div class="inline"><button type="button" id="template-add">Insert section</button><button type="button" id="template-save" disabled>Save selected section</button></div>
           <button type="button" id="paste-section" disabled>Paste copied section</button>
@@ -254,8 +256,24 @@
   </dialog>
   <dialog id="inbox-dialog" aria-labelledby="inbox-title">
     <header><h2 id="inbox-title">Form submissions</h2><button type="button" id="form-inbox-close">Close</button></header>
-    <div class="fields"><div id="form-inbox-content" class="fields"></div><p id="form-inbox-status" role="status"></p>
+    <div class="fields">
+      <form id="form-inbox-filter" class="fields">
+        <label>Search submissions <input name="q" type="search" maxlength="120"></label>
+        <label>Read status <select name="read"><option value="">All</option><option value="unread">Unread</option><option value="read">Read</option></select></label>
+        <label>Form <select name="kind"><option value="">All</option><option value="contact">Contact</option><option value="custom-inbox">Custom inbox</option><option value="custom-notify">Custom with email notification</option></select></label>
+        <div class="inline"><button>Filter</button><a id="form-inbox-export" href="./form-inbox-export" download>Export CSV</a></div>
+      </form>
+      <div id="form-inbox-content" class="fields"></div><p id="form-inbox-status" role="status"></p>
       <button type="button" id="form-inbox-more" hidden>Load older submissions</button>
+    </div>
+  </dialog>
+  <dialog id="articles-dialog" aria-labelledby="articles-title">
+    <header><h2 id="articles-title">Blog articles</h2><button id="articles-close" type="button">Close</button></header>
+    <div class="fields">
+      <label>Find an article <input id="articles-query" type="search"></label>
+      <label>Status <select id="articles-filter"><option value="">All</option><option value="published">Published</option><option value="draft">Draft</option><option value="scheduled">Scheduled</option><option value="trashed">Trashed</option></select></label>
+      <label>Sort <select id="articles-sort"><option value="newest">Newest article first</option><option value="title">Title</option></select></label>
+      <p id="articles-status" role="status"></p><div id="articles-content" class="fields"></div>
     </div>
   </dialog>
   <dialog id="crop-dialog" aria-labelledby="crop-title">

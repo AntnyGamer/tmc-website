@@ -402,7 +402,7 @@ test('workspace tools preserve responsive edits, formatting and cross-page clipb
  expect(await publicPage.text()).toContain('aria-label="Open photo: Second gallery photo"');
 });
 
-test('shared footer design stays private until it is published',async({page})=>{
+test('shared footer social links preview without publishing',async({page})=>{
  await page.goto('/_manage/');
  const canvas=page.frameLocator('#canvas');
  await expect(canvas.locator('main h1')).toBeVisible();
@@ -410,14 +410,16 @@ test('shared footer design stays private until it is published',async({page})=>{
  const design=page.getByRole('dialog',{name:'Site appearance'});
  await design.getByText('Footer and social links',{exact:true}).click();
  const href='https://www.youtube.com/@TMCWorkspaceFixture';
- await design.getByLabel('YouTube',{exact:true}).fill(href);
+ const links=design.getByRole('textbox',{name:/Social links/});
+ const existing=await links.inputValue();
+ await links.fill(existing.replace(/^YouTube\s*\|[^\n]*$/m,'YouTube | '+href));
  await design.getByRole('button',{name:'Save and preview'}).click();
  await expect(canvas.locator('footer a[href="'+href+'"]')).toHaveCount(1);
  expect(await(await page.request.get('/')).text()).not.toContain(href);
  const draft=await(await page.request.get('/_manage/site-settings')).json();
- expect(draft.settings.socials.youtube).toBe(href);
+ expect(draft.settings.socials.find(link=>link.label==='YouTube')?.href).toBe(href);
  const denied=await page.request.post('/_manage/site-settings',{headers:{origin:new URL(page.url()).origin},
-   data:{version:draft.version,settings:{socials:{youtube:'javascript:test'}}}});
+   data:{version:draft.version,settings:{socials:[{label:'YouTube',href:'javascript:test'}]}}});
  expect(denied.status()).toBe(400);
 });
 
@@ -653,11 +655,15 @@ test('team members edit as a collection and carousel pagination follows the draf
  await expect(firstCard.locator('img')).toHaveAttribute('alt','Portrait of the volunteer mentor');
  expect((await firstCard.locator('img').getAttribute('src')).endsWith(selectedPhoto)).toBe(true);
 
+ const previewFrame=page.waitForEvent('framenavigated',{predicate:frame=>new URL(frame.url()).searchParams.get('interactive')==='true'});
  await page.getByRole('button',{name:'Preview',exact:true}).click();
+ await (await previewFrame).waitForLoadState('domcontentloaded');
  await expect(next).toBeVisible();
  await next.click();
  await expect(counter).toHaveText('2 / '+Math.ceil((initial+1)/4));
+ const editorFrame=page.waitForEvent('framenavigated',{predicate:frame=>new URL(frame.url()).searchParams.get('interactive')==='false'});
  await page.getByRole('button',{name:'Back to editing',exact:true}).click();
+ await (await editorFrame).waitForLoadState('domcontentloaded');
  await slides.first().locator('.team-name').first().click();
  await manage.click();
  await picker.selectOption('1');

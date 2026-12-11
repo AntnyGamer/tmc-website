@@ -24,7 +24,8 @@ export function publicEvents(fetcher = fetch) {
           .map(item => ({
             id: item.id, title: item.title, start: item.starts_at, end: item.ends_at || item.starts_at, timeZone:item.time_zone, description: item.description,
             location: item.location, photo: item.photo_url ? new URL(item.photo_url, portal).href : null,
-            recap: item.recap_description, recapPhoto: item.recap_photo_url ? new URL(item.recap_photo_url, portal).href : null
+            recap: item.recap_description, recapPhoto: item.recap_photo_url ? new URL(item.recap_photo_url, portal).href : null,
+            registration:item.registration_open===true,registrationRequired:item.registration_required===true
           }));
         refreshed.ready=true;
       } catch (error) {

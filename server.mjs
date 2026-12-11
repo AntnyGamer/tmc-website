@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { chmodSync } from 'node:fs';
+import { chmodSync, existsSync } from 'node:fs';
 import { dirname,join,resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
@@ -17,8 +17,10 @@ import {teamPageId} from './editor/components.js';
 import { livePage, pageCatalogue } from './src/pages.mjs';
 import { digest, indexNowWorker } from './src/indexnow.mjs';
 import { publicEvents, pageEvents } from './src/events.mjs';
-import { registerEditor } from './src/editor-routes.mjs';
+import { commitScheduledArticle, registerEditor } from './src/editor-routes.mjs';
 import { escape } from './src/html.mjs';
+import { registerPublicDiscovery } from './src/public-discovery.mjs';
+import { linkChecker } from './src/link-checker.mjs';
 
 const home = new URL('./', import.meta.url);
 const localPath = path => fileURLToPath(new URL(path, home));
@@ -101,8 +103,23 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
   });
   app.use(express.json({ limit: '512kb', strict: true }));
   const analyticsAvailable=registerAnalyticsPreferences(app,{enabled:gaEnabled,receiptKey:editorKey,store,countryLookup});
-  registerForms(app, { store, mode, origin: mode === 'production' ? contentOrigin : undefined, delivery, seed });
-  registerEditor(app, { store, key: editorKey, allowLocal: mode === 'preview' && previewLocal, getEvents, library,
+  const links=linkChecker({store,published,getEvents,external:mode==='production',
+    knownAsset:path=>['/search','/rss.xml','/sitemap.xml','/llms.txt','/robots.txt','/favicon.ico','/health'].includes(path)||
+      (/^\/(?:media|posters|crops|apply)\/[a-zA-Z0-9_.~-]+$/.test(path)&&existsSync(localPath('public'+path)))||
+      (/^\/uploads\/[a-zA-Z0-9_.~-]+$/.test(path)&&Boolean(library.record(path.slice(9)))),
+    render:(page,documents)=>buildPage(page,{document:documents[page.id],siteSettings:documents[siteSettingsId],
+      teamMembers:documents[teamPageId]?.teamMembers,catalogue:published().catalogue,library,mode,portal,contactKey:delivery?.siteKey})
+  });
+  const newsletterSignup=mode==='production'?async email=>{
+    const response=await fetcher('http://127.0.0.1:3000/api/newsletter/website-signup',{
+      method:'POST',headers:{Authorization:'Bearer '+editorKey,'Content-Type':'application/json'},
+      body:JSON.stringify({email,consent:true}),redirect:'error',signal:AbortSignal.timeout(5000)
+    });
+    await response.body?.cancel();
+    return response.status===202;
+  }:null;
+  registerForms(app, { store, mode, origin: mode === 'production' ? contentOrigin : undefined, delivery, seed, newsletterSignup });
+  registerEditor(app, { store, key: editorKey, allowLocal: mode === 'preview' && previewLocal, getEvents, library, links,
     invalidatePages:()=>publicPages.clear() });
   if(indexKey)app.get('/'+indexKey+'.txt',(_req,res)=>res.type('text').send(indexKey));
   app.get('/health', (_req, res) => res.type('text').send('ok\n'));
@@ -175,6 +192,7 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     return {xml:imageXml,entries:imageEntries};
   }
   app.get('/sitemap.xml',(_req,res)=>res.type('application/xml').send(refreshSitemap().xml));
+  registerPublicDiscovery(app,{published,getEvents});
   app.get(/.*/, async (req, res) => {
     const path = req.path === '/' ? '/' : req.path.replace(/\/+$/, '');
     const {id,documents,catalogue}=published();
@@ -192,6 +210,11 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
       if(!page||livePage(page))return res.redirect(301,destination);
     }
     if(req.path!==path&&catalogue.paths.has(path))return res.redirect(301,path);
+    if(!catalogue.paths.has(path)){
+      const manual=store.redirect(path);
+      const target=manual&&catalogue.byId.get(manual.target);
+      if(target&&livePage(target)&&path!==target.path)return res.redirect(manual.status,target.path);
+    }
     const page=catalogue.paths.get(path)??catalogue.byId.get('/error404');
     const status=page.id==='/error404'?404:200;
     const noindex=status===404||!page.indexable||documents[page.id]?.seo.indexable===false;
@@ -221,7 +244,7 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     }
     return res.sendStatus(status);
   });
-  return { app, store, indexNow };
+  return { app, store, indexNow, links };
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
@@ -238,7 +261,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   const ga4=mode==='production'&&process.env.NODE_ENV==='production'&&process.env.TMC_GA4_ENABLED==='true';
   const countryLookup=ga4&&process.env.TMC_GA4_COUNTRY_DB?
     await loadCountryLookup(process.env.TMC_GA4_COUNTRY_DB):undefined;
-  const { app, store, indexNow } = createWebsite({ mode, previewKey, previewLocal, delivery, ga4, countryLookup,
+  const { app, store, indexNow, links } = createWebsite({ mode, previewKey, previewLocal, delivery, ga4, countryLookup,
     editorKey,
     campaigns:analyticsCampaigns(process.env.TMC_GA4_CAMPAIGNS),
     file: process.env.TMC_WEBSITE_DATABASE || localPath('state/' + mode + '.sqlite')
@@ -262,11 +285,23 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   const indexTick=()=>{if(!stopping&&!activeIndex)activeIndex=indexNow().catch(error=>console.error('IndexNow:',error.message)).finally(()=>{activeIndex=undefined;});};
   const indexTimer=indexNow?setInterval(indexTick,300000):null;
   if(indexTimer)indexTimer.unref();
+  const publishArticles=()=>{
+    try{if(store.publishScheduled(new Date().toISOString(),commitScheduledArticle)&&indexNow)indexTick();}
+    catch(error){console.error('Scheduled article publication failed:',error.code??error.name);}
+  };
+  const articleTimer=setInterval(publishArticles,30_000);
+  articleTimer.unref();
+  publishArticles();
+  const linkTimer=mode==='production'?setInterval(()=>links.start(true),60*60_000):null;
+  linkTimer?.unref();
   async function shutdown() {
     if (stopping) return;
     stopping = true;
     if (notifications) clearInterval(notifications);
     if(indexTimer)clearInterval(indexTimer);
+    clearInterval(articleTimer);
+    clearInterval(linkTimer);
+    links.stop();
     await Promise.all([new Promise(resolve=>server.close(resolve)), activeDelivery,activeIndex]);
     store.close();
   }

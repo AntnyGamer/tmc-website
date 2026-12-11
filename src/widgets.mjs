@@ -122,6 +122,7 @@ export function eventCards(rows, past = false) {
       candidate : 'https://portal.themoralcoalition.org/tmc-event-placeholder.svg';
     const $ = load(eventTemplates[past ? 'past' : 'upcoming'].replaceAll('__0', '__' + (100 + index)), {}, false);
     $('h3').text(item.title);
+    $('h3').wrapInner($('<a>').attr('href','/events/'+item.id));
     $('img').attr({ src:photo, alt:item.title });
     const detail = $('<time>').attr('datetime', start.toISOString()).text(date);
     if (past) {
@@ -144,7 +145,7 @@ export function eventCards(rows, past = false) {
     return $.html() + '<dialog class="event-details" id="' + id + '" aria-label="' + e(item.title) + '">' +
       '<form method="dialog"><button aria-label="Close event details">×</button></form><h2>' + e(item.title) + '</h2>' +
       '<p class="event-meta">' + e([date,item.location].filter(Boolean).join(' • ')) + '</p><p class="event-description">' +
-      e(description) + '</p></dialog>';
+      e(description) + '</p><p><a href="/events/'+e(item.id)+'">View event and share</a></p></dialog>';
   }).join('');
 }
 

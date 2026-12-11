@@ -26,6 +26,10 @@ const customSubmission=z.strictObject({
     .refine(values=>Object.keys(values).length<=20&&Object.values(values).join('').length<=24_000),
   consent:z.boolean(),website:z.literal(''),captcha:z.string().max(2048)
 });
+const newsletterSubmission=z.strictObject({
+  key:idempotency,route:z.string().max(180),id:z.string().regex(idPattern),email,consent:z.literal(true),
+  website:z.literal(''),captcha:z.string().max(2048)
+});
 
 function submissionValues(fields, values) {
   if(Object.keys(values).length!==fields.length)return null;
@@ -44,7 +48,7 @@ function submissionValues(fields, values) {
   }
   return answers;
 }
-export function registerForms(app, { store, mode, origin, delivery, seed }) {
+export function registerForms(app, { store, mode, origin, delivery, seed, newsletterSignup }) {
   const attempts = new Map();
   function limited(ip, now) {
     if (attempts.size > 5000) for (const [key, set] of attempts) if (set.expires <= now) attempts.delete(key);
@@ -90,13 +94,7 @@ export function registerForms(app, { store, mode, origin, delivery, seed }) {
   };
   app.post('/submit/contact',handle(false));
   app.post('/submit/application',handle(true));
-  app.post('/submit/custom',async(req,res)=>{
-    if(preflight(req,res))return;
-    const preview=mode==='preview';
-    if(!preview&&!delivery)return res.status(503).json({error:'This form is temporarily unavailable.'});
-    const received=customSubmission.safeParse(req.body);
-    if(!received.success)return res.status(400).json({error:'Check the fields and try again.'});
-    const {key,route,id,values,consent,captcha}=received.data;
+  function publishedForm(route,id,type){
     const {documents}=store.published();
     const page=pageCatalogue(seed,documents).paths.get(route);
     const doc=page&&documents[page.id];
@@ -106,10 +104,32 @@ export function registerForms(app, { store, mode, origin, delivery, seed }) {
     for(const group of section?.groups??[]){
       if(group.members.includes(owner)){owner=group.id;ancestry.push(owner);}
     }
-    const parentRemoved=doc&&ancestry.some(component=>doc.changes[component]?.removed);
-    const form=section?.blocks.find(item=>item.id===id&&item.type==='form');
+    if(doc&&ancestry.some(component=>doc.changes[component]?.removed))return {};
+    return {page,form:section?.blocks.find(item=>item.id===id&&item.type===type)};
+  }
+  app.post('/submit/newsletter',async(req,res)=>{
+    if(preflight(req,res))return;
+    const preview=mode==='preview';
+    if(!preview&&(!delivery||!newsletterSignup))return res.status(503).json({error:'Newsletter signup is temporarily unavailable.'});
+    const result=newsletterSubmission.safeParse(req.body);
+    if(!result.success)return res.status(400).json({error:'Enter your email address and agree to receive the newsletter.'});
+    const {key,route,id,email,captcha}=result.data;
+    if(!publishedForm(route,id,'newsletter').form)return res.status(404).json({error:'Newsletter signup is unavailable here.'});
+    if(preview)return res.status(202).json({message:'Preview submission accepted. No confirmation email was sent.'});
+    if(!await delivery.verify(captcha,key,'custom_form').catch(()=>false))return res.status(400).json({error:'Complete the security check and try again.'});
+    if(!await newsletterSignup(email).catch(()=>false))return res.status(503).json({error:'Newsletter signup is temporarily unavailable.'});
+    return res.status(202).json({message:'If confirmation is needed, we’ll send a link to the email you entered.'});
+  });
+  app.post('/submit/custom',async(req,res)=>{
+    if(preflight(req,res))return;
+    const preview=mode==='preview';
+    if(!preview&&!delivery)return res.status(503).json({error:'This form is temporarily unavailable.'});
+    const received=customSubmission.safeParse(req.body);
+    if(!received.success)return res.status(400).json({error:'Check the fields and try again.'});
+    const {key,route,id,values,consent,captcha}=received.data;
+    const {page,form}=publishedForm(route,id,'form');
     const parsed=formConfig.safeParse(form?.config);
-    if(!parsed.success||parentRemoved)return res.status(404).json({error:'This form is unavailable.'});
+    if(!parsed.success)return res.status(404).json({error:'This form is unavailable.'});
     const config=parsed.data;
     const answers=submissionValues(config.fields,values);
     if(!answers||Boolean(config.consent)!==consent)return res.status(400).json({error:'Check the fields and complete the required information.'});

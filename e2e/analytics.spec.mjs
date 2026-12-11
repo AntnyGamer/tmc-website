@@ -15,6 +15,9 @@ test('Google tag waits for privacy-page consent and receives only selected brows
   if(url.pathname==='/ga-confirmed')return route.fulfill({
    contentType:'text/html',body:'<script src="/analytics.js" data-ga-path="/apply" data-verification="newsletter" defer></script>'
   });
+  if(url.pathname==='/ga-newsletter-confirmed')return route.fulfill({
+   contentType:'text/html',body:'<script src="/analytics.js" data-ga-path="/newsletter-signup" data-verification="standalone-newsletter" defer></script>'
+  });
   if(['/ga-home','/privacy-policy'].includes(url.pathname))return route.fulfill({
    contentType:'text/html',body:buildPage(pageRecord(seed,url.pathname==='/ga-home'?'/':url.pathname,null),
     {analytics:true,mode:'production',campaigns:['winter-news']})
@@ -64,11 +67,13 @@ test('Google tag waits for privacy-page consent and receives only selected brows
   'membership_application_completed','newsletter_subscription_confirmed'
  ]);
  expect((await events()).every(event=>event[2].send_to==='G-ZEL3RRECJP')).toBeTruthy();
+ await page.goto('/ga-newsletter-confirmed');
+ await expect.poll(async()=> (await events()).map(event=>event[1])).toEqual(['newsletter_subscription_confirmed']);
 
  choice='allow';
  jurisdiction={automatic:true};
  await page.goto('/ga-home');
- await expect.poll(()=>loads).toBe(4);
+ await expect.poll(()=>loads).toBe(5);
  await expect(page.getByRole('complementary',{name:'Optional website analytics'})).toBeHidden();
 
  choice='decline';
@@ -76,9 +81,9 @@ test('Google tag waits for privacy-page consent and receives only selected brows
  await page.goto('/ga-home');
  const region=page.getByRole('complementary',{name:'Optional website analytics'});
  await expect(region).toBeVisible();
- expect(loads).toBe(4);
+ expect(loads).toBe(5);
  await region.getByRole('button',{name:'Turn analytics off'}).click();
  await expect(region).toBeHidden();
- expect(loads).toBe(4);
+ expect(loads).toBe(5);
  expect(collector).toEqual([]);
 });

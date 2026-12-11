@@ -6,7 +6,7 @@ const enabledCookie='__Host-tmc-ga4-choice';
 const age=180*86400_000;
 const cookie={httpOnly:true,secure:true,sameSite:'lax',path:'/'};
 const decision=z.strictObject({choice:z.enum(['allow','decline'])});
-const receiptPattern=/^v1\.(\d{13})\.([0-9a-f-]{36})\.([12])\.([a-f0-9]{64})$/;
+const receiptPattern=/^v1\.(\d{13})\.([0-9a-f-]{36})\.([123])\.([a-f0-9]{64})$/;
 const origin='https://www.themoralcoalition.org';
 const portal='https://portal.themoralcoalition.org';
 
@@ -29,7 +29,9 @@ function verification(receipt,key){
   const signable=receipt.slice(0,-65);
   const signature=createHmac('sha256',key).update('tmc-analytics-verification-v1\n'+signable).digest();
   if(!timingSafeEqual(Buffer.from(match[4],'hex'),signature))return null;
-  return {id:createHash('sha256').update('verification:'+match[2]).digest('hex'),newsletter:match[3]==='2'};
+  return {id:createHash('sha256').update('verification:'+match[2]).digest('hex'),verification:{
+    '1':'membership','2':'newsletter','3':'standalone-newsletter'
+  }[match[3]]};
 }
 
 export function registerAnalyticsPreferences(app,{enabled,receiptKey,store,countryLookup}){
@@ -75,8 +77,10 @@ export function registerAnalyticsPreferences(app,{enabled,receiptKey,store,count
       'Content-Security-Policy':"default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors "+portal+
         "; script-src 'self' https://www.googletagmanager.com; img-src https://*.google-analytics.com https://*.googletagmanager.com; connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com"
     });
-    return res.type('html').send('<!doctype html><html lang="en"><meta charset="utf-8"><title>Membership application</title>'+
-      '<script src="/analytics.js" data-ga-path="/apply" data-verification="'+(result.newsletter?'newsletter':'membership')+'" defer></script></html>');
+    const standalone=result.verification==='standalone-newsletter';
+    return res.type('html').send('<!doctype html><html lang="en"><meta charset="utf-8"><title>'+
+      (standalone?'Newsletter subscription':'Membership application')+'</title><script src="/analytics.js" data-ga-path="'+
+      (standalone?'/newsletter-signup':'/apply')+'" data-verification="'+result.verification+'" defer></script></html>');
   });
   router.use((_req,res)=>res.sendStatus(404));
   return available;

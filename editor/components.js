@@ -56,10 +56,24 @@ function form(block,{route,contactKey,preview}){
     html`<button class="button site-action" type="submit"`+(!preview&&!contactKey?' disabled':'')+'>Submit</button>'+
     '<p data-form-result role="status" tabindex="-1"></p></form>';
 }
+function newsletter(block,{route,contactKey,preview}){
+  return html`<form method="post" action="/submit/newsletter" data-managed-form="${block.id}" data-newsletter-form data-page-route="${route}"
+    data-turnstile-key="${preview?'':contactKey??''}" aria-labelledby="newsletter-title-${block.id}">
+    <h3 id="newsletter-title-${block.id}">The Moral Coalition newsletter</h3>
+    <label>Email address <input name="email" type="email" maxlength="254" autocomplete="email" required></label>
+    <label class="managed-check"><input type="checkbox" name="consent" required> I agree to receive The Moral Coalition’s newsletter by email. I can unsubscribe at any time.</label>
+    <p><a href="/privacy-policy">Privacy Policy</a></p>
+    <label hidden>Website <input name="website" autocomplete="off" tabindex="-1"></label>
+    <div data-form-challenge></div>`+
+    (!preview&&!contactKey?'<p>Newsletter signup is temporarily unavailable.</p>':'')+
+    '<button class="button site-action" type="submit"'+(!preview&&!contactKey?' disabled':'')+'>Subscribe</button>'+
+    '<p data-form-result role="status" tabindex="-1"></p></form>';
+}
 export function blockMarkup(block,options){
   if(block.type==='gallery')return gallery(block,options.image,options.asset);
   if(block.type==='popup')return popup(block);
   if(block.type==='form')return form(block,options);
+  if(block.type==='newsletter')return newsletter(block,options);
   return '';
 }
 

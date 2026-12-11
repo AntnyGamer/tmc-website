@@ -1,5 +1,28 @@
 'use strict';
 
+for(const group of document.querySelectorAll('[data-share-url]')){
+  const url=group.dataset.shareUrl;
+  const title=group.dataset.shareTitle;
+  const status=group.querySelector('[data-share-status]');
+  const native=group.querySelector('[data-share-native]');
+  const copy=group.querySelector('[data-share-copy]');
+  if(navigator.share){
+    native.hidden=false;
+    native.addEventListener('click',async()=>{
+      try{await navigator.share({url,title});}
+      catch(error){if(error.name!=='AbortError')status.textContent='Use Copy link to share this page.';}
+    });
+  }
+  copy.addEventListener('click',async()=>{
+    try{await navigator.clipboard.writeText(url);status.textContent='Link copied.';}
+    catch{
+      const input=document.createElement('input');
+      input.value=url;input.readOnly=true;input.setAttribute('aria-label','Shareable link');
+      status.replaceChildren(input);input.focus();input.select();
+    }
+  });
+}
+
 if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
   const frames = {
     FadeIn: [{ opacity:0 }, { opacity:1 }],

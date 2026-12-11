@@ -93,6 +93,7 @@ const block = z.discriminatedUnion('type', [
     images:z.array(z.strictObject({src:image,alt:z.string().max(350)})).max(12),display:galleryConfig.optional()}),
   z.strictObject({id:z.string().regex(idPattern),type:z.literal('popup'),config:popupConfig}),
   z.strictObject({id:z.string().regex(idPattern),type:z.literal('form'),config:formConfig}),
+  z.strictObject({id:z.string().regex(idPattern),type:z.literal('newsletter')}),
   z.strictObject({id:z.string().regex(idPattern),type:z.literal('video'),src:video,alt:z.string().max(350)}),
   z.strictObject({id:z.string().regex(idPattern),type:z.enum(['divider','spacer'])})
 ]);
