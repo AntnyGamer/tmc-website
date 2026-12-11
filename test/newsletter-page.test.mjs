@@ -31,3 +31,24 @@ test('existing redirect is not overwritten',()=>{
     assert.equal(store.published().id,0);
   } finally {store.close();}
 });
+
+test('failed initial publication leaves no stranded draft',()=>{
+  const store=contentStore(':memory:');
+  try {
+    assert.throws(()=>store.createPublished('new-page-test',{},'test',()=>{throw Error('failed');}),/failed/);
+    assert.equal(store.draft('new-page-test').version,0);
+    assert.equal(store.published().id,0);
+    ensureNewsletterPage(store,seed);
+    assert.ok(pageCatalogue(seed,store.published().documents).paths.has('/newsletter-signup'));
+  } finally {store.close();}
+});
+test('existing unpublished newsletter is preserved',()=>{
+  const store=contentStore(':memory:');
+  try {
+    const document={page:{title:'Existing',slug:'/newsletter-signup',visibility:'offline',navigation:false,navOrder:100}};
+    store.save('new-page-existing',0,document,'editor');
+    ensureNewsletterPage(store,seed);
+    assert.equal(store.published().id,0);
+    assert.deepEqual(store.draft('new-page-existing').document,document);
+  } finally {store.close();}
+});
