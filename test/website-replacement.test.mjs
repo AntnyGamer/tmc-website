@@ -81,13 +81,11 @@ test('scheduled articles survive a reopen, publish only their saved version, and
   assert.equal(reopened.publishScheduled(later,commitScheduledArticle),0);
 });
 
-test('search, redirects, SEO and share views expose only current public content',async t=>{
+test('redirects, SEO and share views expose only current public content',async t=>{
   const {get,manage}=await start(t);
   const saved=await manage('page',{page:articles('orchard-fixture','Unique orchard fixture')});
   assert.equal(saved.status,201,await saved.clone().text());
   const {id,version}=await saved.json();
-  const search=()=>get('/search?q=orchard').then(response=>response.text());
-  assert.doesNotMatch(await search(),/Unique orchard fixture/);
   const due=new Date(Date.now()+60_000).toISOString();
   const later=new Date(Date.now()+90_000).toISOString();
   const schedule={path:id,version};
@@ -96,7 +94,6 @@ test('search, redirects, SEO and share views expose only current public content'
   assert.equal((await manage('article-schedule',{...schedule,due,cancel:true})).status,409);
   assert.equal((await manage('article-schedule',{...schedule,due:later,cancel:true})).status,200);
   assert.equal((await manage('publish',{path:id,version,revision:0})).status,200);
-  assert.match(await search(),/Unique orchard fixture/);
   const article=await manage('article-campaign?path='+encodeURIComponent(id));
   const details=await article.json();
   assert.equal(details.ready,true);
@@ -106,12 +103,13 @@ test('search, redirects, SEO and share views expose only current public content'
   const html=load(await (await get('/blog/post/orchard-fixture')).text());
   assert.equal(html('[data-share-url]').attr('data-share-url'),details.canonical);
   assert.equal(html('meta[property="og:type"]').attr('content'),'article');
-  assert.match(await (await get('/search?q=cleanup')).text(),/Community service day/);
   const event=load(await (await get('/events/41')).text());
   assert.match(event('meta[property="og:title"]').attr('content'),/Community service day/);
   assert.equal(event('a[href$="/event-registration/41"]').length,1);
   assert.equal((await get('/events/42')).status,404);
-  assert.equal((await get('/search?q=orchard')).headers.get('x-robots-tag'),'noindex');
+  assert.equal((await get('/search?q=orchard')).status,404);
+  assert.equal(load(await (await get('/')).text())('a[href="/search"]').length,0);
+  assert.equal(event('a[href="/search"]').length,0);
   assert.equal((await manage('redirects',{source:'/our-team',target:id,status:301})).status,409);
   assert.equal((await manage('redirects',{source:'/old-orchard',target:'https://external.example',status:302})).status,400);
   assert.equal((await manage('redirects',{source:'/old-orchard',target:id,status:302})).status,200);
@@ -159,29 +157,6 @@ test('published newsletter blocks forward only validated consent and preview nev
   await install(preview);
   assert.equal((await post(preview,form)).status,202);
   assert.equal(calls.length,1);
-});
-
-test('search reflects published wording and excludes removed ancestors and hidden layers',async t=>{
-  const {get,manage}=await start(t);
-  const id=()=> 'new-'+randomUUID();
-  const section=id(),group=id(),visible=id(),removed=id(),grouped=id(),hidden=id();
-  const document={...emptyDocument(),sections:[{id:section,title:'Website search fixture',blocks:[
-    {id:visible,type:'paragraph',text:'retiredwordingfixture'},
-    {id:removed,type:'paragraph',text:'removedwordingfixture'},
-    {id:grouped,type:'paragraph',text:'groupedwordingfixture'},
-    {id:hidden,type:'paragraph',text:'hiddenwordingfixture'}
-  ],groups:[{id:group,members:[removed,grouped]}]}],changes:{
-    [visible]:{richText:[{text:'currentwordingfixture',marks:['strong']}]},[group]:{removed:true},
-    [hidden]:{styles:{desktop:{hidden:true}}}
-  }};
-  const save=await manage('draft',{path:'/',version:0,document});
-  assert.equal(save.status,200,await save.clone().text());
-  assert.equal((await manage('publish',{path:'/',version:1,revision:0})).status,200);
-  const results=async q=>load(await (await get('/search?q='+q)).text())('.discovery-results a').length;
-  assert.equal(await results('currentwordingfixture'),1);
-  for(const term of ['retiredwordingfixture','removedwordingfixture','groupedwordingfixture','hiddenwordingfixture']){
-    assert.equal(await results(term),0,term);
-  }
 });
 
 test('external link checks pin a public DNS answer and revalidate destinations after redirects',async()=>{

@@ -99,7 +99,7 @@ The portal editor proxy provides the SEO overview, same-site redirects, link sca
 
 Production link scans run up to daily and can be requested in Website management. The scanner checks a bounded portion of external destinations per pass, rotates through the list, and keeps the most recent results. Local previews scan internal links only. A blocked request or transient network error is shown separately from an HTTP 404 or 410. External links with query parameters are checked with HEAD, and their parameters stay out of saved results. Scans do not request external destinations that resolve to private networks.
 
-The public search page at `/search` indexes published indexable page and article metadata, editable content, and events from the public feed. Visitors can share an article or an individual public event. Share providers follow the configured social links. Copy link is available with or without a supported share provider.
+Visitors can share an article or an individual public event. Share providers follow the configured social links. Copy link is available with or without a supported share provider.
 
 The Newsletter signup element sends consent to the updated portal through the existing loopback editor trust relationship. It uses the website's existing Turnstile credentials. Preview submissions simulate success without sending email or creating consent. The portal collects verified consent and can send campaigns about a saved article after it becomes public. The form inbox and its exports stay at authenticated management routes.
 
