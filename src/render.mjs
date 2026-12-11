@@ -293,7 +293,6 @@ export function buildPage(page, options = {}) {
     $('#comp-mx25f23y ul').first().prepend(eventCards(past, true));
   }
   updateNavigation($,options.catalogue,options.siteSettings);
-  if(!options.canvas)$('footer').first().append('<p class="tmc-footer-search"><a href="/search">Search the website</a></p>');
   $('.tmc-mobile-menu').each((_, element) => {
     const menu = $(element);
     const links = menu.find('nav');

@@ -104,7 +104,7 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
   app.use(express.json({ limit: '512kb', strict: true }));
   const analyticsAvailable=registerAnalyticsPreferences(app,{enabled:gaEnabled,receiptKey:editorKey,store,countryLookup});
   const links=linkChecker({store,published,getEvents,external:mode==='production',
-    knownAsset:path=>['/search','/rss.xml','/sitemap.xml','/llms.txt','/robots.txt','/favicon.ico','/health'].includes(path)||
+    knownAsset:path=>['/rss.xml','/sitemap.xml','/llms.txt','/robots.txt','/favicon.ico','/health'].includes(path)||
       (/^\/(?:media|posters|crops|apply)\/[a-zA-Z0-9_.~-]+$/.test(path)&&existsSync(localPath('public'+path)))||
       (/^\/uploads\/[a-zA-Z0-9_.~-]+$/.test(path)&&Boolean(library.record(path.slice(9)))),
     render:(page,documents)=>buildPage(page,{document:documents[page.id],siteSettings:documents[siteSettingsId],
