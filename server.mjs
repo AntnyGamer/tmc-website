@@ -37,11 +37,11 @@ const fonts = {
 
 const equal = (left, right) => timingSafeEqual(
   createHash('sha256').update(left).digest(), createHash('sha256').update(right).digest());
-export function createWebsite({ mode = 'preview', file = ':memory:', editorKey = '', previewKey = '', previewLocal = true, fetcher = fetch, delivery = null, ga4 = false, campaigns = [], countryLookup, uploadDirectory = file===':memory:'?null:join(dirname(resolve(file)),'uploads') } = {}) {
+export function createWebsite({ mode = 'preview', file = ':memory:', editorKey = '', previewKey = '', previewLocal = true, fetcher = fetch, delivery = null, ga4 = false, campaigns = [], countryLookup, initializeNewsletter = false, uploadDirectory = file===':memory:'?null:join(dirname(resolve(file)),'uploads') } = {}) {
   if (mode === 'production' && editorKey.length < 32) throw Error('Production requires a separate website editor service key');
   const app = express();
   const store=contentStore(file);
-  ensureNewsletterPage(store,seed);
+  if(initializeNewsletter)ensureNewsletterPage(store,seed);
   const library=mediaLibrary(uploadDirectory,store,media,variantsAtStart);
   const getEvents = publicEvents(fetcher);
   const publicPages=new Map();
@@ -264,7 +264,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   const countryLookup=ga4&&process.env.TMC_GA4_COUNTRY_DB?
     await loadCountryLookup(process.env.TMC_GA4_COUNTRY_DB):undefined;
   const { app, store, indexNow, links } = createWebsite({ mode, previewKey, previewLocal, delivery, ga4, countryLookup,
-    editorKey,
+    initializeNewsletter:true, editorKey,
     campaigns:analyticsCampaigns(process.env.TMC_GA4_CAMPAIGNS),
     file: process.env.TMC_WEBSITE_DATABASE || localPath('state/' + mode + '.sqlite')
   });
