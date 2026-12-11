@@ -189,6 +189,14 @@ export function contentStore(file) {
         return { version: version + 1, document: data };
       });
     },
+    createPublished(path, document, actor, prepare = draft => draft) {
+      return transactional(() => {
+        const published = this.published();
+        if (draft.get(path) || Object.hasOwn(published.documents,path)) throw conflict();
+        writeDraft.run(path,1,JSON.stringify(document),actor,iso());
+        return publishDocument(path,published.documents,{data:JSON.stringify(document)},actor,prepare);
+      });
+    },
     publish(path, expectedRevision, expectedDraft, actor, prepare = draft => draft) {
       return transactional(() => {
         const published = this.published();
