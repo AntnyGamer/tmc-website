@@ -67,7 +67,11 @@ export async function checkExternal(value,{resolver=lookup,fetchHeaders=probe}={
         hops++;
         continue;
       }
-      if([404,410,405,501].includes(status)&&method==='HEAD'){method='GET';continue;}
+      if([404,410,405,501].includes(status)&&method==='HEAD'){
+        if(url.search)return {state:'unverified',detail:'HTTP '+status+' from HEAD; link requires a separate check'};
+        method='GET';
+        continue;
+      }
       if(status>=200&&status<300)return {state:'ok',detail:'HTTP '+status};
       if(status===404||status===410)return {state:'broken',detail:'HTTP '+status};
       if(status===429||status>=500)return {state:'temporary',detail:'HTTP '+status};
@@ -88,8 +92,7 @@ function collect({catalogue,documents},render){
       const url=webAddress($(node).attr('href'),page.canonical);
       if(!url)return;
       if(!internal.has(url.origin))url.hash='';
-      // Leave query strings out of diagnostics and out of outbound requests.
-      url.search='';
+      if(internal.has(url.origin))url.search='';
       const href=url.href;
       if(!links.has(href)&&links.size<5000)links.set(href,new Set());
       links.get(href)?.add(page.path);
@@ -130,9 +133,11 @@ export function linkChecker({store,published,render,knownAsset,getEvents,externa
     const results=[],outgoing=[];
     for(const [href,sources] of links){
       const url=new URL(href);
-      const item={url:href,pages:[...sources].slice(0,40)};
+      const diagnostic=new URL(url);
+      diagnostic.search='';
+      const item={url:diagnostic.href,pages:[...sources].slice(0,40)};
       if(internal.has(url.origin))results.push({...item,...checkInternal(url,snapshot.catalogue,anchors,store,knownAsset,eventIds)});
-      else outgoing.push(item);
+      else outgoing.push({item,href});
     }
     const start=offset<outgoing.length?offset:0;
     const selected=external?outgoing.slice(start,start+80):[];
@@ -140,12 +145,12 @@ export function linkChecker({store,published,render,knownAsset,getEvents,externa
     const busyHosts=new Set();
     async function check(){
       while(pending.length&&!stopped){
-        const index=pending.findIndex(item=>!busyHosts.has(new URL(item.url).hostname));
+        const index=pending.findIndex(({href})=>!busyHosts.has(new URL(href).hostname));
         if(index<0){await sleep(100);continue;}
-        const [item]=pending.splice(index,1);
-        const host=new URL(item.url).hostname;
+        const [{item,href}]=pending.splice(index,1);
+        const host=new URL(href).hostname;
         busyHosts.add(host);
-        try{results.push({...item,...await checkExternal(item.url)});}
+        try{results.push({...item,...await checkExternal(href)});}
         finally{busyHosts.delete(host);}
       }
     }

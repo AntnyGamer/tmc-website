@@ -199,17 +199,25 @@ export function contentStore(file) {
       });
     },
     articleSchedules() { return db.prepare('SELECT * FROM article_schedule ORDER BY due,path').all(); },
-    scheduleArticle(path,expected,due,actor,validate) {
+    scheduleArticle(path,expected,due,actor,validate,previousDue) {
       return transactional(()=>{
         const record=draft.get(path);
         if(!record||record.version!==expected)throw conflict();
+        if(previousDue!==undefined){
+          const schedule=db.prepare('SELECT due FROM article_schedule WHERE path=?').get(path);
+          if((schedule?.due??null)!==previousDue)throw conflict();
+        }
         validate(JSON.parse(record.data),this.published().documents);
         db.prepare('INSERT INTO article_schedule(path,version,due,actor) VALUES(?,?,?,?) '+
           'ON CONFLICT(path) DO UPDATE SET version=excluded.version,due=excluded.due,actor=excluded.actor,failure=NULL').run(path,expected,due,actor);
         return {due};
       });
     },
-    cancelSchedule(path) { return removeSchedule.run(path).changes===1; },
+    cancelSchedule(path,version,due) {
+      const result=db.prepare('DELETE FROM article_schedule WHERE path=? AND version=? AND due=?').run(path,version,due);
+      if(!result.changes)throw conflict();
+      return true;
+    },
     publishScheduled(now,prepare) {
       const pending=db.prepare('SELECT path FROM article_schedule WHERE failure IS NULL AND due<=? ORDER BY due,path LIMIT 10').all(now);
       let changes=0;

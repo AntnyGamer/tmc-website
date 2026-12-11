@@ -29,6 +29,8 @@ export function publicEvents(fetcher = fetch) {
           }));
         refreshed.ready=true;
       } catch (error) {
+        current=[];
+        refreshed.ready=false;
         console.error('Public event feed unavailable:', error.name);
       } finally {
         fetched = now;

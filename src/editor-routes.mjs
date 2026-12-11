@@ -188,14 +188,17 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
   });
   router.post('/article-schedule',(req,res)=>{
     const path=findPage(req.body?.path).id;
-    if(req.body.cancel===true)return res.json({cancelled:store.cancelSchedule(path)});
-    const {due,version:expected}=parse(z.strictObject({path:z.string(),version,due:z.iso.datetime()}),req.body);
+    if(req.body.cancel===true){
+      const {version:expected,due}=parse(z.strictObject({path:z.string(),cancel:z.literal(true),version,due:z.iso.datetime()}),req.body);
+      return res.json({cancelled:store.cancelSchedule(path,expected,due)});
+    }
+    const {due,previousDue,version:expected}=parse(z.strictObject({path:z.string(),version,due:z.iso.datetime(),previousDue:z.iso.datetime().nullable().optional()}),req.body);
     const time=Date.parse(due);
     if(time<=Date.now()||time>Date.now()+366*86400_000)throw bad('Choose a future time within the next year.');
     res.json(store.scheduleArticle(path,expected,new Date(time).toISOString(),req.siteActor,(draft,documents)=>{
       commitScheduledArticle(path,draft,documents);
       valid(findPage(path,draft),draft);
-    }));
+    },previousDue));
   });
   router.get('/seo',(_req,res)=>{
     const {documents}=store.published();

@@ -12,6 +12,7 @@ import {contentStore} from '../src/store.mjs';
 import {commitScheduledArticle} from '../src/editor-routes.mjs';
 import {emptyDocument} from '../src/document.mjs';
 import {checkExternal} from '../src/link-checker.mjs';
+import {publicEvents} from '../src/events.mjs';
 
 const articles=(slug,title)=>({
   title,slug:'/blog/post/'+slug,visibility:'public',navigation:false,navOrder:100,
@@ -51,14 +52,19 @@ test('scheduled articles survive a reopen, publish only their saved version, and
   first.save(other,0,{...emptyDocument(),page:articles('draft-fixture','Private draft fixture')},'1');
   const due=new Date(Date.now()+60_000).toISOString();
   const later=new Date(Date.now()+90_000).toISOString();
-  first.scheduleArticle(slug,1,due,'1',(draft,docs)=>commitScheduledArticle(slug,draft,docs));
+  const validate=(draft,docs)=>commitScheduledArticle(slug,draft,docs);
+  first.scheduleArticle(slug,1,due,'1',validate,null);
+  assert.throws(()=>first.scheduleArticle(slug,1,later,'1',validate,null),{status:409});
+  assert.throws(()=>first.cancelSchedule(slug,1,later),{status:409});
+  first.scheduleArticle(slug,1,later,'1',validate,due);
+  assert.throws(()=>first.cancelSchedule(slug,1,due),{status:409});
   first.saveRedirect('/retired-article',slug,301);
   const backupFile=join(directory,'backup.sqlite');
   const source=new DatabaseSync(filename,{readOnly:true});
   try{await backup(source,backupFile);}finally{source.close();}
   const restored=contentStore(backupFile);
   try{
-    assert.equal(restored.articleSchedules()[0].path,slug);
+    assert.equal(restored.articleSchedules()[0].due,later);
     assert.equal(restored.redirect('/retired-article').target,slug);
   }finally{restored.close();}
   assert.equal(first.publishScheduled(new Date().toISOString(),commitScheduledArticle),0);
@@ -82,6 +88,13 @@ test('search, redirects, SEO and share views expose only current public content'
   const {id,version}=await saved.json();
   const search=()=>get('/search?q=orchard').then(response=>response.text());
   assert.doesNotMatch(await search(),/Unique orchard fixture/);
+  const due=new Date(Date.now()+60_000).toISOString();
+  const later=new Date(Date.now()+90_000).toISOString();
+  const schedule={path:id,version};
+  assert.equal((await manage('article-schedule',{...schedule,due,previousDue:null})).status,200);
+  assert.equal((await manage('article-schedule',{...schedule,due:later,previousDue:due})).status,200);
+  assert.equal((await manage('article-schedule',{...schedule,due,cancel:true})).status,409);
+  assert.equal((await manage('article-schedule',{...schedule,due:later,cancel:true})).status,200);
   assert.equal((await manage('publish',{path:id,version,revision:0})).status,200);
   assert.match(await search(),/Unique orchard fixture/);
   const article=await manage('article-campaign?path='+encodeURIComponent(id));
@@ -148,6 +161,29 @@ test('published newsletter blocks forward only validated consent and preview nev
   assert.equal(calls.length,1);
 });
 
+test('search reflects published wording and excludes removed ancestors and hidden layers',async t=>{
+  const {get,manage}=await start(t);
+  const id=()=> 'new-'+randomUUID();
+  const section=id(),group=id(),visible=id(),removed=id(),grouped=id(),hidden=id();
+  const document={...emptyDocument(),sections:[{id:section,title:'Website search fixture',blocks:[
+    {id:visible,type:'paragraph',text:'retiredwordingfixture'},
+    {id:removed,type:'paragraph',text:'removedwordingfixture'},
+    {id:grouped,type:'paragraph',text:'groupedwordingfixture'},
+    {id:hidden,type:'paragraph',text:'hiddenwordingfixture'}
+  ],groups:[{id:group,members:[removed,grouped]}]}],changes:{
+    [visible]:{richText:[{text:'currentwordingfixture',marks:['strong']}]},[group]:{removed:true},
+    [hidden]:{styles:{desktop:{hidden:true}}}
+  }};
+  const save=await manage('draft',{path:'/',version:0,document});
+  assert.equal(save.status,200,await save.clone().text());
+  assert.equal((await manage('publish',{path:'/',version:1,revision:0})).status,200);
+  const results=async q=>load(await (await get('/search?q='+q)).text())('.discovery-results a').length;
+  assert.equal(await results('currentwordingfixture'),1);
+  for(const term of ['retiredwordingfixture','removedwordingfixture','groupedwordingfixture','hiddenwordingfixture']){
+    assert.equal(await results(term),0,term);
+  }
+});
+
 test('external link checks pin a public DNS answer and revalidate destinations after redirects',async()=>{
   const calls=[];
   const resolver=async host=>host==='excluded.example.test'
@@ -164,4 +200,22 @@ test('external link checks pin a public DNS answer and revalidate destinations a
   assert.equal(definitive.state,'broken');
   assert.equal((await checkExternal('https://public.example.test/',{resolver,fetchHeaders:async()=>({status:403})})).state,'unverified');
   assert.equal((await checkExternal('https://public.example.test/',{resolver,fetchHeaders:async()=>({status:503})})).state,'temporary');
+  const methods=[];
+  const parametric=await checkExternal('https://public.example.test/form?id=42',{resolver,fetchHeaders:async (url,_target,method)=>{
+    assert.equal(url.search,'?id=42');
+    methods.push(method);
+    return {status:405};
+  }});
+  assert.equal(parametric.state,'unverified');
+  assert.deepEqual(methods,['HEAD']);
+});
+
+test('an unavailable feed drops previously cached public events on refresh',async()=>{
+  let available=true;
+  const events=publicEvents(async()=>available?Response.json({items:[fixtureEvent]}):new Response(null,{status:503}));
+  const now=Date.now();
+  assert.equal((await events(now)).length,1);
+  available=false;
+  assert.deepEqual(await events(now+60_001),[]);
+  assert.equal(events.ready,false);
 });

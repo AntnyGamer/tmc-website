@@ -1819,7 +1819,7 @@ function renderArticles(){
           if(!/^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d(?:\.\d{3})?)?(?:Z|[+-]\d\d:\d\d)$/.test(value)||!Number.isFinite(Date.parse(value))){
             throw Error('Include a valid date, time and UTC offset.');
           }
-          await request('article-schedule',{path:item.id,version:item.version,due:new Date(value).toISOString()});
+          await request('article-schedule',{path:item.id,version:item.version,due:new Date(value).toISOString(),previousDue:item.schedule?.due??null});
           await loadArticles('Article scheduled.');
         }catch(error){$('articles-status').textContent=error.message;}
         finally{submit.disabled=false;}
@@ -1827,7 +1827,7 @@ function renderArticles(){
       row.append(form);
     }
     if(item.schedule)actions.append(button('Cancel schedule',async()=>{
-      try{await request('article-schedule',{path:item.id,cancel:true});await loadArticles('Schedule cancelled.');}
+      try{await request('article-schedule',{path:item.id,cancel:true,version:item.schedule.version,due:item.schedule.due});await loadArticles('Schedule cancelled.');}
       catch(error){$('articles-status').textContent=error.message;}
     }));
     content.append(row);

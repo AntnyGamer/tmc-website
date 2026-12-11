@@ -97,7 +97,7 @@ Open **Pages → Manage articles** for published, draft, scheduled and trashed a
 
 The portal editor proxy provides the SEO overview, same-site redirects, link scans and form inbox. Manual redirects reference a published page by its stable identifier, so a later slug change keeps the manual destination current. Imported and automatic redirects retain precedence. SEO shows sitemap eligibility and metadata issues. Use the search engine's own tools for actual indexing status.
 
-Production link scans run up to daily and can be requested in Website management. The scanner checks a bounded portion of external destinations per pass, rotates through the list, and keeps the most recent results. Local previews scan internal links only. A blocked request or transient network error is shown separately from an HTTP 404 or 410. Scans do not request external destinations that resolve to private networks.
+Production link scans run up to daily and can be requested in Website management. The scanner checks a bounded portion of external destinations per pass, rotates through the list, and keeps the most recent results. Local previews scan internal links only. A blocked request or transient network error is shown separately from an HTTP 404 or 410. External links with query parameters are checked with HEAD, and their parameters stay out of saved results. Scans do not request external destinations that resolve to private networks.
 
 The public search page at `/search` indexes published indexable page and article metadata, editable content, and events from the public feed. Visitors can share an article or an individual public event. Share providers follow the configured social links. Copy link is available with or without a supported share provider.
 

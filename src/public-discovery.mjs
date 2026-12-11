@@ -37,8 +37,33 @@ export function publicMetadata(page,doc={}){
 }
 
 function phrase(body){
-  return (body?.sections??[]).filter(section=>!body.changes?.[section.id]?.removed).flatMap(section=>[section.title,
-    ...section.blocks.filter(block=>!body.changes?.[block.id]?.removed).map(block=>block.text??'')]).join(' ');
+  const change=id=>body?.changes?.[id];
+  function visible(id){
+    const patch=change(id);
+    if(patch?.removed)return 0;
+    const styles=patch?.styles;
+    const desktop=styles?.desktop?.hidden??false;
+    const tablet=styles?.tablet?.hidden??desktop;
+    const mobile=styles?.mobile?.hidden??tablet;
+    return (desktop?0:1)|(tablet?0:2)|(mobile?0:4);
+  }
+  function wording(layer,fallback){
+    const patch=change(layer.id);
+    if(patch?.richText&&!['link','button'].includes(layer.type))return patch.richText.map(run=>run.text).join('');
+    return patch?.text??fallback;
+  }
+  return (body?.sections??[]).flatMap(section=>{
+    const sectionVisibility=visible(section.id);
+    if(!sectionVisibility||section.imported)return [];
+    const parents=new Map((section.groups??[]).flatMap(group=>group.members.map(member=>[member,group.id])));
+    const blocks=section.blocks.flatMap(block=>{
+      if(!['heading','paragraph','link','button'].includes(block.type))return [];
+      let rendered=sectionVisibility;
+      for(let id=block.id;id&&rendered;id=parents.get(id))rendered&=visible(id);
+      return rendered?wording(block,block.text??''):[];
+    });
+    return [wording(section,section.title),...blocks];
+  }).join(' ');
 }
 function indexPages(snapshot){
   return [...snapshot.catalogue.paths.values()].flatMap(page=>{
@@ -46,7 +71,7 @@ function indexPages(snapshot){
     const metadata=publicMetadata(page,doc);
     if(!metadata.indexable||page.id==='/error404')return [];
     return [{title:page.heading,path:page.path,description:text(metadata.description).slice(0,260),kind:page.article?'Article':'Page',
-      words:normalize(text(phrase(doc)).slice(0,16000))}];
+      words:normalize(phrase(doc).slice(0,16000))}];
   });
 }
 function indexEvents(events){
