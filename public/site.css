@@ -585,7 +585,14 @@ body{margin:0;font:10px Arial,Helvetica,sans-serif}
   #comp-mu4d4bt7 { min-width:max-content; }
 }
 /* Snap advocate separators to a uniform one-pixel stroke. */
-#comp-mu4d2ki72 .wixui-line .line { border:0; height:1px; background:var(--wst-base-2-color,#2d2d3d); }
+#comp-mu4d2ki72 .wixui-line .line {
+  box-sizing: border-box;
+  border: 0;
+  border-top: 1px solid var(--wst-base-2-color,#2d2d3d);
+  height: 0;
+  min-height: 0;
+  background: none;
+}
 
 /* Center the Media page gallery heading, not just the gallery index. */
 #main_MF #comp-mulqy0u8 { width:100%; margin-inline:0; justify-self:center; text-align:center; }
