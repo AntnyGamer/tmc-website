@@ -54,7 +54,6 @@ export function contentStore(file) {
     db.prepare('INSERT OR IGNORE INTO automation_signal(id,event,occurred) VALUES(?,?,?)').run(id,event,iso());
   }
   function publishDocument(path,documents,record,actor,prepare){
-    // Every publication adds one document to the current public snapshot.
     const next={...documents,[path]:prepare(JSON.parse(record.data),documents)};
     const {id}=insert.get(actor,iso(),null,JSON.stringify(next));
     pointTo.run(id);

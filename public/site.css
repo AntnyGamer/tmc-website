@@ -584,7 +584,6 @@ body{margin:0;font:10px Arial,Helvetica,sans-serif}
   #comp-mu4d4bt7 .wixui-button__label { white-space:nowrap; }
   #comp-mu4d4bt7 { min-width:max-content; }
 }
-/* Snap advocate separators to a uniform one-pixel stroke. */
 #comp-mu4d2ki72 .wixui-line .line {
   box-sizing: border-box;
   border: 0;
