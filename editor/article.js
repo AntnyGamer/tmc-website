@@ -318,7 +318,15 @@ export function createComposer({state,select,locked,write,undo,redo,setStatus,fo
     if(!view||!name)return;
     if(name==='more'){toggleMore(!bar.classList.contains('expanded'));return;}
     toggleMore(false);
-    if(markTags[name])command(toggleMark(schema.marks[name]));
+    if(markTags[name]){
+      const mark=schema.marks[name];
+      if(!wholeArticle)command(toggleMark(mark));
+      else{
+        // One whole-article action must not independently invert each text region.
+        const remove=mounted.some(({view})=>view?.state.doc.rangeHasMark(0,view.state.doc.content.size,mark));
+        change(tr=>remove?tr.removeMark(tr.selection.from,tr.selection.to,mark):tr.addMark(tr.selection.from,tr.selection.to,mark.create()));
+      }
+    }
     if(name==='ul'||name==='ol')command(listCommand(name));
     if(name==='blockquote')change(tr=>blocks(tr,{kind:tr.selection.$from.parent.attrs.kind==='blockquote'?'p':'blockquote'}));
     if(name==='link')openLink();
