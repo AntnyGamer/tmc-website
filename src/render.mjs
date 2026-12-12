@@ -8,6 +8,7 @@ import { applySiteSettings } from './site-settings.mjs';
 import { analyticsPath } from './analytics.mjs';
 import { emptyDocument } from './document.mjs';
 import {blockMarkup,canvasCopyEntries,textWidthRules,blogLayoutSelector,layoutMarker,expandedTextAt} from '../editor/components.js';
+import {proseMarkup} from '../editor/prose.js';
 import {sharing} from './public-discovery.mjs';
 import {fontAlias,fontFace,fontPath} from './fonts.mjs';
 import {cloneImported,namespaceAnchors} from './imported-sections.mjs';
@@ -61,6 +62,32 @@ function identify($) {
       href: element.attribs.href, src: element.attribs.src, alt: element.attribs.alt });
   });
   return registry;
+}
+
+// Imported posts interleave text, blank lines and media. Give each uninterrupted
+// stretch of text a stable target without changing the original component IDs.
+function articleSources($,registry,doc,canvas){
+  let index=0;
+  for(const parent of $('.editor-ricos-p p').parent().not('li').toArray()){
+    let group=[];
+    function flush(){
+      if(!group.length)return;
+      const id='article-source-'+(++index);
+      if(canvas||doc.changes[id]){
+        const element=$('<div data-article-source>').attr('data-component',id);
+        $(group[0]).before(element);
+        element.append(group);
+        registry.set(id,{id,element,tag:'div',articleSource:true});
+      }
+      group=[];
+    }
+    for(const node of $(parent).children()){
+      const item=$(node);
+      if(item.is('p,h2,h3,h4,ul,ol')||item.is('div[id^=viewer-]')&&!item.text().trim()&&item.find('br').length&&!item.find('img,video,figure').length)group.push(node);
+      else flush();
+    }
+    flush();
+  }
 }
 
 function insertSections($, registry, document, variants,options,page) {
@@ -180,7 +207,11 @@ function applyChanges($,doc,registry,{strict,library,variants,canvas,canvasBase}
           element.attr({'data-motion':animation,'data-motion-trigger':trigger,'data-hover-effect':hover,
             'data-duration':String(duration),'data-delay':String(delay),style:(element.attr('style')??'')+';--motion-duration:'+duration+'ms'});
         }
-        if (item.editableText) {
+        if(change.prose){
+          if(!item.articleSource&&!['paragraph','heading','list'].includes(item.type))throw Error('Choose article text to format.');
+          element[0].name='div';
+          element.addClass('article-prose').html(proseMarkup(change.prose,fonts));
+        }else if (item.editableText) {
           if(change.richText&&item.tag!=='a')(item.target??element).html(richMarkup(change.richText));
           else if(change.text!==undefined){
             (item.target??element).text(change.text);
@@ -203,7 +234,6 @@ function applyChanges($,doc,registry,{strict,library,variants,canvas,canvasBase}
       if(!appearance)continue;
       const font=appearance.fontFamily;
       if(typeof font==='string'&&font.startsWith('/uploads/')&&fontPath.safeParse(font).success){
-        if(!library?.isFont(font))throw Error('The selected font is unavailable.');
         fonts.add(font);
       }
       renderAppearance(appearance,id,level,rules,expandedTextAt(change.styles,sizes[level]));
@@ -234,6 +264,7 @@ function applyChanges($,doc,registry,{strict,library,variants,canvas,canvasBase}
       node.attr('loading', props.loading);
     }
   });
+  for(const path of fonts)if(!library?.isFont(path))throw Error('The selected font is unavailable.');
   const base=canvas?canvasBase||'/_manage/assets':'';
   return {css:[...fonts].map(path=>fontFace(path,base)).join('')+rules.join('\n'),enhanced};
 }
@@ -270,6 +301,7 @@ export function buildPage(page, options = {}) {
   $('a[href="/home"]').attr('href', '/');
   $('img[data-hook="post-metadata-avatar"]:not([src])').attr({ src: articleAvatar, 'data-size-hint': '40px' });
   const registry = identify($);
+  if(page.article&&page.key)articleSources($,registry,document,options.canvas);
   const imports=insertSections($,registry,document,variants,options,page);
   const {css:styles,enhanced:effects}=applyChanges($,document,registry,{...options,variants});
   if(options.canvas&&page.key)$('main').first().attr('data-import-source',page.key);
@@ -319,7 +351,8 @@ export function buildPage(page, options = {}) {
   if(page.article&&page.indexable&&document.seo.indexable!==false){
     const actions=sharing(page.canonical,page.heading,options.siteSettings);
     const original=$('main [aria-label="Social Share"]').first();
-    if(original.length)original.replaceWith(actions);
+    if(original.length&&document.sections.length)original.remove();
+    if(original.length&&!document.sections.length)original.replaceWith(actions);
     else $('main').first().append(actions);
   }
   $('main video[data-hook="cover-media-first-frame"],main video[data-hook="react-player-file"]').each((_, element) => {

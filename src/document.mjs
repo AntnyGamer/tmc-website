@@ -1,3 +1,4 @@
+import {articleFonts} from '../editor/prose.js';
 import { z } from 'zod';
 import { address } from './html.mjs';
 import { pageSettingsSchema } from './pages.mjs';
@@ -38,11 +39,28 @@ const look = z.strictObject({
   hidden: z.boolean().optional()
 });
 const link = z.string().max(1800).refine(value => address(value, 'https://www.themoralcoalition.org'));
-const richText = z.array(z.strictObject({
+const run = z.strictObject({
   text:z.string().max(10000),
   marks:z.array(z.enum(['strong','em','u','s'])).max(4).optional(),
   href:link.optional()
-})).max(160).refine(runs=>runs.reduce((total,run)=>total+run.text.length,0)<=10000,'Formatted text is too long');
+});
+const richText = z.array(run).max(160).refine(runs=>runs.reduce((total,run)=>total+run.text.length,0)<=10000,'Formatted text is too long');
+const spacing=z.number().int().min(0).max(120);
+const proseRun=run.extend({
+  text:z.string().min(1).max(200000),
+  fontFamily:z.union([z.enum(Object.keys(articleFonts)),fontPath]).optional(),
+  fontSize:z.number().int().min(8).max(144).optional(),
+  color:color.optional(),highlight:color.optional(),
+  letterSpacing:z.number().min(-4).max(12).optional()
+});
+const prose=z.array(z.strictObject({
+  type:z.enum(['p','h2','h3','h4','blockquote','ul','ol']),
+  kind:z.enum(['h2','h3','h4','blockquote']).optional(),
+  align:z.enum(['left','center','right','justify']).optional(),
+  lineHeight:z.number().min(1).max(3).optional(),
+  before:spacing.optional(),after:spacing.optional(),
+  runs:z.array(proseRun).max(4000)
+})).min(1).max(4000);
 const image = z.string().regex(/^\/(?:media|uploads)\/[a-z0-9_~.-]+\.(?:png|avif|gif|jpe?g|svg|webp)$/i);
 const teamLabels=z.strictObject({
   regionLabel:z.string().trim().min(1).max(100).optional(),previousLabel:z.string().trim().min(1).max(100).optional(),
@@ -66,6 +84,7 @@ const motion=z.strictObject({
   delay:z.number().int().min(0).max(1800)
 });
 const patch = z.strictObject({
+  prose:prose.optional(),
   text: z.string().max(10000).optional(), richText:richText.optional(), href: link.optional(), src: z.union([image,video]).optional(), alt: z.string().max(350).optional(),
   layerName: z.string().trim().min(1).max(100).optional(), locked: z.boolean().optional(), crop:cropRequest.optional(), motion:motion.optional(),
   styles: z.strictObject({ desktop: look.optional(), tablet: look.optional(), mobile: look.optional() }).optional(),
