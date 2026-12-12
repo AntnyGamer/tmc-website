@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { load } from 'cheerio';
 import { address, escape as e, homeHero, json, picture } from './html.mjs';
-import { eventCards, renderSlot } from './widgets.mjs';
+import { eventCards, renderSlot, widgetCopyDefaults } from './widgets.mjs';
 import { structuredData } from './seo.mjs';
 import { applySiteSettings } from './site-settings.mjs';
 import { analyticsPath } from './analytics.mjs';
@@ -290,7 +290,7 @@ export function buildPage(page, options = {}) {
   if (page.path === '/events' && options.past?.length) {
     const existing = new Set($('#comp-mukkyv651 h3').map((_,node) => $(node).text().trim().toLowerCase()).get());
     const past = options.past.filter(item => item.recap?.trim() && !existing.has(item.title.trim().toLowerCase()));
-    $('#comp-mx25f23y ul').first().prepend(eventCards(past, true));
+    $('#comp-mx25f23y ul').first().prepend(eventCards(past, true, {...widgetCopyDefaults.events,...options.siteSettings?.widgetCopy?.events}));
   }
   updateNavigation($,options.catalogue,options.siteSettings);
   $('.tmc-mobile-menu').each((_, element) => {

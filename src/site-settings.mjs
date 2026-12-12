@@ -26,12 +26,15 @@ const region=z.strictObject({
 const child=z.strictObject({label:title,href});
 const item=z.strictObject({label:title,href,children:z.array(child).max(12)});
 import {socialLinks,socialHost} from './socials.mjs';
+import {widgetCopyDefaults} from './widgets.mjs';
+const widgetCopySchema=z.strictObject(Object.fromEntries(Object.entries(widgetCopyDefaults).map(([group,fields])=>[group,z.strictObject(Object.fromEntries(Object.keys(fields).map(key=>[key,z.string().max(600).optional()]))).optional()])));
 const socialUrl=z.string().trim().max(1800).refine(value=>{
   const url=URL.parse(value);
   return value.startsWith('https://')&&url?.protocol==='https:'&&!url.username&&!url.password&&address(value,'https://www.themoralcoalition.org');
 });
 const socialList=z.array(z.strictObject({label:title.refine(value=>!/[|\r\n]/.test(value)),href:socialUrl})).max(20).refine(links=>new Set(links.map(link=>URL.parse(link.href)?.href)).size===links.length,'Duplicate social URLs');
 export const siteSettingsSchema=z.strictObject({
+  widgetCopy:widgetCopySchema.optional(),
   header:z.string().trim().max(240).optional(),
   footer:z.string().trim().max(240).optional(),
   brand:colour.optional(), surface:colour.optional(), text:colour.optional(),

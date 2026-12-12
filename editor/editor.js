@@ -2301,7 +2301,34 @@ let globalVersion=0,globalRevision=0;
 const globalFields=['header','footer','brand','surface','text','headings','body','radius','spacing','navigation','logo'];
 
 const fonts=['gloock','instrument-sans','system-ui'];
-let readRegion={},readTypography;
+let readRegion={},readTypography,readWidgetCopy;
+const widgetCopyDefaults={
+  contact:{heading:'Contact us',firstName:'First name',lastName:'Last name',email:'Email',inquiry:'Inquiry type',general:'General inquiry',volunteer:'Volunteering',partnership:'Partnership',other:'Other',message:'Write a message',submit:'Submit'},
+  application:{legend:'Application details',email:'Email',firstName:'First name',lastName:'Last name',birthday:'Birthday',ageHint:'You must be at least 13 years old to apply.',countryCode:'Country code',chooseCountry:'Choose country code',searchCountries:'Search countries',phone:'Phone (Optional)',address:'Address (Optional)',newsletter:'I’d like to receive the TMC newsletter.',reason:'Why do you wish to become a member of The Moral Coalition?',reasonPlaceholder:'Add answer here',acceptIntro:'I accept the ',terms:'Terms & Conditions',acceptMiddle:' (including media use, for which I may withdraw consent) and acknowledge the ',privacy:'Privacy Policy',acceptEnd:'.',minor:' I confirm I have the parental or guardian permission described in the Terms.',privacyNote:'If approved, you’ll create your membership password in the TMC Portal. Your name and account number will appear on the portal’s public sign-in list.',previewNote:'Preview form. Use sample information. A confirmation email will not be sent.',submit:'Submit application',underageError:'Applicants must be at least 13.',phoneError:'Enter a valid phone number including the country code.',countryError:'Country codes could not load. Close and retry or enter a phone number starting with +.'},
+  faq:{region:'Common questions',categories:'Question categories',questionSuffix:' questions'},
+  galleries:{previous:'Previous photo',next:'Next photo',viewPrefix:'View ',footerIntro:'And many more to come! ',footerLink:'View upcoming and past events.',pressLabel:'Media/Press contact: '},
+  videos:{playPrefix:'Play '},
+  events:{close:'Close event details',view:'View event and share'},
+  feedback:{captchaLoading:'The security check is loading. Try again in a moment.',captchaUnavailable:'The security check is unavailable. Reload the page to try again.',captchaIncomplete:'Complete the security check before submitting.',submitting:'Submitting…',previewSuccess:'Your sample submission was saved in the preview.',applicationSuccess:'Check your email to verify your application.',contactSuccess:'Your message was received.',submitError:'Could not submit the form.'}
+};
+function widgetCopyEditor(overrides={}){
+  const root=$('global-widget-copy');root.replaceChildren();const groups=[];
+  for(const [group,fields] of Object.entries(widgetCopyDefaults)){
+    const details=document.createElement('details');details.className='fields';
+    const summary=document.createElement('summary');summary.textContent={contact:'Contact form',application:'Membership application',faq:'FAQ labels',galleries:'Event gallery labels',videos:'Video labels',events:'Event dialog labels',feedback:'Form feedback and security messages'}[group];
+    details.append(summary);root.append(details);const inputs=[];
+    for(const [key,original] of Object.entries(fields)){
+      const label=key.replace(/([A-Z])/g,' $1').replace(/^./,char=>char.toUpperCase());
+      const input=control(details,label,overrides[group]?.[key]??original,{length:600});
+      inputs.push([key,input,original]);
+    }
+    groups.push([group,inputs]);
+  }
+  return ()=>{const copy={};for(const [group,fields] of groups){
+    const changes={};for(const [key,input,original] of fields)if(input.value!==original)changes[key]=input.value;
+    if(Object.keys(changes).length)copy[group]=changes;
+  }return Object.keys(copy).length?copy:undefined;};
+}
 function regionEditor(position,saved){
   const parent=$(position+'-layout');parent.replaceChildren();
   const blockTypes=[['Logo','logo'],['Navigation','menu'],['Social links','socials'],['Text','text'],['Link or button','link'],['Image','image']];
@@ -2428,6 +2455,8 @@ function getGlobal(){
     const layout=readRegion[position]?.();
     if(layout)settings[position+'Layout']=layout;
   }
+  const widgetCopy=readWidgetCopy?.();
+  if(widgetCopy)settings.widgetCopy=widgetCopy;
   const typography=readTypography?.();
   if(typography)settings.typography=typography;
   return settings;
@@ -2439,6 +2468,7 @@ function setGlobal(settings){
   $('global-sticky').checked=Boolean(settings.stickyHeader);
   for(const position of ['header','footer'])readRegion[position]=regionEditor(position,settings[position+'Layout']);
   readTypography=typographyEditor(settings.typography);
+  readWidgetCopy=widgetCopyEditor(settings.widgetCopy);
   for(const name of globalFields){
     const input=$('global-'+name),property=settings[name];
     input.value=name==='navigation'?(property??[]).flatMap(entry=>[entry.label+' | '+entry.href,
