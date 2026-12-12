@@ -7,7 +7,7 @@ import { structuredData } from './seo.mjs';
 import { applySiteSettings } from './site-settings.mjs';
 import { analyticsPath } from './analytics.mjs';
 import { emptyDocument } from './document.mjs';
-import {blockMarkup,canvasCopyEntries} from '../editor/components.js';
+import {blockMarkup,canvasCopyEntries,textWidthRules} from '../editor/components.js';
 import {sharing} from './public-discovery.mjs';
 import {fontAlias,fontFace,fontPath} from './fonts.mjs';
 import {cloneImported,namespaceAnchors} from './imported-sections.mjs';
@@ -34,7 +34,7 @@ for(const key of new Set([...sources.keys()].map(key=>layoutKeys.get(key??'home'
 for(const name of ['site.css','site.js','blocks.css','blocks.js','analytics.js','footer.css'])assetVersions.set('/'+name,createHash('sha256').update(readFileSync(new URL('../public/'+name,import.meta.url))).digest('hex').slice(0,16));
 const versioned=(path,base='')=>base+path+(!base&&assetVersions.has(path)?'?v='+assetVersions.get(path):'');
 const sharedFooter = load(sources.get('home'))('footer').toString();
-const componentSelector = 'main section, main h1, main h2, main h3, main h4, main p, main img, main video, main a, main [data-testid="internal-container-content"]';
+const componentSelector = 'main section, main h1, main h2, main h3, main h4, main p, main img, main video, main a, main [data-testid="internal-container-content"], main .category-header, main .category-header + .wix-presets-wrapper > .repeater';
 
 function identify($) {
   const registry = new Map();
@@ -50,7 +50,7 @@ function identify($) {
     const text = $element.text().trim();
     if (['h1','h2','h3','h4','p','a'].includes(element.name) && text.length === 0 && !element.attribs.href) return;
     const label = element.name === 'section' ? $element.find('h1,h2,h3').first().text().trim() || 'Section' :
-      element.name === 'img' ? element.attribs.alt || 'Image' : element.name === 'div' ? 'Layout group' :
+      element.name === 'img' ? element.attribs.alt || 'Image' : $element.is('.category-header') ? 'Category header' : $element.is('.category-header + .wix-presets-wrapper > .repeater') ? 'Blog posts' : element.name === 'div' ? 'Layout group' :
       text || element.name;
     if (element.name === 'section' && $element.parent().is('main')) $element.attr('data-page-section', id);
     $element.attr('data-component', id);
@@ -137,7 +137,8 @@ function renderAppearance(styles, id, level, rules) {
     return [cssName(name) + ':' + value + ' !important'];
   });
   if (!properties.length) return;
-  const rule = '[data-component="' + id + '"]{' + properties.join(';') + '}';
+  const selector = '[data-component="' + id + '"]';
+  const rule = selector+'{'+properties.join(';')+'}'+(styles.width!==undefined?textWidthRules(selector,styles.width):'');
   rules.push(level === 0 ? rule : '@media ' + panels[level] + '{' + rule + '}');
 }
 

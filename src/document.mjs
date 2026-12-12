@@ -11,7 +11,7 @@ const color = z.string().regex(/^#[a-f0-9]{6}$/i);
 const look = z.strictObject({
   width: length.optional(), minWidth: length.optional(), maxWidth: length.optional(),
   height: length.optional(), minHeight: length.optional(), maxHeight: length.optional(),
-  padding: bounded.optional(), margin: bounded.optional(), gap: bounded.optional(),
+  padding: bounded.optional(), margin: bounded.optional(), marginTop: bounded.optional(), gap: bounded.optional(),
   color: color.optional(), backgroundColor: color.optional(), fontSize: bounded.optional(),
   borderRadius: bounded.optional(), textAlign: z.enum(['start', 'center', 'end']).optional(),
   fontWeight: z.enum(['400', '500', '600', '700']).optional(),

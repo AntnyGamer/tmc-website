@@ -130,8 +130,16 @@ export function teamMarkup(items, image, trackId = 'team-pages', labels = {}) {
     '<p class="team-counter" role="status" aria-live="polite" data-counter>1 / ' + count + '</p>' : '') + '</div></div>';
 }
 
-// Shared text addresses: use stable component/element anchors and the original
-// wording so changing a widget's data never applies an old edit to new content.
+// Imported rich-text wrappers constrain their child even when the child has a width.
+export const textWidthWrapper='[data-testid="richTextElement"]';
+export function textWidthRules(selector,value){
+  if(typeof value!=='string'||!/^(?:auto|0|(?:[0-9]|[1-9][0-9]{1,3})(?:px|%))$/.test(value))return '';
+  const parent=textWidthWrapper+':has(>'+selector+':only-child)';
+  return parent+'{width:'+value+'!important;max-width:100%!important}'+parent+'>'+selector+
+    '{width:100%!important;max-width:100%}'+
+    '.category-header-content:has(>'+selector+'){width:100%!important}';
+}
+// Shared text addresses use the original wording so a changed widget never receives an unrelated edit.
 export function canvasCopyKey(path,source){
   const value=path+'|'+source;
   let a=2166136261,b=5381;
