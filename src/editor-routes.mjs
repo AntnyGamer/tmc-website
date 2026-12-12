@@ -81,7 +81,7 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
     if(store.redirect(page.path))throw Object.assign(Error('A manual redirect uses that address.'),{status:409});
   }
   const valid = (page, doc) => {
-    if(doc.teamMembers && page.id!==teamPageId)throw bad('Edit team members on the Our Team page.');
+    if((doc.teamMembers||doc.teamLabels) && page.id!==teamPageId)throw bad('Edit team members on the Our Team page.');
     if(doc.teamMembers?.some(member=>!library.isImage(member.photo)))throw bad('Choose an available portrait for each team member.');
     if (doc.page?.article?.cover && !library.isImage(doc.page.article.cover)) throw bad('Select an available cover image.');
     try { buildPage(page, { document: doc, strict:true,library }); }
@@ -258,7 +258,7 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
     created.seo={...created.seo};
     delete created.seo.title;
     delete created.aliases;
-    delete created.teamMembers;
+    delete created.teamMembers;delete created.teamLabels;
     delete created.publishedDate;
     const page=findPage(id,created);
     validateAddress(id,page);
@@ -338,7 +338,8 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
     const {source,component}=parse(z.strictObject({source:z.string(),component:z.string()}),req.query);
     const page=findPage('/');
     try{
-      res.json(importPreview(page,source,component,{library,teamMembers:store.draft(teamPageId).document?.teamMembers,canvasBase:req.portal?'/api/website/assets':'',mode:'preview',
+      const teamDocument=store.draft(teamPageId).document;
+      res.json(importPreview(page,source,component,{library,teamMembers:teamDocument?.teamMembers,teamLabels:teamDocument?.teamLabels,canvasBase:req.portal?'/api/website/assets':'',mode:'preview',
         ...(source==='events'?pageEvents(await getEvents()):{})}));
     }catch(error){throw bad(error.message);}
   });
@@ -348,10 +349,12 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
     const events = page.path === '/events' || document?.sections.some(section=>section.imported?.source==='events') ?
       pageEvents(await getEvents()) : {};
     res.set('Content-Security-Policy', "default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'self'; form-action 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://portal.themoralcoalition.org; media-src 'self'; frame-src https://www.youtube-nocookie.com");
+    const teamDocument=page.id===teamPageId?document:store.draft(teamPageId).document;
+    const published=store.published().documents;
     res.type('html').send(buildPage(page, {
       document, canvas: true, interactive: req.query.interactive === 'true',
-      teamMembers:page.id===teamPageId?document?.teamMembers:store.draft(teamPageId).document?.teamMembers,
-      catalogue:pageCatalogue(seed,store.published().documents),siteSettings:store.draft(siteSettingsId).document??store.published().documents[siteSettingsId],library,canvasBase: req.portal ? '/api/website/assets' : '', noindex: true, mode: 'preview', ...events
+      teamMembers:teamDocument?.teamMembers,teamLabels:teamDocument?.teamLabels,
+      catalogue:pageCatalogue(seed,published),siteSettings:store.draft(siteSettingsId).document??published[siteSettingsId],library,canvasBase: req.portal ? '/api/website/assets' : '', noindex: true, mode: 'preview', ...events
     }));
   });
   router.use((_req, res) => res.sendStatus(404));

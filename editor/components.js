@@ -1,74 +1,95 @@
 // Render the structured blocks in both the editor canvas and the published page.
-const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const entities={'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'};
+const escape=value=>String(value??'').replace(/[&<>"']/g,c=>entities[c]);
 const html=(parts,...values)=>parts.reduce((out,part,index)=>out+part+(index<values.length?escape(values[index]):''),'');
-export const galleryDefaults={mode:'grid',viewer:'link',gap:12,ratio:'4 / 3',interval:0};
+export const galleryDefaults={mode:'grid',viewer:'link',gap:12,ratio:'4 / 3',interval:0,
+  previousLabel:'Previous slide',nextLabel:'Next slide',pauseLabel:'Pause slideshow',playLabel:'Play slideshow',
+  galleryLabel:'Photo gallery',carouselLabel:'Photo carousel',photoLabel:'Open photo'};
+export const formDefaults={submitLabel:'Submit',requiredLabel:' (required)',unavailableText:'This form is temporarily unavailable.',
+  progressText:'Submitting\u2026',securityError:'The security check could not complete. Try again.',
+  challengePrompt:'Complete the security check and submit again.',errorText:''};
+export const newsletterDefaults={title:'The Moral Coalition newsletter',formLabel:'Newsletter signup',emailLabel:'Email address',emailPlaceholder:'',
+  consent:'I agree to receive The Moral Coalition\u2019s newsletter by email. I can unsubscribe at any time.',
+  privacyLabel:'Privacy Policy',privacyHref:'/privacy-policy',button:'Subscribe',unavailable:'Newsletter signup is temporarily unavailable.',
+  progressText:formDefaults.progressText,securityError:formDefaults.securityError,challengePrompt:formDefaults.challengePrompt,
+  errorText:'',successText:''};
 const validLink=value=>typeof value==='string'&&!/[\s\\]/.test(value)&&!value.startsWith('//')&&
   ['https:','mailto:','tel:'].includes(URL.parse(value,'https://www.themoralcoalition.org')?.protocol)?value:null;
 
 function gallery(block,image,asset){
-  const {mode,viewer,gap,ratio,interval}=block.display??galleryDefaults;
+  const {mode,viewer,gap,ratio,interval,previousLabel,nextLabel,pauseLabel,playLabel,galleryLabel,carouselLabel,photoLabel}={...galleryDefaults,...block.display};
   const carousel=mode==='carousel';
   const photos=block.images.map(({src,alt},index)=>{
     const picture=image(src,alt,ratio);
-    const label=alt?'Open photo: '+alt:'Open photo '+(index+1);
+    const label=alt?photoLabel+': '+alt:photoLabel+' '+(index+1);
     const item=viewer==='none'?picture:html`<a href="${asset(src)}" target="_blank" rel="noopener" aria-label="${label}"`+
       (viewer==='lightbox'?' data-gallery-photo="true"':'')+'>'+picture+'</a>';
     return '<li>'+item+'</li>';
   }).join('');
   const nav=carousel&&block.images.length>1?html`<div class="managed-controls">
-    <button type="button" data-slide-by="-1" aria-label="Previous slide">‹</button>
+    <button type="button" data-slide-by="-1" aria-label="${previousLabel}">‹</button>
     <p aria-live="polite" data-slide-status>1 / ${block.images.length}</p>
-    <button type="button" data-slide-by="1" aria-label="Next slide">›</button>
-    `+(interval?'<button type="button" data-autoplay aria-pressed="true">Pause slideshow</button>':'')+'</div>':'';
-  return html`<div role="group" aria-label="${carousel?'Photo carousel':'Photo gallery'}"
+    <button type="button" data-slide-by="1" aria-label="${nextLabel}">›</button>
+    `+(interval?html`<button type="button" data-autoplay aria-pressed="true" data-pause-label="${pauseLabel}" data-play-label="${playLabel}">${pauseLabel}</button>`:'')+'</div>':'';
+  return html`<div role="group" aria-label="${carousel?carouselLabel:galleryLabel}"
     data-gallery data-managed-gallery="${carousel?'carousel':'grid'}" data-interval="${interval}"
     style="--gallery-gap:${gap}px"><ul role="list" class="managed-photos">`+photos+'</ul>'+nav+'</div>';
 }
 function popup(block){
-  const {title,text,button,trigger,threshold,action}=block.config;
+  const {title,text,button,trigger,threshold,action,closeLabel='Close dialog'}=block.config;
   const href=validLink(action?.href);
   return html`<div data-popup-block data-popup-trigger="${trigger}" data-popup-threshold="${threshold}">
     <button type="button" class="button site-action" data-popup-open aria-haspopup="dialog" aria-controls="popup-${block.id}">${button}</button>
     <dialog class="managed-popup" id="popup-${block.id}" aria-labelledby="popup-title-${block.id}">
-      <form method="dialog"><button type="submit" aria-label="Close dialog" autofocus>×</button></form>
+      <form method="dialog"><button type="submit" aria-label="${closeLabel}" autofocus>×</button></form>
       <h2 id="popup-title-${block.id}">${title}</h2><p>${text}</p>`+
     (href?html`<p><a class="button site-action" href="${href}">${action.label}</a></p>`:'')+'</dialog></div>';
 }
-function fieldMarkup(field) {
+function fieldMarkup(field,requiredLabel) {
   const required=field.required?' required':'';
   const attrib=html` name="${field.id}"`+required;
-  const control=field.type==='textarea'?'<textarea maxlength="5000" rows="4"'+attrib+'></textarea>':
-    field.type==='select'?'<select'+attrib+'><option value="">Choose an option</option>'+
+  const placeholder=field.placeholder?html` placeholder="${field.placeholder}"`:'';
+  const control=field.type==='textarea'?'<textarea maxlength="5000" rows="4"'+attrib+placeholder+'></textarea>':
+    field.type==='select'?'<select'+attrib+'>'+html`<option value="">${field.placeholder||'Choose an option'}</option>`+
       (field.choices??[]).map(choice=>html`<option value="${choice}">${choice}</option>`).join('')+'</select>':
-    html`<input type="${field.type}"`+(field.type==='checkbox'?'':' maxlength="254"')+attrib+'>';
+    html`<input type="${field.type}"`+(field.type==='checkbox'?'':' maxlength="254"')+attrib+(field.type==='checkbox'?'':placeholder)+'>';
   return '<label'+(field.type==='checkbox'?' class="managed-check"':'')+'><span>'+escape(field.label)+
-    (field.required?'<span class="managed-required"> (required)</span>':'')+'</span>'+control+'</label>';
+    (field.required?html`<span class="managed-required">${requiredLabel}</span>`:'')+'</span>'+control+'</label>';
 }
 function form(block,{route,contactKey,preview}){
-  const {title,fields,consent}=block.config;
-  const captcha=contactKey&&!preview?'':(!preview?'<p>This form is temporarily unavailable.</p>':'');
+  const {title,fields,consent,submitLabel,requiredLabel,unavailableText,...feedback}={...formDefaults,...block.config};
+  const captcha=contactKey&&!preview?'':(!preview?html`<p>${unavailableText}</p>`:'');
   return html`<form method="post" action="/submit/custom" data-managed-form="${block.id}" data-page-route="${route}"
-    data-turnstile-key="${preview?'':contactKey??''}" aria-labelledby="form-title-${block.id}" autocomplete="on">
-    <h3 id="form-title-${block.id}">${title}</h3><div class="managed-fields">`+fields.map(fieldMarkup).join('')+
+    data-turnstile-key="${preview?'':contactKey??''}" aria-labelledby="form-title-${block.id}" autocomplete="on"
+    data-progress-text="${feedback.progressText}" data-security-error="${feedback.securityError}"
+    data-challenge-prompt="${feedback.challengePrompt}" data-error-text="${feedback.errorText}">
+    <h3 id="form-title-${block.id}">${title}</h3><div class="managed-fields">`+fields.map(field=>fieldMarkup(field,requiredLabel)).join('')+
     (consent?html`<label class="managed-check">${consent}<input type="checkbox" name="consent" required></label>`:'')+
     '</div><label hidden>Website <input name="website" autocomplete="off" tabindex="-1"></label>'+
     '<div data-form-challenge></div>'+captcha+
-    html`<button class="button site-action" type="submit"`+(!preview&&!contactKey?' disabled':'')+'>Submit</button>'+
+    html`<button class="button site-action" type="submit"`+(!preview&&!contactKey?' disabled':'')+html`>${submitLabel}</button>`+
     '<p data-form-result role="status" tabindex="-1"></p></form>';
 }
 function newsletter(block,{route,contactKey,preview}){
+  const copy={...newsletterDefaults,...block.config};
+  const accessible=copy.title?html` aria-labelledby="newsletter-title-${block.id}"`:html` aria-label="${copy.formLabel}"`;
   return html`<form method="post" action="/submit/newsletter" data-managed-form="${block.id}" data-newsletter-form data-page-route="${route}"
-    data-turnstile-key="${preview?'':contactKey??''}" aria-labelledby="newsletter-title-${block.id}">
-    <h3 id="newsletter-title-${block.id}">The Moral Coalition newsletter</h3>
-    <label>Email address <input name="email" type="email" maxlength="254" autocomplete="email" required></label>
-    <label class="managed-check"><input type="checkbox" name="consent" required> I agree to receive The Moral Coalition’s newsletter by email. I can unsubscribe at any time.</label>
-    <p><a href="/privacy-policy">Privacy Policy</a></p>
+    data-turnstile-key="${preview?'':contactKey??''}"`+accessible+html`
+    data-progress-text="${copy.progressText}" data-security-error="${copy.securityError}"
+    data-challenge-prompt="${copy.challengePrompt}" data-error-text="${copy.errorText}"
+    data-success-text="${copy.successText}">`+
+    (copy.title?html`
+    <h3 id="newsletter-title-${block.id}">${copy.title}</h3>`:'')+html`
+    <label>${copy.emailLabel} <input name="email" type="email" maxlength="254" autocomplete="email" placeholder="${copy.emailPlaceholder}" required></label>
+    <label class="managed-check"><input type="checkbox" name="consent" required> ${copy.consent}</label>
+    <p><a href="${copy.privacyHref}">${copy.privacyLabel}</a></p>
     <label hidden>Website <input name="website" autocomplete="off" tabindex="-1"></label>
     <div data-form-challenge></div>`+
-    (!preview&&!contactKey?'<p>Newsletter signup is temporarily unavailable.</p>':'')+
-    '<button class="button site-action" type="submit"'+(!preview&&!contactKey?' disabled':'')+'>Subscribe</button>'+
+    (!preview&&!contactKey?html`<p>${copy.unavailable}</p>`:'')+
+    html`<button class="button site-action" type="submit"`+(!preview&&!contactKey?' disabled':'')+html`>${copy.button}</button>`+
     '<p data-form-result role="status" tabindex="-1"></p></form>';
 }
+
 export function blockMarkup(block,options){
   if(block.type==='gallery')return gallery(block,options.image,options.asset);
   if(block.type==='popup')return popup(block);
@@ -80,28 +101,82 @@ export function blockMarkup(block,options){
 export const teamPageId = '/our-team';
 export const maxTeamMembers = 100;
 export const teamSlideSize = 4;
+export const teamDefaults={regionLabel:'Key volunteers',previousLabel:'Previous team profiles',nextLabel:'Next team profiles',
+  portraitPrefix:'Portrait of ',slideLabel:'Slide'};
 export const teamPortraitSizes = '(max-width: 1023px) 240px, 180px';
 
 const chevron = direction => '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="' +
   (direction < 0 ? 'M15.5 5 L8.5 12 L15.5 19' : 'M8.5 5 L15.5 12 L8.5 19') + '"/></svg>';
 export const stepButton = (prefix, direction, label, state = '') => '<button type="button" class="' + prefix + (direction < 0 ? 'previous' : 'next') +
-  '" data-step="' + direction + '" aria-label="' + label + '"' + state + '>' + chevron(direction) + '</button>';
+  '" data-step="' + direction + '" aria-label="' + escape(label) + '"' + state + '>' + chevron(direction) + '</button>';
 
-export function teamMarkup(items, image, trackId = 'team-pages') {
+export function teamMarkup(items, image, trackId = 'team-pages', labels = {}) {
   if (!items.length) return '';
+  const copy={...teamDefaults,...labels};
   const panels = [];
   const count = Math.ceil(items.length / teamSlideSize);
   for (let i = 0; i < items.length; i += teamSlideSize) {
     panels.push('<div class="team-page" data-slide data-active="' + (i === 0) + '" aria-hidden="' + (i !== 0) +
-      '" role="group" aria-roledescription="slide" aria-label="Slide ' + (i / teamSlideSize + 1) + ' of ' + count + '">' +
-      items.slice(i, i + teamSlideSize).map(item => '<article class="team-card"><div class="team-portrait">' +
-        image(item.photo, item.altText || 'Portrait of ' + item.title) +
+      '" role="group" aria-roledescription="slide" aria-label="' + escape(copy.slideLabel) + ' ' + (i / teamSlideSize + 1) + ' of ' + count + '">' +
+      items.slice(i, i + teamSlideSize).map(item => '<article class="team-card" data-team-member="' + escape(item._id) + '"><div class="team-portrait">' +
+        image(item.photo, item.altText || copy.portraitPrefix + item.title) +
         '</div><div class="team-details"><p class="team-role">' + escape(item.role) + '</p><h2 class="team-name">' +
         escape(item.title) + '</h2><p class="team-description">' + escape(item.description) + '</p></div></article>').join('') + '</div>');
   }
-  return '<div class="team-root"><div class="team-carousel" data-carousel role="region" aria-label="Key volunteers" aria-roledescription="carousel">' +
+  return '<div class="team-root"><div class="team-carousel" data-carousel role="region" aria-label="' + escape(copy.regionLabel) + '" aria-roledescription="carousel">' +
     '<div class="team-pages" id="' + escape(trackId) + '">' + panels.join('') + '</div>' + (count > 1 ?
-    stepButton('team-', -1, 'Previous team profiles', ' aria-controls="' + escape(trackId) + '"') +
-    stepButton('team-', 1, 'Next team profiles', ' aria-controls="' + escape(trackId) + '"') +
+    stepButton('team-', -1, copy.previousLabel, ' aria-controls="' + escape(trackId) + '"') +
+    stepButton('team-', 1, copy.nextLabel, ' aria-controls="' + escape(trackId) + '"') +
     '<p class="team-counter" role="status" aria-live="polite" data-counter>1 / ' + count + '</p>' : '') + '</div></div>';
+}
+
+// Shared text addresses: use stable component/element anchors and the original
+// wording so changing a widget's data never applies an old edit to new content.
+export function canvasCopyKey(path,source){
+  const value=path+'|'+source;
+  let a=2166136261,b=5381;
+  for(let i=0;i<value.length;i++){const c=value.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b,33)^c;}
+  return (a>>>0).toString(36)+'-'+(b>>>0).toString(36);
+}
+export function canvasCopyEntries(root, adapter, original = null, overrides = null){
+  const {children,tag,attr,text,read,write,setAttr}=adapter;
+  const entries=[];
+  function add(node,parent,path,attribute){
+    const value=attribute?attr(node,attribute):read(node);
+    const source=original?original(node,value):value;
+    if(typeof source!=='string'||!source.trim())return;
+    const key=canvasCopyKey(path,source);
+    if(overrides&&!Object.hasOwn(overrides,key))return;
+    const entry={node,parent,attribute,source,path,key,read:()=>attribute?attr(node,attribute):read(node),
+      write:value=>{
+        if(attribute)return setAttr(node,attribute,value);
+        if(tag(parent)==='option'&&attr(parent,'value')===undefined)setAttr(parent,'value',read(node).replace(/[\t\n\f\r ]+/g,' ').trim());
+        write(node,value);
+      }};
+    entries.push(entry);
+  }
+  function walk(node,path){
+    const name=tag(node);
+    if(!name||attr(node,'data-editor-only')!==undefined||['script','style','noscript','svg','template','iframe'].includes(name))return;
+    const component=attr(node,'data-component'),id=attr(node,'id');
+    if(component)path='component:'+component;
+    else if(id)path='id:'+id;
+    else if(name==='nav'&&attr(node,'aria-label')==='Mobile navigation')path='nav:mobile';
+    // Never rewrite dynamic counters, announcements or hidden antispam fields.
+    if(attr(node,'aria-live')!==undefined||attr(node,'role')==='status'||attr(node,'data-counter')!==undefined||
+      attr(node,'data-slide-status')!==undefined||attr(node,'hidden')!==undefined&&name==='label')return;
+    if(['input','textarea'].includes(name)&&attr(node,'placeholder')!==undefined)add(node,node,path+'@placeholder','placeholder');
+    if(name==='textarea')return;
+    const counts=new Map();
+    for(const child of children(node)){
+      const kind=text(child)?'#text':tag(child);
+      if(!kind)continue;
+      const index=counts.get(kind)??0;counts.set(kind,index+1);
+      const next=path+'/'+kind+':'+index;
+      if(kind==='#text')add(child,node,next);
+      else walk(child,next);
+    }
+  }
+  walk(root,'site');
+  return entries;
 }

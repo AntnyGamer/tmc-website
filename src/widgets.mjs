@@ -16,13 +16,13 @@ function group(rows, property) {
   return [...Map.groupBy(rows, item => item[property]).values()];
 }
 
-function faq(rows) {
+function faq(rows, copy = widgetCopyDefaults.faq) {
   const categories = group(rows.toSorted((a, b) => a.categoryPosition - b.categoryPosition), 'categoryId');
-  return '<section class="faq-root" data-faq aria-label="Common questions"><div class="faq-categories" role="group" aria-label="Question categories">' +
+  return '<section class="faq-root" data-faq aria-label="' + e(copy.region) + '"><div class="faq-categories" role="group" aria-label="' + e(copy.categories) + '">' +
     categories.map(([item], index) => '<button type="button" data-faq-category="' + e(item.categoryId) +
       '" aria-controls="faq-questions-' + index + '" aria-pressed="' + (index === 0) + '">' + e(item.category) + '</button>').join('') +
     '</div>' + categories.map((list, index) => '<div class="faq-questions" id="faq-questions-' + index +
-      '" role="region" aria-label="' + e(list[0].category) + ' questions"' + (index ? ' hidden' : '') + '>' +
+      '" role="region" aria-label="' + e(list[0].category + copy.questionSuffix) + '"' + (index ? ' hidden' : '') + '>' +
       list.map((item, question) => {
         const id = 'faq-answer-' + index + '-' + question;
         return '<div class="faq-question"><h3><button type="button" aria-expanded="' + (question === 0) +
@@ -33,36 +33,36 @@ function faq(rows) {
       }).join('') + '</div>').join('') + '</section>';
 }
 
-function youtubeVideo(item, promo = false) {
+function youtubeVideo(item, promo = false, copy = widgetCopyDefaults.videos) {
   const url = URL.parse(item.videoUrl);
   const id = url?.hostname === 'youtu.be' ? url.pathname.slice(1) :
     url?.searchParams.get('v') ?? url?.pathname.split('/')[2];
   if (!id || !/^[-\w]{11}$/.test(id)) return '';
   const watch = 'https://www.youtube.com/watch?v=' + id;
   return '<article class="video-tile"><div class="video-player"><a class="video-play" data-youtube="' + id +
-    '" data-video-title="' + e(item.title) + '" aria-label="Play ' + e(item.title) + '" href="' + watch + '">' +
+    '" data-video-title="' + e(item.title) + '" aria-label="' + e(copy.playPrefix + item.title) + '" href="' + watch + '">' +
     '<img src="/posters/' + id + '.jpg" alt="" loading="lazy"><span class="video-playIcon" aria-hidden="true">▶</span>' +
     '<span class="video-videoTitle">' + e(item.title) + '</span></a></div>' +
     (promo ? '' : '<h2 class="video-caption"><a href="' + watch + '" target="_blank" rel="noopener noreferrer">' + e(item.title) + '</a></h2>') +
     '</article>';
 }
 
-function team(items, variants) {
-  return teamMarkup(items, (photo, alt) => picture(photo, alt, variants, { sizes: teamPortraitSizes }));
+function team(items, variants, labels) {
+  return teamMarkup(items, (photo, alt) => picture(photo, alt, variants, { sizes: teamPortraitSizes }), 'team-pages', labels);
 }
 
-function galleries(rows, variants) {
+function galleries(rows, variants, copy = widgetCopyDefaults.galleries) {
   const albums = group(rows.filter(photo=>photo.photo).toSorted((a, b) => b.galleryPosition - a.galleryPosition || a.position - b.position), 'gallery');
   return '<div class="album-root"><div class="album-grid">' + albums.map(photos =>
     '<article class="album-album" data-gallery><div class="album-cover">' + photos.map((photo, i) =>
       '<div class="album-slideFrame" data-slide' + (i ? ' hidden' : '') + '><a class="album-photoButton" data-gallery-photo href="' + e(photo.photo) +
-      '" data-caption="' + e(photo.caption) + '" data-description="' + e(photo.description) + '" aria-label="View ' + e(photo.altText || photo.gallery) + '">' +
+      '" data-caption="' + e(photo.caption) + '" data-description="' + e(photo.description) + '" aria-label="' + e(copy.viewPrefix + (photo.altText || photo.gallery)) + '">' +
       picture(photo.photo, photo.altText || photo.gallery, variants, { sizes: '(max-width: 600px) 90vw, (max-width: 900px) 45vw, 30vw' }) + '</a></div>').join('') +
-      (photos.length > 1 ? stepButton('album-', -1, 'Previous photo') + stepButton('album-', 1, 'Next photo') : '') +
+      (photos.length > 1 ? stepButton('album-', -1, copy.previous) + stepButton('album-', 1, copy.next) : '') +
       '<span class="album-count" role="status" aria-live="polite" data-counter>1 / ' + photos.length + '</span></div><h2>' +
       e(photos[0].gallery) + '</h2></article>').join('') +
-      '</div><p class="album-footer">And many more to come! <a href="/events">View upcoming and past events.</a></p>' +
-      '<p class="album-press">Media/Press contact: <a href="mailto:themoralcoalition@gmail.com">themoralcoalition@gmail.com</a></p></div>';
+      '</div><p class="album-footer">' + e(copy.footerIntro) + '<a href="/events">' + e(copy.footerLink) + '</a></p>' +
+      '<p class="album-press">' + e(copy.pressLabel) + '<a href="mailto:themoralcoalition@gmail.com">themoralcoalition@gmail.com</a></p></div>';
 }
 
 const inputs = (label, options) => '<label>' + e(label) + '<input ' + options + '></label>';
@@ -106,12 +106,12 @@ function application(mode, portal) {
     '<span>I accept the <a href="/terms-conditions" target="_blank" rel="noopener noreferrer">Terms &amp; Conditions</a> (including media use, for which I may withdraw consent) and acknowledge the <a href="/privacy-policy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.' +
     '<span data-minor hidden> I confirm I have the parental or guardian permission described in the Terms.</span></span></label></fieldset>' +
     '<p class="signup-privacyNote">If approved, you’ll create your membership password in the TMC Portal. Your name and account number will appear on the portal’s public sign-in list.</p>' +
-    (mode === 'preview' ? '<div class="signup-captcha"><p class="signup-privacyNote">Preview form. Use sample information. A confirmation email will not be sent.</p></div>' : '<div class="signup-captcha" data-captcha></div>') +
+    (mode === 'preview' ? '<div class="signup-captcha"><p class="signup-privacyNote" data-editor-only>Preview form. Use sample information. A confirmation email will not be sent.</p></div>' : '<div class="signup-captcha" data-captcha></div>') +
     '<button type="submit" class="signup-submit">Submit application</button>' +
     formValidation('application-validation-error') + '<p class="form-status" role="status" tabindex="-1" data-form-status></p></form>';
 }
 
-export function eventCards(rows, past = false) {
+export function eventCards(rows, past = false, copy = widgetCopyDefaults.events) {
   return rows.map((item, index) => {
     const start = new Date(item.start);
     const date = dateFormatter(past ? { month:'long', day:'numeric', year:'numeric' } :
@@ -143,30 +143,95 @@ export function eventCards(rows, past = false) {
       details:description, location:item.location || '' });
     $('.comp-mx25f21g').attr('href', 'https://calendar.google.com/calendar/render?' + calendar);
     return $.html() + '<dialog class="event-details" id="' + id + '" aria-label="' + e(item.title) + '">' +
-      '<form method="dialog"><button aria-label="Close event details">×</button></form><h2>' + e(item.title) + '</h2>' +
+      '<form method="dialog"><button aria-label="' + e(copy.close) + '">×</button></form><h2>' + e(item.title) + '</h2>' +
       '<p class="event-meta">' + e([date,item.location].filter(Boolean).join(' • ')) + '</p><p class="event-description">' +
-      e(description) + '</p><p><a href="/events/'+e(item.id)+'">View event and share</a></p></dialog>';
+      e(description) + '</p><p><a href="/events/'+e(item.id)+'">' + e(copy.view) + '</a></p></dialog>';
   }).join('');
 }
 
-function upcomingEvents(rows) {
+function upcomingEvents(rows, copy = widgetCopyDefaults.events) {
   const $ = load(upcomingLayout, {}, false);
   const list = $('ul');
-  const cards = load(eventCards(rows), {}, false);
+  const cards = load(eventCards(rows, false, copy), {}, false);
   list.append(cards('li').toArray().map(card=>cards.html(card)).join(''));
   return $.html() + cards('dialog').toArray().map(dialog=>cards.html(dialog)).join('');
 }
 
-export function renderSlot(slot, { cms, variants, mode, portal, upcoming, past, contactKey, teamMembers }) {
+// Override visible copy without changing field names, option values or form behavior.
+export const widgetCopyDefaults = {
+  contact: {heading:'Contact us',firstName:'First name',lastName:'Last name',email:'Email',inquiry:'Inquiry type',general:'General inquiry',volunteer:'Volunteering',partnership:'Partnership',other:'Other',message:'Write a message',submit:'Submit'},
+  application: {legend:'Application details',email:'Email',firstName:'First name',lastName:'Last name',birthday:'Birthday',ageHint:'You must be at least 13 years old to apply.',countryCode:'Country code',chooseCountry:'Choose country code',searchCountries:'Search countries',phone:'Phone (Optional)',address:'Address (Optional)',newsletter:'I’d like to receive the TMC newsletter.',reason:'Why do you wish to become a member of The Moral Coalition?',reasonPlaceholder:'Add answer here',acceptIntro:'I accept the ',terms:'Terms & Conditions',acceptMiddle:' (including media use, for which I may withdraw consent) and acknowledge the ',privacy:'Privacy Policy',acceptEnd:'.',minor:' I confirm I have the parental or guardian permission described in the Terms.',privacyNote:'If approved, you’ll create your membership password in the TMC Portal. Your name and account number will appear on the portal’s public sign-in list.',previewNote:'Preview form. Use sample information. A confirmation email will not be sent.',submit:'Submit application',underageError:'Applicants must be at least 13.',phoneError:'Enter a valid phone number including the country code.',countryError:'Country codes could not load. Close and retry or enter a phone number starting with +.'},
+  faq:{region:'Common questions',categories:'Question categories',questionSuffix:' questions'},
+  galleries:{previous:'Previous photo',next:'Next photo',viewPrefix:'View ',footerIntro:'And many more to come! ',footerLink:'View upcoming and past events.',pressLabel:'Media/Press contact: '},
+  videos:{playPrefix:'Play '},
+  events:{close:'Close event details',view:'View event and share'},
+  feedback:{captchaLoading:'The security check is loading. Try again in a moment.',captchaUnavailable:'The security check is unavailable. Reload the page to try again.',captchaIncomplete:'Complete the security check before submitting.',submitting:'Submitting…',previewSuccess:'Your sample submission was saved in the preview.',applicationSuccess:'Check your email to verify your application.',contactSuccess:'Your message was received.',submitError:'Could not submit the form.'}
+};
+function configureFormMarkup(markup,kind,settings){
+  const custom=settings?.widgetCopy?.[kind];
+  const feedback=settings?.widgetCopy?.feedback;
+  if(!custom&&!feedback)return markup;
+  const $=load(markup,{},false);
+  const defaults=widgetCopyDefaults[kind];
+  const setText=(selector,key)=>{
+    if(!Object.hasOwn(custom??{},key))return;
+    const node=$(selector).first().contents().filter((_,node)=>node.type==='text')[0];
+    if(node)node.data=custom[key];
+  };
+  const setLabel=setText;
+  if(kind==='contact'){
+    const fields=['firstName','lastName','email','inquiry','message'];
+    setText('.contact-shell h3','heading');
+    for(const name of fields)setLabel('label:has([name="'+name+'"])',name);
+    for(const [key,value] of [['general','General inquiry'],['volunteer','Volunteer'],['partnership','Partnership'],['other','Other']]){
+      if(Object.hasOwn(custom??{},key))$('select[name="inquiry"] option').filter((_,node)=>$(node).attr('value')===value||$(node).text()===defaults[key]).each((_,node)=>{const option=$(node);if(node.attribs.value===undefined)option.attr('value',option.text());option.text(custom[key]);});
+    }
+    if(Object.hasOwn(custom??{},'submit'))$('.contact-submit').text(custom.submit);
+  }else{
+    setText('legend','legend');
+    for(const name of ['email','firstName','lastName','birthdate','phone','address','reason']){
+      const key=name==='birthdate'?'birthday':name;
+      setLabel('label:has([name="'+name+'"])',key);
+    }
+    setText('#signup-age-hint','ageHint');setText('.signup-countryLabel','countryCode');
+    for(const [selector,key] of [['.signup-countryPanel','chooseCountry'],['.signup-countryPanel input','searchCountries']]){
+      if(Object.hasOwn(custom??{},key)){
+        if(key==='chooseCountry')$(selector).attr('aria-label',custom[key]);
+        else $(selector).attr({'aria-label':custom[key],placeholder:custom[key]});
+      }
+    }
+    if(Object.hasOwn(custom??{},'reasonPlaceholder'))$('[name="reason"]').attr('placeholder',custom.reasonPlaceholder);
+    setLabel('label:has([name="subscribe"])','newsletter');
+    const agreement=$('.signup-agreement > span').first().contents().filter((_,node)=>node.type==='text').toArray();
+    for(const [i,key] of ['acceptIntro','acceptMiddle','acceptEnd'].entries()){
+      if(Object.hasOwn(custom??{},key)&&agreement[i])agreement[i].data=custom[key];
+    }
+    if(Object.hasOwn(custom??{},'terms'))$('.signup-agreement a[href="/terms-conditions"]').text(custom.terms);
+    if(Object.hasOwn(custom??{},'privacy'))$('.signup-agreement a[href="/privacy-policy"]').text(custom.privacy);
+    setText('[data-minor]','minor');setText('.signup-card > .signup-privacyNote','privacyNote');
+    if(Object.hasOwn(custom??{},'previewNote'))$('.signup-captcha .signup-privacyNote').text(custom.previewNote);
+    if(Object.hasOwn(custom??{},'submit'))$('.signup-submit').text(custom.submit);
+    if(Object.hasOwn(custom??{},'underageError'))$('[data-application]').attr('data-underage-error',custom.underageError);
+    if(Object.hasOwn(custom??{},'phoneError'))$('[data-application]').attr('data-phone-error',custom.phoneError);
+    if(Object.hasOwn(custom??{},'countryError'))$('[data-country-picker]').attr('data-country-error',custom.countryError);
+  }
+  for(const [key,value] of Object.entries(feedback??{})){
+    if(Object.hasOwn(widgetCopyDefaults.feedback,key))$('form, .contact-shell').first().attr('data-copy-'+key.replace(/[A-Z]/g,c=>'-'+c.toLowerCase()),value);
+  }
+  return $.html();
+}
+
+export function renderSlot(slot, { cms, variants, mode, portal, upcoming, past, contactKey, teamMembers, teamLabels, siteSettings }) {
+  const labels = group => ({...widgetCopyDefaults[group],...siteSettings?.widgetCopy?.[group]});
   switch (slot) {
-    case 'contact': return contact(contactKey);
-    case 'application': return application(mode, portal);
-    case 'faq': return faq(cms.TmcFaqQuestions);
-    case 'promo': return '<div class="video-root video-promo" data-featured-video>' + youtubeVideo(cms.TmcFeaturedVideos[0], true) + '</div>';
-    case 'videos': return '<div class="video-root"><div class="video-gallery">' + cms.TmcFeaturedVideos.map(item=>youtubeVideo(item)).join('') + '</div></div>';
-    case 'team': return team(teamMembers ?? cms.TmcTeamMembers, variants);
-    case 'galleries': return galleries(cms.TmcEventPhotos, variants);
-    case 'upcoming': return upcomingEvents(upcoming);
+    case 'contact': return configureFormMarkup(contact(contactKey),'contact',siteSettings);
+    case 'application': return configureFormMarkup(application(mode, portal),'application',siteSettings);
+    case 'faq': return faq(cms.TmcFaqQuestions,labels('faq'));
+    case 'promo': return '<div class="video-root video-promo" data-featured-video>' + youtubeVideo(cms.TmcFeaturedVideos[0], true,labels('videos')) + '</div>';
+    case 'videos': return '<div class="video-root"><div class="video-gallery">' + cms.TmcFeaturedVideos.map(item=>youtubeVideo(item,false,labels('videos'))).join('') + '</div></div>';
+    case 'team': return team(teamMembers ?? cms.TmcTeamMembers, variants, teamLabels);
+    case 'galleries': return galleries(cms.TmcEventPhotos, variants,labels('galleries'));
+    case 'upcoming': return upcomingEvents(upcoming,labels('events'));
     default: throw Error('Unknown site widget: ' + slot);
   }
 }

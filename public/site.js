@@ -329,6 +329,7 @@ function turnstileScript() {
   return captchaScript;
 }
 for (const app of document.querySelectorAll('form[data-application]')) {
+  const applicationCopy=(key,original)=>app.dataset[key]??original;
   const birthday = app.elements.birthdate;
   const minor = app.querySelector('[data-minor]');
   birthday.max = now;
@@ -337,7 +338,7 @@ for (const app of document.querySelectorAll('form[data-application]')) {
     const required = age !== null && age >= 13 && age < 18;
     if (required !== !minor.hidden) app.elements.acceptTerms.checked = false;
     minor.hidden = !required;
-    birthday.setCustomValidity(age !== null && age < 13 ? 'Applicants must be at least 13.' : '');
+    birthday.setCustomValidity(age !== null && age < 13 ? applicationCopy('underageError','Applicants must be at least 13.') : '');
   });
   const picker = app.querySelector('[data-country-picker]');
   const trigger = picker.querySelector('button');
@@ -382,7 +383,7 @@ for (const app of document.querySelectorAll('form[data-application]')) {
           app.elements.phoneCountry.value = code;
           trigger.firstElementChild.src = flag || '/apply/us.svg';
           trigger.children[1].textContent = prefix.textContent;
-          trigger.setAttribute('aria-label', 'Country code: ' + name + ' ' + prefix.textContent);
+          trigger.setAttribute('aria-label', (picker.querySelector('.signup-countryLabel')?.textContent || 'Country code') + ': ' + name + ' ' + prefix.textContent);
           closeCountryPicker();
           trigger.focus();
         });
@@ -390,7 +391,7 @@ for (const app of document.querySelectorAll('form[data-application]')) {
       }
     }).catch(() => {
       download = undefined;
-      options.textContent = 'Country codes could not load. Close and retry or enter a phone number starting with +.';
+      options.textContent = picker.dataset.countryError || 'Country codes could not load. Close and retry or enter a phone number starting with +.';
     });
     await download;
     filterCountries();
@@ -421,7 +422,7 @@ for (const app of document.querySelectorAll('form[data-application]')) {
     app.elements.phoneCountry.value = 'US';
     trigger.firstElementChild.src = '/apply/us.svg';
     trigger.children[1].textContent = '+1';
-    trigger.setAttribute('aria-label', 'Country code: United States +1');
+    trigger.setAttribute('aria-label', (picker.querySelector('.signup-countryLabel')?.textContent || 'Country code') + ': United States +1');
   });
 }
 
@@ -435,10 +436,11 @@ async function membershipCaptchaKey(form) {
   return config.siteKey;
 }
 
+const formCopy = (form,key) => form.dataset[key] || form.querySelector('.contact-shell')?.dataset[key];
 function prepareCaptcha(form, challenge, application, status) {
-  const initial = 'The security check is loading. Try again in a moment.';
-  const failed = 'The security check is unavailable. Reload the page to try again.';
-  const incomplete = 'Complete the security check before submitting.';
+  const initial = formCopy(form,'copyCaptchaLoading') || 'The security check is loading. Try again in a moment.';
+  const failed = formCopy(form,'copyCaptchaUnavailable') || 'The security check is unavailable. Reload the page to try again.';
+  const incomplete = formCopy(form,'copyCaptchaIncomplete') || 'Complete the security check before submitting.';
   const state = { token: '', widget: null, message: initial };
   const setMessage = message => {
     if (status.textContent === state.message || (message === failed && !status.textContent)) status.textContent = message;
@@ -515,19 +517,20 @@ for (const form of document.querySelectorAll('form[data-contact], form[data-appl
     const fields = Object.fromEntries(new FormData(form));
     if (application) {
       const referral = new URLSearchParams(location.search).get('ref')?.trim().toUpperCase();
+      const phoneError=form.dataset.phoneError || 'Enter a valid phone number including the country code.';
       fields.phone = fields.phone.trim();
       if (fields.phone) {
         const parsed = globalThis.libphonenumber?.parsePhoneNumberFromString(fields.phone,
           {defaultCountry:fields.phoneCountry,extract:false});
         if (globalThis.libphonenumber && (!parsed?.country || !parsed.isValid() || parsed.ext)) {
-          showValidation(form.elements.phone, 'Enter a valid phone number including the country code.');
+          showValidation(form.elements.phone, phoneError);
           return;
         }
         fields.phone = parsed?.number ?? fields.phone.replace(/[\s().-]/g, '');
       }
       delete fields.phoneCountry;
       if (fields.phone && !/^\+[1-9]\d{6,14}$/.test(fields.phone)) {
-        showValidation(form.elements.phone, 'Enter a valid phone number including the country code.');
+        showValidation(form.elements.phone, phoneError);
         return;
       }
       fields.acceptTerms = conditions;
@@ -547,7 +550,7 @@ for (const form of document.querySelectorAll('form[data-contact], form[data-appl
     if (!application || preview) fields.key = key ??= crypto.randomUUID();
     active = true;
     button.disabled = true;
-    status.textContent = 'Submitting…';
+    status.textContent = formCopy(form,'copySubmitting') || 'Submitting…';
     try {
       const endpoint = application ? (preview ? '/submit/application' : form.dataset.portal + '/api/public/membership-application') : '/submit/contact';
       const result=await request(endpoint, fields);
@@ -555,10 +558,10 @@ for (const form of document.querySelectorAll('form[data-contact], form[data-appl
       form.reset();
       form.querySelector('[data-minor]')?.setAttribute('hidden', '');
       key = undefined;
-      status.textContent = preview ? 'Your sample submission was saved in the preview.' :
-        application ? 'Check your email to verify your application.' : 'Your message was received.';
+      status.textContent = preview ? (formCopy(form,'copyPreviewSuccess') || 'Your sample submission was saved in the preview.') :
+        application ? (formCopy(form,'copyApplicationSuccess') || 'Check your email to verify your application.') : (formCopy(form,'copyContactSuccess') || 'Your message was received.');
     } catch (error) {
-      status.textContent = error.message || 'Could not submit the form.';
+      status.textContent = error.message || formCopy(form,'copySubmitError') || 'Could not submit the form.';
     } finally {
       active = false;
       button.disabled = false;

@@ -2,12 +2,12 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { load } from 'cheerio';
 import { address, escape as e, homeHero, json, picture } from './html.mjs';
-import { eventCards, renderSlot } from './widgets.mjs';
+import { eventCards, renderSlot, widgetCopyDefaults } from './widgets.mjs';
 import { structuredData } from './seo.mjs';
 import { applySiteSettings } from './site-settings.mjs';
 import { analyticsPath } from './analytics.mjs';
 import { emptyDocument } from './document.mjs';
-import {blockMarkup} from '../editor/components.js';
+import {blockMarkup,canvasCopyEntries} from '../editor/components.js';
 import {sharing} from './public-discovery.mjs';
 import {fontAlias,fontFace,fontPath} from './fonts.mjs';
 import {cloneImported,namespaceAnchors} from './imported-sections.mjs';
@@ -157,13 +157,16 @@ function applyChanges($,doc,registry,{strict,library,variants,canvas,canvasBase}
   const lookup = new Map(order.map(element => [$(element).attr('data-page-section'), element]));
   const rules = [], fonts=new Set();
   let enhanced=false;
+  const changes=Object.entries(doc.changes).flatMap(([id,change])=>{
+    const item=registry.get(id);
+    if(!item){
+      if(strict)throw Error('Unknown component: '+id);
+      return [];
+    }
+    return [{id,change,item}];
+  });
   for (let level = 0; level < sizes.length; level++) {
-    for (const [id, change] of Object.entries(doc.changes)) {
-      const item = registry.get(id);
-      if (!item) {
-        if (strict) throw Error('Unknown component: ' + id);
-        continue;
-      }
+    for (const {id,change,item} of changes) {
       const { element } = item;
       if (level === 0) {
         if (change.removed) element.remove();
@@ -190,8 +193,9 @@ function applyChanges($,doc,registry,{strict,library,variants,canvas,canvasBase}
         if(change.alt!==undefined&&['img','video'].includes(item.tag))element.attr(item.tag==='img'?'alt':'aria-label',change.alt);
       }
       const appearance=change.styles?.[sizes[level]];
-      const font=appearance?.fontFamily;
-      if(fontPath.safeParse(font).success){
+      if(!appearance)continue;
+      const font=appearance.fontFamily;
+      if(typeof font==='string'&&font.startsWith('/uploads/')&&fontPath.safeParse(font).success){
         if(!library?.isFont(font))throw Error('The selected font is unavailable.');
         fonts.add(font);
       }
@@ -290,7 +294,7 @@ export function buildPage(page, options = {}) {
   if (page.path === '/events' && options.past?.length) {
     const existing = new Set($('#comp-mukkyv651 h3').map((_,node) => $(node).text().trim().toLowerCase()).get());
     const past = options.past.filter(item => item.recap?.trim() && !existing.has(item.title.trim().toLowerCase()));
-    $('#comp-mx25f23y ul').first().prepend(eventCards(past, true));
+    $('#comp-mx25f23y ul').first().prepend(eventCards(past, true, {...widgetCopyDefaults.events,...options.siteSettings?.widgetCopy?.events}));
   }
   updateNavigation($,options.catalogue,options.siteSettings);
   $('.tmc-mobile-menu').each((_, element) => {
@@ -305,7 +309,7 @@ export function buildPage(page, options = {}) {
     path:page.path,assetBase:options.canvas?options.canvasBase||'/_manage/assets':''
   });
   updateBlog($,page,options.catalogue);
-  if(page.article&&page.indexable&&document.seo.indexable!==false&&!options.canvas){
+  if(page.article&&page.indexable&&document.seo.indexable!==false){
     const actions=sharing(page.canonical,page.heading,options.siteSettings);
     const original=$('main [aria-label="Social Share"]').first();
     if(original.length)original.replaceWith(actions);
@@ -327,6 +331,15 @@ export function buildPage(page, options = {}) {
       }).append(button.contents()));
     }
   });
+  if(document.canvasCopy&&Object.keys(document.canvasCopy).length){
+    const root=$('#main_MF')[0];
+    if(root)for(const entry of canvasCopyEntries(root,{
+      children:node=>node.children??[],tag:node=>node.name,
+      attr:(node,name)=>node.attribs?.[name],text:node=>node.type==='text',
+      read:node=>node.data,write:(node,value)=>{node.data=value;},
+      setAttr:(node,name,value)=>{node.attribs[name]=value;}
+    },null,document.canvasCopy))entry.write(document.canvasCopy[entry.key]);
+  }
   const metadata = { ...page.meta };
   if(page.article&&page.managed){
     metadata['article:published_time']=page.article.date;
@@ -408,7 +421,7 @@ export function buildPage(page, options = {}) {
     (imports.enhanced||effects||options.canvas?'<script src="'+versioned('/blocks.js',canvasBase)+'" defer></script>':'');
   const style=styles||customDesign||imports.css?'<style>'+imports.css+'\n'+styles+'\n'+customDesign+'</style>':'';
   const blockStyles=imports.enhanced||effects||globalLayout||options.canvas?'<link rel="stylesheet" href="'+versioned('/blocks.css',canvasBase)+'">':'';
-  const frameFix = '<div id="SITE_CONTAINER">' + $('#main_MF').prop('outerHTML') + '</div>';
+  const frameFix = '<div id="SITE_CONTAINER">'  + $('#main_MF').prop('outerHTML') + '</div>';
   const head = Object.entries(metadata).map(([name, value]) =>
     '<meta ' + (/^(og|article):/.test(name) ? 'property' : 'name') + '="' + e(name) + '" content="' + e(value) + '">').join('');
   return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +

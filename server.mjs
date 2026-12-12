@@ -110,7 +110,7 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
       (/^\/(?:media|posters|crops|apply)\/[a-zA-Z0-9_.~-]+$/.test(path)&&existsSync(localPath('public'+path)))||
       (/^\/uploads\/[a-zA-Z0-9_.~-]+$/.test(path)&&Boolean(library.record(path.slice(9)))),
     render:(page,documents)=>buildPage(page,{document:documents[page.id],siteSettings:documents[siteSettingsId],
-      teamMembers:documents[teamPageId]?.teamMembers,catalogue:published().catalogue,library,mode,portal,contactKey:delivery?.siteKey})
+      teamMembers:documents[teamPageId]?.teamMembers,teamLabels:documents[teamPageId]?.teamLabels,catalogue:published().catalogue,library,mode,portal,contactKey:delivery?.siteKey})
   });
   const newsletterSignup=mode==='production'?async email=>{
     const response=await fetcher('http://127.0.0.1:3000/api/newsletter/website-signup',{
@@ -182,7 +182,7 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     const entries=[];
     for(const page of catalogue.paths.values()){
       if(!page.indexable||documents[page.id]?.seo.indexable===false)continue;
-      const $=load(buildPage({...page,lastmod:''},{document:documents[page.id],siteSettings:documents[siteSettingsId],teamMembers:documents[teamPageId]?.teamMembers,catalogue,library,mode,portal,analytics:false,contactKey:delivery?.siteKey,...(page.id==='/events'||documents[page.id]?.sections.some(section=>section.imported?.source==='events')?sitemapEvents:{})}));
+      const $=load(buildPage({...page,lastmod:''},{document:documents[page.id],siteSettings:documents[siteSettingsId],teamMembers:documents[teamPageId]?.teamMembers,teamLabels:documents[teamPageId]?.teamLabels,catalogue,library,mode,portal,analytics:false,contactKey:delivery?.siteKey,...(page.id==='/events'||documents[page.id]?.sections.some(section=>section.imported?.source==='events')?sitemapEvents:{})}));
       const images=new Set();
       $('main img[src]').each((_,node)=>{const src=$(node).attr('src');if(/^\/(?:media|uploads)\/[a-z0-9_~.-]+\.(?:avif|webp|png|jpe?g|gif|svg)$/i.test(src))images.add(contentOrigin+src);});
       entries.push({url:page.canonical,lastmod:page.lastmod,digest:digest(JSON.stringify([$('title').text(),$('meta[name="description"],meta[property^="og:"],script[type="application/ld+json"]').toArray().map(node=>$(node).toString()),$('main').html(),$('header').html(),$('footer').html()])),images:[...images].slice(0,1000)});
@@ -228,7 +228,7 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
       const cached=cachedPage(cacheKey);
       if(cached!==undefined)return res.type('html').send(cached);
     }
-    const html=buildPage(page,{document:documents[page.id],siteSettings:documents[siteSettingsId],teamMembers:documents[teamPageId]?.teamMembers,catalogue,library,mode,portal,
+    const html=buildPage(page,{document:documents[page.id],siteSettings:documents[siteSettingsId],teamMembers:documents[teamPageId]?.teamMembers,teamLabels:documents[teamPageId]?.teamLabels,catalogue,library,mode,portal,
       analytics:analyticsEnabled&&!noindex,campaigns,contactKey:delivery?.siteKey,noindex:mode==='preview',...events});
     if(!noindex&&store.publicationId()===id){
       if(publicPages.size===16)publicPages.delete(publicPages.keys().next().value);

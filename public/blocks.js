@@ -58,7 +58,7 @@
       function pause(value){
         paused=value;
         if(toggle){
-          toggle.textContent=paused?'Play slideshow':'Pause slideshow';
+          toggle.textContent=paused?(toggle.dataset.playLabel||'Play slideshow'):(toggle.dataset.pauseLabel||'Pause slideshow');
           toggle.setAttribute('aria-pressed',String(!paused));
         }
       }
@@ -131,7 +131,7 @@
           sitekey,action:'custom_form','response-field':false,
           callback:value=>{token=value;status.textContent='';},
           'expired-callback':()=>{token='';},
-          'error-callback':()=>{token='';status.textContent='The security check could not complete. Try again.';}
+          'error-callback':()=>{token='';status.textContent=form.dataset.securityError||'The security check could not complete. Try again.';}
         });
       }catch(error){status.textContent=error.message;}
       finally{mounting=false;}
@@ -141,21 +141,21 @@
     form.addEventListener('submit',async event=>{
       event.preventDefault();
       if(sending)return;
-      if(sitekey&&!token){await mount();status.textContent='Complete the security check and submit again.';status.focus();return;}
+      if(sitekey&&!token){await mount();status.textContent=form.dataset.challengePrompt||'Complete the security check and submit again.';status.focus();return;}
       const values={},consent=form.elements.consent?.checked??false;
       for(const field of form.elements){
         if(!field.name.startsWith('field-'))continue;
         values[field.name]=field.type==='checkbox'?field.checked:field.value;
       }
-      sending=true;button.disabled=true;status.textContent='Submitting…';
+      sending=true;button.disabled=true;status.textContent=form.dataset.progressText||'Submitting…';
       try{
         const response=await fetch(newsletter?'/submit/newsletter':'/submit/custom',{method:'POST',headers:{'Content-Type':'application/json'},
           body:JSON.stringify({key:key??=crypto.randomUUID(),route:form.dataset.pageRoute,id:form.dataset.managedForm,
             ...(newsletter?{email:form.elements.email.value}:{values}),consent,website:form.elements.website.value,captcha:token}),signal:AbortSignal.timeout(12000)});
         const result=await response.json();
         if(!response.ok)throw Error(result.error||'The form could not be submitted.');
-        form.reset();key=undefined;status.textContent=result.message;
-      }catch(error){status.textContent=error.message||'The form could not be submitted.';}
+        form.reset();key=undefined;status.textContent=form.dataset.successText||result.message;
+      }catch(error){status.textContent=form.dataset.errorText||error.message||'The form could not be submitted.';}
       finally{
         sending=false;button.disabled=false;
         if(widget!==undefined){token='';window.turnstile.reset(widget);}
