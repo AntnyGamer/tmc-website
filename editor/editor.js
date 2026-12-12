@@ -627,10 +627,17 @@ function updateTeamCanvas(main) {
     renderedTeams.set(slot,teamKey);
   }
 }
+function canvasDialogVisible(dialog){
+  if(dialog.closest('[hidden]'))return false;
+  for(let parent=dialog.parentElement;parent;parent=parent.parentElement){
+    if(canvasDoc.defaultView.getComputedStyle(parent).display==='none')return false;
+  }
+  return true;
+}
 function updateCanvas() {
   const main = canvasDoc?.querySelector('main');
   if (!main || !state.doc || !baseline) return;
-  const dialogIds=[...main.querySelectorAll('dialog[open][id]')].map(dialog=>dialog.id);
+  const openDialogs=[...main.querySelectorAll('dialog[open][id]')].map(dialog=>({id:dialog.id,modal:dialog.matches(':modal')}));
   const {css:imports,retained}=newElements(main);
   const managedHeading=main.querySelector('[data-page-name]');
   if(managedHeading&&state.doc.page&&managedHeading.textContent!==state.doc.page.title)managedHeading.textContent=state.doc.page.title;
@@ -685,7 +692,15 @@ function updateCanvas() {
     if(managedHeading.textContent!==title)managedHeading.textContent=title;
   }
   refreshCanvasCopy();
-  if(!state.preview)for(const id of dialogIds){const dialog=canvasDoc.getElementById(id);if(dialog&&!dialog.open)dialog.showModal();}
+  if(!state.preview)for(const {id,modal} of openDialogs){
+    const dialog=canvasDoc.getElementById(id);
+    if(!dialog)continue;
+    if(!canvasDialogVisible(dialog)){dialog.close();continue;}
+    if(!dialog.open||modal&&!dialog.matches(':modal')){
+      if(dialog.open)dialog.close();
+      dialog.showModal();
+    }
+  }
   showPageSettings();
   if ($('seo-title') !== document.activeElement) $('seo-title').value = state.doc.seo.title ?? '';
   if ($('seo-description') !== document.activeElement) $('seo-description').value = state.doc.seo.description ?? '';
@@ -2035,7 +2050,7 @@ function configureBlock(){
   blockDialog.showModal();
 }
 $('gallery-config').onclick=$('advanced-block').onclick=configureBlock;
-$('popup-preview').onclick=()=>{const dialog=nodeFor(state.selected)?.querySelector('dialog');if(dialog&&!dialog.open)dialog.showModal();};
+$('popup-preview').onclick=()=>{const dialog=nodeFor(state.selected)?.querySelector('dialog');if(dialog&&!dialog.open&&canvasDialogVisible(dialog))dialog.showModal();};
 $('motion-config').onclick=()=>{
   const id=state.selected, value=state.doc.changes[id]?.motion??{animation:'none',trigger:'scroll',hover:'none',duration:250,delay:0};
   const parent=$('block-config-fields');parent.replaceChildren();
