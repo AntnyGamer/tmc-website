@@ -90,7 +90,15 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
   router.get('/ready', (_req,res)=>res.sendStatus(204));
   router.get('/automation-events',(req,res)=>req.portal&&req.siteActor==='0'?res.json(store.automationSignals()):res.sendStatus(404));
   router.get('/', (_req, res) => res.sendFile('index.html', { root: file('editor/') }));
-  router.get('/editor.js', (_req, res) => res.sendFile('editor.js', { root: file('editor/') }));
+  // Reuse the portal's editor asset route. Only article editors load the writing tools.
+  let articleBundle;
+  router.get('/editor.js', async (req,res)=>{
+    if(!Object.hasOwn(req.query,'article'))return res.sendFile('editor.js',{root:file('editor/')});
+    articleBundle??=import('esbuild').then(({build})=>build({
+      entryPoints:[file('editor/article.js')],bundle:true,format:'esm',minify:true,write:false
+    })).then(result=>result.outputFiles[0].text).catch(error=>{articleBundle=null;throw error;});
+    res.type('js').send(await articleBundle);
+  });
   router.get('/components.js', (_req,res)=>res.sendFile('components.js',{root:file('editor/')}));
   router.get('/editor.css', (_req, res) => res.sendFile('editor.css', { root: file('editor/') }));
   router.get('/sortable.js', (_req, res) => res.sendFile('Sortable.min.js', { root: file('node_modules/sortablejs/') }));

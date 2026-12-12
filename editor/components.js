@@ -1,7 +1,15 @@
 // Render the structured blocks in both the editor canvas and the published page.
 const entities={'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'};
-const escape=value=>String(value??'').replace(/[&<>"']/g,c=>entities[c]);
+export const escape=value=>String(value??'').replace(/[&<>"']/g,c=>entities[c]);
 const html=(parts,...values)=>parts.reduce((out,part,index)=>out+part+(index<values.length?escape(values[index]):''),'');
+export const fontAlias=path=>'tmc-font-'+path.slice(9,-6);
+export const isFont=path=>typeof path==='string'&&/^\/uploads\/[a-f0-9]{64}\.woff2$/.test(path);
+export function safeLink(value){
+  if(typeof value!=='string'||!value||/[\x00-\x20\\]/.test(value)||value.startsWith('//'))return null;
+  const url=URL.parse(value,'https://www.themoralcoalition.org');
+  if(!url||!['https:','mailto:','tel:'].includes(url.protocol)||url.username||url.password)return null;
+  return /^[\/#]/.test(value)?value:url.href;
+}
 // Start a new article with real, editable body content, not a published placeholder.
 export function appendArticleBody(document){
   const id='new-'+crypto.randomUUID(), paragraph='new-'+crypto.randomUUID();

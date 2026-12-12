@@ -133,7 +133,24 @@ test('authenticated page, publication, article and asset lifecycles leave public
   const formattedId='new-'+randomUUID();
   body.blocks.push({id:formattedId,type:'paragraph',text:''});
   fresh.document.changes[formattedId]={richText:[{text:'Bold introduction',marks:['strong']},{text:'\nMore information',href:'/our-mission'}]};
+  const story='new-'+randomUUID();
+  body.blocks.push({id:story,type:'paragraph',text:''});
+  const prose=[
+    {type:'h2',runs:[{text:'Community news'}]},
+    {type:'p',align:'center',lineHeight:1.8,before:8,after:18,runs:[
+      {text:'Join us',fontFamily:'gloock',fontSize:24,marks:['strong','em'],color:'#412753',highlight:'#fffbaa',letterSpacing:0.5,href:'/apply'},
+      {text:' <img src=x>\nSecond line'}]},
+    {type:'ol',runs:[{text:'Meet'}]},{type:'ol',runs:[{text:'Volunteer'}]},
+    {type:'blockquote',runs:[{text:'Thank you.'}]}
+  ];
+  for(const invalid of [{href:'javascript:alert(1)'},{fontFamily:'serif;color:red'},{fontFamily:'/uploads/'+'b'.repeat(64)+'.woff2'},{fontSize:0}]){
+    fresh.document.changes[story]={prose:[{type:'p',runs:[{text:'Unsafe',...invalid}]}]};
+    assert.equal((await post('draft',{path:articleId.id,version:fresh.version,document:fresh.document})).status,400);
+  }
+  fresh.document.changes[story]={prose};
   const savedArticle=await save(articleId.id,fresh,article);
+  assert.deepEqual((await draft(articleId.id)).document.changes[story].prose,prose);
+  assert.equal((await get(articlePath)).status,404);
   const articleVersion=await publish(articleId.id,savedArticle.version,restored.id);
   const published=await html(articlePath);
   assert.equal(published('main h1').text(),article.title);
@@ -144,6 +161,16 @@ test('authenticated page, publication, article and asset lifecycles leave public
   assert.equal(paragraphs.last().find('strong').text(),'Bold introduction');
   assert.equal(paragraphs.last().find('a').attr('href'),'/our-mission');
   assert.equal(paragraphs.last().find('br').length,1);
+  const writing=published('main [data-component="'+story+'"]');
+  assert.equal(writing.children('h2').text(),'Community news');
+  assert.equal(writing.find('a[href="/apply"] strong').text(),'Join us');
+  assert.equal(writing.find('img').length,0);
+  assert.equal(writing.find('br').length,1);
+  assert.equal(writing.children('p').css('text-align'),'center');
+  assert.equal(writing.find('span').css('font-family'),'gloock');
+  assert.equal(writing.find('span').css('font-size'),'24px');
+  assert.deepEqual(writing.find('ol li').map((_,item)=>published(item).text()).get(),['Meet','Volunteer']);
+  assert.equal(writing.children('blockquote').text(),'Thank you.');
   assert.equal(published('main > .site-user-section').last().next().hasClass('tmc-share'),true);
   assert.equal(published('main > .site-user-section').last().children('h2').text(),'');
   assert.equal((await get(cover)).status,200);
