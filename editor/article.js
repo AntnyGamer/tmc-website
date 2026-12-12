@@ -183,22 +183,41 @@ function enter(state,dispatch){
 }
 const activeMarks=state=>state.storedMarks??(state.selection.empty?state.selection.$from.marks():state.selection.$from.nodeAfter?.marks??[]);
 const markValue=(state,name)=>schema.marks[name].isInSet(activeMarks(state))?.attrs.value;
+const mixedOption=()=>{const option=new Option('Mixed','mixed');option.disabled=true;return option;};
 export function createComposer({state,select,locked,write,undo,redo,setStatus,fonts}){
   const bar=$('article-tools'),format=$('article-format'),link=$('article-link');
   const mounted=[];
   let view,wholeArticle=false;
   const all=bar.querySelector('[data-action=all]');
   const sizes=[...Array.from({length:25},(_,i)=>i+8),34,36,40,44,48,56,64,72,96,120,144];
-  $('article-size').replaceChildren(new Option('Auto',''),...sizes.map(size=>new Option(size,size)),new Option('Custom…','custom'));
+  $('article-size').replaceChildren(new Option('Auto',''),mixedOption(),...sizes.map(size=>new Option(size,size)),new Option('Custom…','custom'));
   function updateFonts(){
     const field=$('article-font'),value=field.value;
     const uploaded=fonts();
     uploadedFonts.clear();
     for(const option of uploaded)uploadedFonts.set(fontAlias(option.value),option.value);
-    field.replaceChildren(new Option('Default',''),...Object.entries(articleFonts).map(([key,name])=>new Option(name,key)),...uploaded);
+    field.replaceChildren(new Option('Default',''),mixedOption(),...Object.entries(articleFonts).map(([key,name])=>new Option(name,key)),...uploaded);
     field.value=value;
   }
   const toggles=[...bar.querySelectorAll('[data-action]')].filter(button=>['ol','ul','blockquote',...Object.keys(markTags)].includes(button.dataset.action));
+  function selectionValue(name){
+    const mark=schema.marks[name];
+    let value,seen=false,mixed=false;
+    for(const target of wholeArticle?mounted.map(entry=>entry.view).filter(Boolean):[view]){
+      const {state}=target,{from,to,empty}=state.selection;
+      if(!wholeArticle&&empty)return markValue(state,name)??'';
+      state.doc.nodesBetween(wholeArticle?0:from,wholeArticle?state.doc.content.size:to,node=>{
+        if(mixed)return false;
+        if(node.isInline){
+          const next=mark.isInSet(node.marks)?.attrs.value??'';
+          if(seen&&value!==next)mixed=true;
+          else{value=next;seen=true;}
+        }
+      });
+      if(mixed)return 'mixed';
+    }
+    return value??'';
+  }
   function sync(){
     if(!view)return;
     const state=view.state,attrs=state.selection.$from.parent.attrs;
@@ -209,13 +228,12 @@ export function createComposer({state,select,locked,write,undo,redo,setStatus,fo
       const on=pressed[button.dataset.action];
       if(button.getAttribute('aria-pressed')!==String(on))button.setAttribute('aria-pressed',String(on));
     }
-    const heading=['h2','h3','h4'].includes(attrs.kind);
-    const values={kind:attrs.kind||'p',font:markValue(state,'fontFamily')??(heading?'wix-madefor-display-v2':'instrument-sans'),
-      size:markValue(state,'fontSize')??({h2:28,h3:23,h4:19}[attrs.kind]??16),
+    const values={kind:attrs.kind||'p',font:selectionValue('fontFamily'),
+      size:selectionValue('fontSize'),
       align:attrs.align??'left',color:markValue(state,'color')??'#2d2d3d',highlight:markValue(state,'highlight')??'#fff0a6'};
     for(const [key,value] of Object.entries(values)){
       const field=$('article-'+key);
-      if(key==='size'&&!sizes.includes(value)){
+      if(key==='size'&&typeof value==='number'&&!sizes.includes(value)){
         sizes.push(value);
         field.add(new Option(value,value),field.options.length-1);
       }
@@ -231,6 +249,7 @@ export function createComposer({state,select,locked,write,undo,redo,setStatus,fo
     wholeArticle=active;
     all.setAttribute('aria-pressed',String(active));
     for(const entry of mounted)entry.view?.dom.classList.toggle('article-scope',active);
+    sync();
   }
   function command(fn){
     if(!view)return;
@@ -259,12 +278,15 @@ export function createComposer({state,select,locked,write,undo,redo,setStatus,fo
     const {state}=view,href=markValue(state,'href');
     if(state.selection.empty&&href){
       const {$from}=state.selection;
-      let start=$from.parentOffset,end=start;
+      let start=0,end=0,range;
+      const offset=$from.parentOffset;
       $from.parent.forEach((node,pos)=>{
         if(schema.marks.href.isInSet(node.marks)?.attrs.value!==href)return;
-        if(pos<=end&&pos+node.nodeSize>=start){start=Math.min(start,pos);end=Math.max(end,pos+node.nodeSize);}
+        if(pos!==end)start=pos;
+        end=pos+node.nodeSize;
+        if(start<=offset&&offset<=end)range=[start,end];
       });
-      view.dispatch(state.tr.setSelection(TextSelection.create(state.doc,$from.start()+start,$from.start()+end)));
+      if(range)view.dispatch(state.tr.setSelection(TextSelection.create(state.doc,$from.start()+range[0],$from.start()+range[1])));
     }
     $('article-url').value=href??'';
     $('article-unlink').hidden=!href;
@@ -287,7 +309,7 @@ export function createComposer({state,select,locked,write,undo,redo,setStatus,fo
   function spacing(){
     const {state}=view,a=state.selection.$from.parent.attrs;
     const values={lineHeight:a.lineHeight??(a.kind==='p'?1.7:1.2),letterSpacing:markValue(state,'letterSpacing')??0,
-      before:a.before??0,after:a.after??12,fontSize:$('article-size').value};
+      before:a.before??0,after:a.after??12,fontSize:markValue(state,'fontSize')??({h2:28,h3:23,h4:19}[a.kind]??16)};
     for(const [key,value] of Object.entries(values)){
       const field=format.elements[key];
       field.value=field.dataset.initial=value;
@@ -363,10 +385,10 @@ export function createComposer({state,select,locked,write,undo,redo,setStatus,fo
   };
   bar.onchange=event=>{
     const field=event.target,key=field.dataset.field,value=field.value;
-    if(!view||!key)return;
+    if(!view||!key||value==='mixed')return;
     toggleMore(false);
     if(key==='fontSize'&&field.value==='custom'){
-      field.value=markValue(view.state,'fontSize')??16;
+      field.value=selectionValue('fontSize');
       spacing();
       format.elements.fontSize.select();
       return;
