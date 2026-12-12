@@ -1824,9 +1824,13 @@ function richRuns(root) {
     if(node.style.textDecorationLine.includes('underline'))next.add('u');
     if(node.style.textDecorationLine.includes('line-through'))next.add('s');
     const link=node.matches('a')?safeLink(node.getAttribute('href')):href;
-    if(node.matches('div,p')&&runs.length&&!runs.at(-1).text.endsWith('\n'))add('\n',[],undefined);
+    const block=node.matches('div,p');
+    if(block&&node.previousSibling&&(node.previousSibling.matches?.('div,p')||!runs.at(-1)?.text.endsWith('\n')))add('\n',[],undefined);
+    // Chromium uses a lone BR inside an empty editing block as a caret placeholder.
+    if(block&&node.childNodes.length===1&&node.firstChild.nodeName==='BR')return;
     for(const child of node.childNodes)walk(child,[...next].sort(),link??undefined);
   }
+  if(root.childNodes.length===1&&root.firstChild.nodeName==='BR')return runs;
   for(const child of root.childNodes)walk(child,[],undefined);
   return runs;
 }
