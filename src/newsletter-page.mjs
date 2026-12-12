@@ -19,11 +19,10 @@ export function ensureNewsletterPage(store, seed) {
     ...emptyDocument(),
     page: {title:'Newsletter',slug,visibility:'public',navigation:false,navOrder:100},
     seo: {description:'Subscribe to receive news and updates from The Moral Coalition.'},
-    sections: [{id:'new-newsletter-section',title:'Stay connected with our mission',
+    sections: [{id:'new-newsletter-section',title:'Subscribe to our newsletter',
       blocks:[
-        {id:'new-newsletter-intro',type:'paragraph',text:'Get updates on The Moral Coalition events, community service opportunities, and latest news, delivered to your inbox.'},
-        {id:'new-newsletter-form',type:'newsletter'},
-        {id:'new-newsletter-note',type:'paragraph',text:'Only updates from The Moral Coalition. Unsubscribe whenever you wish.'}
+        {id:'new-newsletter-intro',type:'paragraph',text:'Receive updates on TMC events, volunteer opportunities, and news.'},
+        {id:'new-newsletter-form',type:'newsletter'}
       ]}]
   });
   reservePage(seed,documents,id,pageRecord(seed,id,document));
