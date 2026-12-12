@@ -1,4 +1,4 @@
-import {blockMarkup,formDefaults,galleryDefaults,newsletterDefaults,maxTeamMembers,teamDefaults,teamMarkup,teamPageId,teamSlideSize,canvasCopyEntries,canvasCopyKey,textWidthWrapper,textWidthRules,layoutMarker,orderedSectionComponents,expandedTextAt} from './components.js';
+import {blockMarkup,formDefaults,galleryDefaults,newsletterDefaults,maxTeamMembers,teamDefaults,teamMarkup,teamPageId,teamSlideSize,canvasCopyEntries,canvasCopyKey,textWidthWrapper,textWidthRules,layoutMarker,orderedSectionComponents,expandedTextAt,appendArticleBody} from './components.js';
 
 const $ = id => document.getElementById(id);
 const widths = { desktop: 1440, tablet: 768, mobile: 390 };
@@ -194,7 +194,52 @@ function structuredCopyTarget(entry,block){
   }
   return null;
 }
-function startCopyEdit(entry){
+// Managed article paragraphs can be edited as a whole, including formatted runs.
+function startParagraphEdit(node,event){
+  const id=node.dataset.component;
+  if(!node.children.length){
+    node.normalize();
+    const entry=node.firstChild??node.appendChild(canvasDoc.createTextNode(''));
+    const caret=canvasDoc.caretRangeFromPoint?.(event.clientX,event.clientY);
+    const offset=caret?.startContainer===entry?caret.startOffset:entry.length;
+    startCopyEdit({parent:node,node:entry,read:()=>entry.data},offset);
+    return;
+  }
+  // Only managed paragraphs reach this branch; imported markup retains fragment editing.
+  const original=node.innerHTML, initial=toJson(richRuns(node));
+  const listeners=new AbortController(), {signal}=listeners;
+  select(id);
+  node.contentEditable='true';
+  node.setAttribute('role','textbox');
+  node.setAttribute('aria-multiline','true');
+  node.setAttribute('aria-label','Edit paragraph');
+  node.classList.add('editor-rich-paragraph');
+  function finish(discard=false){
+    if(activeTextEdit?.control!==node)return;
+    activeTextEdit=null;
+    const changed=node.innerHTML!==original;
+    const runs=!discard&&changed?richRuns(node):null;
+    listeners.abort();
+    for(const name of ['contenteditable','role','aria-multiline','aria-label'])node.removeAttribute(name);
+    node.classList.remove('editor-rich-paragraph');
+    if(changed)node.innerHTML=original;
+    if(!runs||toJson(runs)===initial)return;
+    if(runs.length>160||runs.reduce((total,run)=>total+run.text.length,0)>10000){
+      setStatus('Reduce the length or number of formatting changes.',true);return;
+    }
+    edit(()=>{const patch=state.doc.changes[id]??={};patch.richText=runs;delete patch.text;});
+  }
+  activeTextEdit=()=>finish();activeTextEdit.control=node;
+  node.addEventListener('blur',activeTextEdit,{signal});
+  node.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();finish(true);}},{signal});
+  node.addEventListener('paste',e=>{e.preventDefault();canvasDoc.execCommand('insertText',false,e.clipboardData.getData('text/plain'));},{signal});
+  node.addEventListener('drop',e=>e.preventDefault(),{signal});
+  node.focus({preventScroll:true});
+  const range=canvasDoc.caretRangeFromPoint?.(event.clientX,event.clientY);
+  const selection=canvasDoc.getSelection();
+  if(range&&node.contains(range.startContainer)){selection.removeAllRanges();selection.addRange(range);}
+}
+function startCopyEdit(entry,caretOffset=null){
   if(activeTextEdit)activeTextEdit();
   if(!entry.parent.isConnected)return;
   const component=entry.parent.closest('[data-component]');
@@ -208,7 +253,20 @@ function startCopyEdit(entry){
   const ordinary=component&&editable(component)&&target(component)===entry.parent&&
     !entry.attribute&&entry.parent.childNodes.length===1;
   let control,restore,value;
-  if(entry.attribute){
+  const multiline=ordinary&&component.matches('p')&&(block?.type==='paragraph'||(state.doc.page??state.pageSettings)?.article);
+  if(multiline){
+    control=canvasDoc.createElement('textarea');
+    control.className='editor-article-text';
+    control.setAttribute('aria-label','Edit paragraph');
+    control.maxLength=10000;
+    control.value=initial;
+    entry.node.replaceWith(control);
+    const resize=()=>{control.style.height='0px';control.style.height=control.scrollHeight+'px';};
+    control.addEventListener('input',resize);
+    resize();
+    restore=()=>{if(initial)control.replaceWith(entry.node);else control.remove();};
+    value=()=>control.value;
+  }else if(entry.attribute){
     control=entry.parent;
     const old=control.value,oldType=control.getAttribute('type');
     if(control.matches('input'))control.type='text';
@@ -265,6 +323,7 @@ function startCopyEdit(entry){
   }
   function blur(){finish();}
   function keydown(event){
+    if(multiline&&event.key!=='Escape'){event.stopPropagation();return;}
     if(!['Escape','Enter'].includes(event.key))return;
     event.preventDefault();event.stopPropagation();
     finish(event.key==='Escape');
@@ -275,7 +334,10 @@ function startCopyEdit(entry){
   control.addEventListener('blur',blur);
   control.addEventListener('keydown',keydown);
   control.focus({preventScroll:true});
-  if(control.matches('input,textarea'))control.select();
+  if(control.matches('input,textarea')){
+    if(multiline&&caretOffset!==null)control.setSelectionRange(caretOffset,caretOffset);
+    else control.select();
+  }
   else{
     const range=canvasDoc.createRange();range.selectNodeContents(control);
     const selected=canvasDoc.getSelection();selected.removeAllRanges();selected.addRange(range);
@@ -336,7 +398,8 @@ const button = (label, action) => {
 };
 const nodeFor = id => id ? canvasDoc?.querySelector('[data-component="' + CSS.escape(id) + '"]') : null;
 const editable = node => node.matches('.site-user-section[data-component^="new-"]') ||
-  (node.matches('h1,h2,h3,h4,p,a')&&!node.querySelector('a,img,svg'));
+  (node.matches('h1,h2,h3,h4,p,a')&&!node.querySelector('a,img,svg')) ||
+  (node.matches('p[data-component^="new-"]')&&Boolean(findBlock(node.dataset.component)));
 const target = node => node.matches('.site-user-section') ? (node.querySelector('h2') ?? node) : node;
 const layerType = node => node.hasAttribute('data-popup-block')?'Popup':node.matches('[data-managed-form]')?'Form':node.matches('section')?'Section':node.matches('img')?'Image':node.matches('video')?'Video':
   node.matches('a')?'Link':node.matches('h1,h2,h3,h4')?'Heading':node.matches('p')?'Text':
@@ -531,7 +594,7 @@ function managedSectionIds(section){
 function sectionSignature(section){
   return toJson([section,state.pageSettings.slug,managedSectionIds(section).map(id=>state.doc.changes[id])]);
 }
-function newElements(main) {
+function newElements(main,share) {
   const imports=[],panels=[],retained=new Set();
   const existing=new Map([...main.querySelectorAll(':scope > [data-page-section^="new-"]')].map(node=>[node.dataset.pageSection,node]));
   for (const section of state.doc.sections) {
@@ -548,12 +611,12 @@ function newElements(main) {
     else rendered={panel:buildSection(section),css:''};
     if(!rendered){prior?.remove();continue;}
     const {panel,css}=rendered;
-    if(prior)prior.replaceWith(panel);else main.append(panel);
+    if(prior)prior.replaceWith(panel);else main.insertBefore(panel,share);
     renderedSections.set(panel,{signature,source,css});
     panels.push(panel);if(css)imports.push(css);
   }
   for(const node of existing.values())node.remove();
-  if(!state.doc.order.length&&!arrangedSections)placeSections(main,panels);
+  if(!state.doc.order.length&&!arrangedSections)placeSections(main,panels,share);
   return {css:imports.join('\n'),retained};
 }
 function buildSection(section){
@@ -645,17 +708,34 @@ function canvasDialogVisible(dialog){
   }
   return true;
 }
+// Older title-only article drafts get the same writing affordance without modifying
+// their saved content until an editor chooses to start writing.
+function updateEmptyArticle(main,share){
+  const existing=main.querySelector(':scope > .editor-empty-article');
+  const show=!state.preview&&main.classList.contains('managed-content')&&
+    (state.doc.page??state.pageSettings)?.article&&!state.doc.sections.length;
+  if(!show)return existing?.remove();
+  if(existing)return;
+  const prompt=canvasDoc.createElement('button');
+  prompt.type='button';
+  prompt.className='editor-empty-article site-user-section';
+  prompt.setAttribute('data-editor-only','');
+  prompt.textContent='Write your article here…';
+  main.insertBefore(prompt,share);
+}
 function updateCanvas() {
   const main = canvasDoc?.querySelector('main');
   if (!main || !state.doc || !baseline) return;
   const openDialogs=[...main.querySelectorAll('dialog[open][id]')].map(dialog=>({id:dialog.id,modal:dialog.matches(':modal')}));
-  const {css:imports,retained}=newElements(main);
+  const share=main.querySelector(':scope > .tmc-share');
+  const {css:imports,retained}=newElements(main,share);
+  updateEmptyArticle(main,share);
   const managedHeading=main.querySelector('[data-page-name]');
   if(managedHeading&&state.doc.page&&managedHeading.textContent!==state.doc.page.title)managedHeading.textContent=state.doc.page.title;
   main.classList.toggle('site-flow', main.hasAttribute('data-site-flow') || main.classList.contains('managed-content') || Boolean(state.doc.order.length || state.doc.sections.length));
   if (state.doc.order.length || arrangedSections) {
     const ids = [...new Set([...state.doc.order, ...baselineSections, ...state.doc.sections.map(section => section.id)])];
-    const anchor = !state.doc.order.length ? main.querySelector(':scope > .blog-archive') : null;
+    const anchor = share ?? (!state.doc.order.length ? main.querySelector(':scope > .blog-archive') : null);
     const nodes=ids.map(nodeFor).filter(node=>node?.parentElement===main&&node.dataset.pageSection);
     placeSections(main,nodes,anchor);
     arrangedSections = Boolean(state.doc.order.length);
@@ -675,6 +755,7 @@ function updateCanvas() {
     }
     node.hidden = Boolean(patch.removed);
     if (editable(node)) {
+      if(node.matches('p'))node.toggleAttribute('data-multiline-text',!patch.richText&&Boolean(patch.text?.includes('\n')));
       const text = target(node);
       const restored = declared(node);
       const original = previous?.html;
@@ -695,7 +776,7 @@ function updateCanvas() {
   }
   updateTeamCanvas(main);
   canvasDoc.dispatchEvent(new Event('tmc:canvas-update'));
-  const css = imports+'\n'+appearanceRules()+(!state.preview?'\n.editor-copy-target{cursor:text!important}.editor-option-menu{position:fixed;z-index:10003;max-height:220px;overflow:auto;background:white;border:1px solid #777;box-shadow:0 4px 14px #0003}.editor-option-menu button{width:100%;text-align:left;display:block;padding:8px;background:white;border:0;border-bottom:1px solid #ddd;cursor:text;color:#222}.editor-option-menu button:hover{background:#e8effd}.editor-inline-text{cursor:text!important;outline:2px solid #2563eb;outline-offset:2px;min-width:1ch;display:inline;white-space:pre-wrap}':'');
+  const css = imports+'\n'+appearanceRules()+(!state.preview?'\n.editor-copy-target{cursor:text!important}.editor-option-menu{position:fixed;z-index:10003;max-height:220px;overflow:auto;background:white;border:1px solid #777;box-shadow:0 4px 14px #0003}.editor-option-menu button{width:100%;text-align:left;display:block;padding:8px;background:white;border:0;border-bottom:1px solid #ddd;cursor:text;color:#222}.editor-option-menu button:hover{background:#e8effd}.editor-inline-text{cursor:text!important;outline:2px solid #2563eb;outline-offset:2px;min-width:1ch;display:inline;white-space:pre-wrap}.editor-empty-article{display:block;width:100%;text-align:start;background:none;border:0;color:#777;cursor:text;outline:1px dashed #999;outline-offset:-16px}.editor-rich-paragraph{outline:2px solid #2563eb;outline-offset:2px;cursor:text!important}.editor-article-text{display:block;width:100%;min-height:1.8em;box-sizing:border-box;font:inherit;color:inherit;line-height:inherit;text-align:inherit;background:transparent;border:0;outline:2px solid #2563eb;padding:0;resize:none;overflow:hidden;overflow-wrap:anywhere}.managed-content p[data-component^=new-]:empty{min-height:1.8em;cursor:text;outline:1px dashed #999;outline-offset:4px}.managed-content p[data-component^=new-]:empty::before{content:"Write your article here…";color:#777;pointer-events:none}':'');
   if(canvasStyle.textContent!==css)canvasStyle.textContent=css;
   const titlePatch=layerPatch(managedHeading);
   if(managedHeading&&titlePatch?.text===undefined&&!titlePatch?.richText){
@@ -1234,15 +1315,28 @@ function bindCanvas() {
       else if (next.hash) doc.getElementById(decodeURIComponent(next.hash.slice(1)))?.scrollIntoView();
       return;
     }
-    if(event.target.closest('.editor-option-menu,[contenteditable]')||event.target===activeTextEdit?.control||event.target===resizeHandle||event.target===widthHandle||event.target===moveHandle)return;
+    if(event.target.closest('[contenteditable]')){if(event.target.closest('a[href]'))event.preventDefault();return;}
+    if(event.target.closest('.editor-option-menu')||event.target===activeTextEdit?.control||event.target===resizeHandle||event.target===widthHandle||event.target===moveHandle)return;
     closeCopyOptions();
     if(activeTextEdit)activeTextEdit();
     const element=event.target.isConnected?event.target:doc.elementFromPoint(event.clientX,event.clientY);
     if(!element)return;
     event.preventDefault();event.stopPropagation();
     if(element.matches('select')&&!isLocked(element.closest('[data-component]'))){editSelectOptions(element);return;}
+    if(element.matches('.editor-empty-article')){
+      edit(()=>{state.selected=appendArticleBody(state.doc);});
+      const paragraph=nodeFor(state.selected);
+      if(paragraph)startParagraphEdit(paragraph,event);
+      return;
+    }
+    const mode=selectMode(event), paragraph=element.closest('p[data-component]');
+    if(mode==='replace'&&paragraph&&!isLocked(paragraph)&&
+      (paragraph.matches('p[data-component^="new-"]')&&findBlock(paragraph.dataset.component)||
+        (state.doc.page??state.pageSettings)?.article&&editable(paragraph)&&[...paragraph.childNodes].every(node=>node.nodeType===Node.TEXT_NODE))){
+      startParagraphEdit(paragraph,event);return;
+    }
     const faqButton=element.closest('[data-faq] button');
-    const copy=selectMode(event)==='replace'&&clickedCopy(event,element);
+    const copy=mode==='replace'&&clickedCopy(event,element);
     if(faqButton&&(faqButton.matches('[data-faq-category]')||!copy||faqButton.getAttribute('aria-expanded')==='false'))showFaqControl(faqButton);
     if(element.closest('dialog form[method=dialog] button')){element.closest('dialog')?.close();return;}
     const summary=element.closest('details > summary');
@@ -1270,7 +1364,7 @@ function bindCanvas() {
     if ((element === resizeHandle || element === widthHandle || element === moveHandle) || element.closest('[contenteditable]')) return;
     event.preventDefault(); event.stopPropagation();
     const selected = element.closest('[data-component]');
-    if (selected) select(selected.dataset.component,false,selectMode(event));
+    if (selected) select(selected.dataset.component,false,mode);
     else if(element.closest('header,footer'))openSiteDesign(element.closest('footer')?'footer':'header');
     else select(null);
 
@@ -1475,6 +1569,11 @@ $('move-up').addEventListener('click',() => orderSection(-1));
 $('move-down').addEventListener('click',() => orderSection(1));
 $('section-add').addEventListener('click',() => {
   if(!state.doc||state.preview||state.doc.sections.length>=60)return;
+  if((state.doc.page??state.pageSettings)?.article&&canvasDoc?.querySelector('main.managed-content')){
+    edit(()=>{state.selected=appendArticleBody(state.doc);});
+    select(state.selected,true);
+    return;
+  }
   const id='new-' + crypto.randomUUID();
   edit(() => { state.doc.sections.push({id,title:'New section',blocks:[]}); state.selected=id; });
   select(id,true);
@@ -1725,9 +1824,13 @@ function richRuns(root) {
     if(node.style.textDecorationLine.includes('underline'))next.add('u');
     if(node.style.textDecorationLine.includes('line-through'))next.add('s');
     const link=node.matches('a')?safeLink(node.getAttribute('href')):href;
-    if(node.matches('div,p')&&runs.length&&!runs.at(-1).text.endsWith('\n'))add('\n',[],undefined);
+    const block=node.matches('div,p');
+    if(block&&node.previousSibling&&(node.previousSibling.matches?.('div,p')||!runs.at(-1)?.text.endsWith('\n')))add('\n',[],undefined);
+    // Chromium uses a lone BR inside an empty editing block as a caret placeholder.
+    if(block&&node.childNodes.length===1&&node.firstChild.nodeName==='BR')return;
     for(const child of node.childNodes)walk(child,[...next].sort(),link??undefined);
   }
+  if(root.childNodes.length===1&&root.firstChild.nodeName==='BR')return runs;
   for(const child of root.childNodes)walk(child,[],undefined);
   return runs;
 }
