@@ -81,7 +81,7 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
     if(store.redirect(page.path))throw Object.assign(Error('A manual redirect uses that address.'),{status:409});
   }
   const valid = (page, doc) => {
-    if(doc.teamMembers && page.id!==teamPageId)throw bad('Edit team members on the Our Team page.');
+    if((doc.teamMembers||doc.teamLabels) && page.id!==teamPageId)throw bad('Edit team members on the Our Team page.');
     if(doc.teamMembers?.some(member=>!library.isImage(member.photo)))throw bad('Choose an available portrait for each team member.');
     if (doc.page?.article?.cover && !library.isImage(doc.page.article.cover)) throw bad('Select an available cover image.');
     try { buildPage(page, { document: doc, strict:true,library }); }
@@ -258,7 +258,7 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
     created.seo={...created.seo};
     delete created.seo.title;
     delete created.aliases;
-    delete created.teamMembers;
+    delete created.teamMembers;delete created.teamLabels;
     delete created.publishedDate;
     const page=findPage(id,created);
     validateAddress(id,page);
@@ -338,7 +338,7 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
     const {source,component}=parse(z.strictObject({source:z.string(),component:z.string()}),req.query);
     const page=findPage('/');
     try{
-      res.json(importPreview(page,source,component,{library,teamMembers:store.draft(teamPageId).document?.teamMembers,canvasBase:req.portal?'/api/website/assets':'',mode:'preview',
+      res.json(importPreview(page,source,component,{library,teamMembers:store.draft(teamPageId).document?.teamMembers,teamLabels:store.draft(teamPageId).document?.teamLabels,canvasBase:req.portal?'/api/website/assets':'',mode:'preview',
         ...(source==='events'?pageEvents(await getEvents()):{})}));
     }catch(error){throw bad(error.message);}
   });
@@ -351,6 +351,7 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
     res.type('html').send(buildPage(page, {
       document, canvas: true, interactive: req.query.interactive === 'true',
       teamMembers:page.id===teamPageId?document?.teamMembers:store.draft(teamPageId).document?.teamMembers,
+      teamLabels:page.id===teamPageId?document?.teamLabels:store.draft(teamPageId).document?.teamLabels,
       catalogue:pageCatalogue(seed,store.published().documents),siteSettings:store.draft(siteSettingsId).document??store.published().documents[siteSettingsId],library,canvasBase: req.portal ? '/api/website/assets' : '', noindex: true, mode: 'preview', ...events
     }));
   });

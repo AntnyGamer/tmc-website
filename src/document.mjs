@@ -44,6 +44,11 @@ const richText = z.array(z.strictObject({
   href:link.optional()
 })).max(160).refine(runs=>runs.reduce((total,run)=>total+run.text.length,0)<=10000,'Formatted text is too long');
 const image = z.string().regex(/^\/(?:media|uploads)\/[a-z0-9_~.-]+\.(?:png|avif|gif|jpe?g|svg|webp)$/i);
+const teamLabels=z.strictObject({
+  regionLabel:z.string().trim().min(1).max(100).optional(),previousLabel:z.string().trim().min(1).max(100).optional(),
+  nextLabel:z.string().trim().min(1).max(100).optional(),portraitPrefix:z.string().max(100).optional(),
+  slideLabel:z.string().trim().min(1).max(100).optional()
+});
 const teamMembers = z.array(z.strictObject({
   _id:z.uuid(), title:z.string().trim().min(1).max(120), role:z.string().trim().max(120),
   description:z.string().max(2500), altText:z.string().trim().max(350), photo:image
@@ -68,21 +73,30 @@ const patch = z.strictObject({
 });
 const fieldSchema=z.strictObject({
   id:z.string().regex(/^field-[a-f0-9-]{36}$/),type:z.enum(['text','email','tel','textarea','select','checkbox']),
-  label:z.string().trim().min(1).max(140),required:z.boolean(),choices:z.array(z.string().trim().min(1).max(80)).max(20).optional()
+  label:z.string().trim().min(1).max(140),required:z.boolean(),placeholder:z.string().max(140).optional(),choices:z.array(z.string().trim().min(1).max(80)).max(20).optional()
 }).refine(field=>field.type==='select'?Boolean(field.choices?.length):!field.choices?.length,'Select fields need at least one option.');
 export const formConfig=z.strictObject({
   title:z.string().trim().min(1).max(120), destination:z.enum(['inbox','notify']),
   consent:z.string().trim().max(500), success:z.string().trim().min(1).max(300),
+  submitLabel:z.string().trim().min(1).max(100).optional(), requiredLabel:z.string().max(100).optional(),
+  unavailableText:z.string().trim().min(1).max(300).optional(),
+  progressText:z.string().trim().min(1).max(200).optional(),securityError:z.string().trim().min(1).max(300).optional(),
+  challengePrompt:z.string().trim().min(1).max(300).optional(),errorText:z.string().max(300).optional(),
   fields:z.array(fieldSchema).min(1).max(20).refine(fields=>new Set(fields.map(field=>field.id)).size===fields.length)
 });
 const popupConfig=z.strictObject({
   title:z.string().trim().min(1).max(120),text:z.string().max(1800),button:z.string().trim().min(1).max(80),
   trigger:z.enum(['click','delay','scroll']),threshold:z.number().int().min(1).max(95),
+  closeLabel:z.string().trim().min(1).max(100).optional(),
   action:z.strictObject({label:z.string().trim().min(1).max(100),href:link}).optional()
 });
 const galleryConfig=z.strictObject({
   mode:z.enum(['grid','carousel']), viewer:z.enum(['link','lightbox','none']),gap:z.number().int().min(0).max(48),
-  ratio:z.enum(['1 / 1','4 / 3','16 / 9']), interval:z.number().int().min(0).max(30).refine(n=>n===0||n>=5)
+  ratio:z.enum(['1 / 1','4 / 3','16 / 9']), interval:z.number().int().min(0).max(30).refine(n=>n===0||n>=5),
+  previousLabel:z.string().trim().min(1).max(100).optional(),nextLabel:z.string().trim().min(1).max(100).optional(),
+  pauseLabel:z.string().trim().min(1).max(100).optional(),playLabel:z.string().trim().min(1).max(100).optional(),
+  galleryLabel:z.string().trim().min(1).max(100).optional(),carouselLabel:z.string().trim().min(1).max(100).optional(),
+  photoLabel:z.string().trim().min(1).max(100).optional()
 });
 const block = z.discriminatedUnion('type', [
   z.strictObject({ id: z.string().regex(idPattern), type: z.enum(['heading','paragraph']), text: z.string().max(10000) }),
@@ -93,7 +107,14 @@ const block = z.discriminatedUnion('type', [
     images:z.array(z.strictObject({src:image,alt:z.string().max(350)})).max(12),display:galleryConfig.optional()}),
   z.strictObject({id:z.string().regex(idPattern),type:z.literal('popup'),config:popupConfig}),
   z.strictObject({id:z.string().regex(idPattern),type:z.literal('form'),config:formConfig}),
-  z.strictObject({id:z.string().regex(idPattern),type:z.literal('newsletter')}),
+  z.strictObject({id:z.string().regex(idPattern),type:z.literal('newsletter'),config:z.strictObject({
+    title:z.string().max(120), emailLabel:z.string().trim().min(1).max(140), emailPlaceholder:z.string().max(140).optional(),
+    consent:z.string().trim().min(1).max(500), privacyLabel:z.string().trim().min(1).max(100),
+    privacyHref:link, button:z.string().trim().min(1).max(100),
+    unavailable:z.string().trim().min(1).max(300),
+    progressText:z.string().trim().min(1).max(200),securityError:z.string().trim().min(1).max(300),
+    challengePrompt:z.string().trim().min(1).max(300),errorText:z.string().max(300),successText:z.string().max(300)
+  }).partial().optional()}),
   z.strictObject({id:z.string().regex(idPattern),type:z.literal('video'),src:video,alt:z.string().max(350)}),
   z.strictObject({id:z.string().regex(idPattern),type:z.enum(['divider','spacer'])})
 ]);
@@ -127,7 +148,7 @@ export const documentSchema = z.strictObject({
   sections,
   order: z.array(z.string().regex(idPattern)).max(150).refine(value => new Set(value).size === value.length),
   seo,
-  teamMembers:teamMembers.optional(),
+  teamMembers:teamMembers.optional(),teamLabels:teamLabels.optional(),
   page: pageSettingsSchema.optional()
 }).refine(doc => {
   const ids = doc.sections.flatMap(sectionIds);

@@ -47,8 +47,8 @@ function youtubeVideo(item, promo = false) {
     '</article>';
 }
 
-function team(items, variants) {
-  return teamMarkup(items, (photo, alt) => picture(photo, alt, variants, { sizes: teamPortraitSizes }));
+function team(items, variants, labels) {
+  return teamMarkup(items, (photo, alt) => picture(photo, alt, variants, { sizes: teamPortraitSizes }), 'team-pages', labels);
 }
 
 function galleries(rows, variants) {
@@ -157,14 +157,14 @@ function upcomingEvents(rows) {
   return $.html() + cards('dialog').toArray().map(dialog=>cards.html(dialog)).join('');
 }
 
-export function renderSlot(slot, { cms, variants, mode, portal, upcoming, past, contactKey, teamMembers }) {
+export function renderSlot(slot, { cms, variants, mode, portal, upcoming, past, contactKey, teamMembers, teamLabels }) {
   switch (slot) {
     case 'contact': return contact(contactKey);
     case 'application': return application(mode, portal);
     case 'faq': return faq(cms.TmcFaqQuestions);
     case 'promo': return '<div class="video-root video-promo" data-featured-video>' + youtubeVideo(cms.TmcFeaturedVideos[0], true) + '</div>';
     case 'videos': return '<div class="video-root"><div class="video-gallery">' + cms.TmcFeaturedVideos.map(item=>youtubeVideo(item)).join('') + '</div></div>';
-    case 'team': return team(teamMembers ?? cms.TmcTeamMembers, variants);
+    case 'team': return team(teamMembers ?? cms.TmcTeamMembers, variants, teamLabels);
     case 'galleries': return galleries(cms.TmcEventPhotos, variants);
     case 'upcoming': return upcomingEvents(upcoming);
     default: throw Error('Unknown site widget: ' + slot);

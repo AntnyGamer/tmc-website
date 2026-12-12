@@ -1,4 +1,4 @@
-import {blockMarkup,galleryDefaults,maxTeamMembers,teamMarkup,teamPageId,teamSlideSize} from './components.js';
+import {blockMarkup,formDefaults,galleryDefaults,newsletterDefaults,maxTeamMembers,teamDefaults,teamMarkup,teamPageId,teamSlideSize} from './components.js';
 
 const $ = id => document.getElementById(id);
 const widths = { desktop: 1440, tablet: 768, mobile: 390 };
@@ -340,8 +340,9 @@ function showTeamSlide(carousel, destination) {
 function updateTeamCanvas(main) {
   if(state.path!==teamPageId)return;
   const roster=state.doc.teamMembers??state.originalTeam;
+  const teamKey=toJson([roster,state.doc.teamLabels]);
   for(const slot of main.querySelectorAll('[data-site-slot="team"]')){
-    if(renderedTeams.get(slot)===roster||!state.doc.teamMembers&&!renderedTeams.has(slot))continue;
+    if(renderedTeams.get(slot)===teamKey||!state.doc.teamMembers&&!state.doc.teamLabels&&!renderedTeams.has(slot))continue;
     const previous=slot.querySelector('.team-carousel');
     const instance=slot.closest('[data-import-instance]')?.dataset.importInstance;
     const track=previous?.querySelector('.team-pages')?.id??(instance?instance+'-team-pages':'team-pages');
@@ -350,10 +351,10 @@ function updateTeamCanvas(main) {
       const img=canvasDoc.createElement('img');
       img.src=mediaUrl(src);img.alt=alt;img.loading='lazy';img.decoding='async';
       return img.outerHTML;
-    },track);
+    },track,state.doc.teamLabels);
     const carousel=slot.querySelector('.team-carousel');
     showTeamSlide(carousel,Math.min(slide,teamSlides(carousel).length-1));
-    renderedTeams.set(slot,roster);
+    renderedTeams.set(slot,teamKey);
   }
 }
 function updateCanvas() {
@@ -1414,8 +1415,8 @@ function showBlockContent(block,disabled){
   $('list-tools').hidden=block?.type!=='list';
   $('gallery-tools').hidden=block?.type!=='gallery';
   $('gallery-config').disabled=disabled;
-  $('advanced-block').hidden=disabled||!['popup','form'].includes(block?.type);
-  $('advanced-block').textContent=block?.type==='form'?'Edit form fields':'Edit popup';
+  $('advanced-block').hidden=disabled||!['popup','form','newsletter'].includes(block?.type);
+  $('advanced-block').textContent=block?.type==='form'?'Edit form fields':block?.type==='newsletter'?'Edit newsletter form':'Edit popup';
   if(block?.type==='list'){
     $('list-items').value=block.items.join('\n');
     $('list-ordered').checked=block.ordered;
@@ -1479,6 +1480,14 @@ const teamInputs={
   altText:$('team-alt'), photo:$('team-portrait-select')
 };
 let teamRoster=[],teamIndex=0;
+const teamCopyFields=[['regionLabel','Carousel accessible label',100],['previousLabel','Previous button label',100],
+  ['nextLabel','Next button label',100],['slideLabel','Slide label',100],['portraitPrefix','Portrait alt text prefix',100]];
+const teamCopyContainer=document.createElement('fieldset');teamCopyContainer.className='fields';
+const teamCopyLegend=document.createElement('legend');teamCopyLegend.textContent='Carousel labels';teamCopyContainer.append(teamCopyLegend);
+const teamCopyInputs=Object.fromEntries(teamCopyFields.map(([key,label,length])=>[key,control(teamCopyContainer,label,teamDefaults[key],{
+  length,required:key!=='portraitPrefix'
+})]));
+$('team-status').before(teamCopyContainer);
 function updatePortrait(photo) {
   const preview=$('team-portrait-preview');
   preview.hidden=!photo;
@@ -1508,6 +1517,7 @@ function showTeamMember() {
 $('team-open').onclick=()=>{
   if($('team-open').hidden)return;
   teamRoster=structuredClone(state.doc.teamMembers??state.originalTeam);
+  for(const [key,input] of Object.entries(teamCopyInputs))input.value=state.doc.teamLabels?.[key]??teamDefaults[key];
   const carousel=nodeFor(state.selected).closest('[data-page-section]').querySelector('.team-carousel');
   teamIndex=activeTeamSlide(carousel)*teamSlideSize;
   showTeamMember();
@@ -1558,8 +1568,10 @@ $('team-form').onsubmit=event=>{
     return;
   }
   const members=teamRoster.map(member=>({...member,title:member.title.trim(),role:member.role.trim(),altText:member.altText.trim()}));
-  if(toJson(members)!==toJson(state.doc.teamMembers??state.originalTeam)){
-    edit(()=>{state.doc.teamMembers=members;});
+  const labels=Object.fromEntries(teamCopyFields.map(([key])=>[key,key==='portraitPrefix'?teamCopyInputs[key].value:teamCopyInputs[key].value.trim()]));
+  if(toJson(members)!==toJson(state.doc.teamMembers??state.originalTeam)||
+      teamCopyFields.some(([key])=>labels[key]!== (state.doc.teamLabels?.[key]??teamDefaults[key]))){
+    edit(()=>{state.doc.teamMembers=members;state.doc.teamLabels=labels;});
   }
   const carousel=nodeFor(state.selected)?.closest('[data-page-section]')?.querySelector('.team-carousel');
   showTeamSlide(carousel,Math.floor(teamIndex/teamSlideSize));
@@ -1588,18 +1600,24 @@ function control(parent,title,value,options={}){
   return input;
 }
 function configureGallery(parent,block){
-  const value=block.display??galleryDefaults;
+  const value={...galleryDefaults,...block.display};
   const mode=control(parent,'Layout',value.mode,{values:[['Grid','grid'],['Carousel','carousel']]});
   const viewer=control(parent,'Photo interaction',value.viewer,{values:[['Open image file','link'],['Lightbox','lightbox'],['No interaction','none']]});
   const ratio=control(parent,'Image ratio',value.ratio,{values:['1 / 1','4 / 3','16 / 9']});
   const gap=control(parent,'Gap in pixels',value.gap,{type:'number',min:0,max:48,required:true});
   const interval=control(parent,'Autoplay seconds (0 or 5–30)',value.interval,{type:'number',min:0,max:30,required:true});
+  const labels=[['previousLabel','Previous slide label'],['nextLabel','Next slide label'],
+    ['pauseLabel','Pause slideshow label'],['playLabel','Play slideshow label'],
+    ['galleryLabel','Gallery accessible label'],['carouselLabel','Carousel accessible label'],
+    ['photoLabel','Open photo label']];
+  const labelInputs=Object.fromEntries(labels.map(([key,title])=>[key,control(parent,title,value[key],{length:100,required:true})]));
   mode.onchange=()=>{interval.disabled=mode.value!=='carousel';};
   mode.onchange();
   return ()=>{
     const seconds=mode.value==='carousel'?Number(interval.value):0;
     if(seconds&&seconds<5)throw Error('Enter 0 or an interval of at least 5 seconds.');
-    return {mode:mode.value,viewer:viewer.value,ratio:ratio.value,gap:Number(gap.value),interval:seconds};
+    return {mode:mode.value,viewer:viewer.value,ratio:ratio.value,gap:Number(gap.value),interval:seconds,
+      ...Object.fromEntries(labels.map(([key])=>[key,labelInputs[key].value.trim()]))};
   };
 }
 function configurePopup(parent,block){
@@ -1607,6 +1625,7 @@ function configurePopup(parent,block){
   const title=control(parent,'Title',value.title,{length:120,required:true});
   const text=control(parent,'Message',value.text,{multiline:true,length:1800});
   const button=control(parent,'Open button label',value.button,{length:80,required:true});
+  const closeLabel=control(parent,'Close button label',value.closeLabel??'Close dialog',{length:100,required:true});
   const trigger=control(parent,'Trigger',value.trigger,{values:[['Button only','click'],['Delay in seconds','delay'],['Scroll percentage','scroll']]});
   const threshold=control(parent,'Trigger value',value.threshold,{type:'number',min:1,max:95,required:true});
   trigger.onchange=()=>{threshold.parentElement.hidden=threshold.disabled=trigger.value==='click';};
@@ -1616,7 +1635,7 @@ function configurePopup(parent,block){
   return ()=>{
     const href=safeLink(url.value.trim());
     if((url.value||action.value)&&(!href||!action.value.trim()))throw Error('Enter both an action label and a valid link.');
-    return {title:title.value.trim(),text:text.value,button:button.value.trim(),
+    return {title:title.value.trim(),text:text.value,button:button.value.trim(),closeLabel:closeLabel.value.trim(),
       trigger:trigger.value,threshold:Number(threshold.value),...(href?{action:{label:action.value.trim(),href}}:{})};
   };
 }
@@ -1626,6 +1645,12 @@ function configureForm(parent,block){
   const destination=control(parent,'Submission destination',value.destination,{values:[['Administrator inbox','inbox'],['Administrator inbox and configured contact email','notify']]});
   const consent=control(parent,'Required consent statement (optional)',value.consent,{multiline:true,length:500});
   const success=control(parent,'Success message',value.success,{length:300,required:true});
+  const submitLabel=control(parent,'Submit button label',value.submitLabel??formDefaults.submitLabel,{length:100,required:true});
+  const requiredLabel=control(parent,'Required field text',value.requiredLabel??formDefaults.requiredLabel,{length:100});
+  const unavailableText=control(parent,'Unavailable message',value.unavailableText??formDefaults.unavailableText,{length:300,required:true});
+  const feedback=[['progressText','Submitting message',200],['challengePrompt','Security check prompt',300],
+    ['securityError','Security check failure message',300],['errorText','Error override (optional)',300]];
+  const feedbackInputs=Object.fromEntries(feedback.map(([key,label,length])=>[key,control(parent,label,value[key]??formDefaults[key],{length,required:key!=='errorText'})]));
   const rows=document.createElement('div');rows.className='fields';parent.append(rows);
   const fields=structuredClone(value.fields);
   const add=button('Add field',()=>{fields.push({id:'field-'+crypto.randomUUID(),type:'text',label:'New field',required:false});render();});
@@ -1637,6 +1662,9 @@ function configureForm(parent,block){
       const legend=document.createElement('legend');legend.textContent=field.label||'Field';row.append(legend);
       const label=control(row,'Label',field.label,{length:140,required:true});
       label.oninput=()=>{field.label=label.value;legend.textContent=label.value||'Field';};
+      const placeholder=control(row,'Placeholder / dropdown prompt',field.placeholder??(field.type==='select'?'Choose an option':''),{length:140});
+      placeholder.parentElement.hidden=field.type==='checkbox';
+      placeholder.oninput=()=>{field.placeholder=placeholder.value;};
       const type=control(row,'Type',field.type,{values:[['Text','text'],['Email','email'],['Phone','tel'],['Long text','textarea'],['Dropdown','select'],['Checkbox','checkbox']]});
       const required=control(row,'Required field',field.required,{type:'checkbox'});
       required.onchange=()=>{field.required=required.checked;};
@@ -1645,6 +1673,8 @@ function configureForm(parent,block){
       choices.oninput=()=>{field.choices=choices.value.split('\n').map(line=>line.trim()).filter(Boolean);};
       type.onchange=()=>{
         field.type=type.value;choices.parentElement.hidden=field.type!=='select';
+        placeholder.parentElement.hidden=field.type==='checkbox';
+        if(field.type==='select'&&!placeholder.value)placeholder.value='Choose an option';
       };
       const actions=document.createElement('div');actions.className='inline';
       for(const direction of [-1,1]){
@@ -1663,18 +1693,42 @@ function configureForm(parent,block){
     const cleaned=fields.map(({choices,...field})=>({...field,label:field.label.trim(),...(field.type==='select'?{choices:choices??[]}:{})}));
     if(cleaned.some(field=>!field.label||field.type==='select'&&(!field.choices.length||field.choices.length>20||field.choices.some(choice=>choice.length>80))))
       throw Error('Provide a label for each field and 1 to 20 short options for each dropdown.');
-    return {title:title.value.trim(),destination:destination.value,consent:consent.value.trim(),success:success.value.trim(),fields:cleaned};
+    return {title:title.value.trim(),destination:destination.value,consent:consent.value.trim(),success:success.value.trim(),
+      submitLabel:submitLabel.value.trim(),requiredLabel:requiredLabel.value,unavailableText:unavailableText.value.trim(),
+      ...Object.fromEntries(feedback.map(([key])=>[key,feedbackInputs[key].value.trim()])),fields:cleaned};
+  };
+}
+function configureNewsletter(parent,block){
+  const value={...newsletterDefaults,...block.config};
+  const fields=[
+    ['title','Form heading',120],['emailLabel','Email field label',140],
+    ['emailPlaceholder','Email placeholder (optional)',140],['consent','Consent statement',500],
+    ['privacyLabel','Privacy link label',100],['privacyHref','Privacy link destination',1800],
+    ['button','Subscribe button label',100],['unavailable','Unavailable message',300],
+    ['progressText','Submitting message',200],['challengePrompt','Security check prompt',300],
+    ['securityError','Security check failure message',300],['errorText','Error override (optional)',300],
+    ['successText','Success override (optional)',300]
+  ];
+  const inputs=Object.fromEntries(fields.map(([key,title,length])=>[key,control(parent,title,value[key],{
+    length,required:!['title','emailPlaceholder','errorText','successText'].includes(key),multiline:key==='consent'
+  })]));
+  return ()=>{
+    const config=Object.fromEntries(fields.map(([key])=>[key,inputs[key].value.trim()]));
+    config.privacyHref=safeLink(config.privacyHref);
+    if(!config.privacyHref)throw Error('Enter a valid privacy policy link.');
+    if(fields.some(([key])=>!['title','emailPlaceholder','errorText','successText'].includes(key)&&!config[key]))throw Error('Complete the required newsletter labels.');
+    return config;
   };
 }
 function configureBlock(){
   const id=state.selected,found=findBlock(id);
   if(!found||isLocked(nodeFor(id)))return;
   const block=found.section.blocks[found.index];
-  const render={gallery:configureGallery,popup:configurePopup,form:configureForm}[block.type];
+  const render={gallery:configureGallery,popup:configurePopup,form:configureForm,newsletter:configureNewsletter}[block.type];
   if(!render)return;
   const parent=$('block-config-fields');
   parent.replaceChildren();$('block-config-error').textContent='';
-  $('block-title').textContent={gallery:'Gallery display',popup:'Popup settings',form:'Form builder'}[block.type];
+  $('block-title').textContent={gallery:'Gallery display',popup:'Popup settings',form:'Form builder',newsletter:'Newsletter form text'}[block.type];
   blockEdit={id,property:block.type==='gallery'?'display':'config',read:render(parent,block)};
   blockDialog.showModal();
 }
