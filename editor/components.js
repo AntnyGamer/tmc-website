@@ -11,8 +11,8 @@ export function safeLink(value){
   return /^[\/#]/.test(value)?value:url.href;
 }
 // Start a new article with real, editable body content, not a published placeholder.
-export function appendArticleBody(document){
-  const id='new-'+crypto.randomUUID(), paragraph='new-'+crypto.randomUUID();
+export function appendArticleBody(document,paragraph='new-'+crypto.randomUUID()){
+  const id='new-'+crypto.randomUUID();
   document.sections.push({id,title:'Article body',blocks:[{id:paragraph,type:'paragraph',text:''}]});
   document.changes[id]={text:'',layerName:'Article body'};
   return paragraph;

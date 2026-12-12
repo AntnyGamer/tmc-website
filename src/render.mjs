@@ -184,7 +184,7 @@ function richMarkup(runs) {
   }).join('');
 }
 
-function applyChanges($,doc,registry,{strict,library,variants,canvas,canvasBase}) {
+function applyChanges($,doc,registry,{strict,library,variants,canvas,canvasBase},isArticle) {
   const order = $('main').first().children('[data-page-section]').toArray();
   const lookup = new Map(order.map(element => [$(element).attr('data-page-section'), element]));
   const rules = [], fonts=new Set();
@@ -209,9 +209,11 @@ function applyChanges($,doc,registry,{strict,library,variants,canvas,canvasBase}
             'data-duration':String(duration),'data-delay':String(delay),style:(element.attr('style')??'')+';--motion-duration:'+duration+'ms'});
         }
         if(change.prose){
-          if(!item.articleSource&&!['paragraph','heading','list'].includes(item.type))throw Error('Choose article text to format.');
-          element[0].name='div';
-          element.addClass('article-prose').html(proseMarkup(change.prose,fonts));
+          const sectionHeading=item.tag==='section'&&item.target&&item.id.startsWith('new-')&&isArticle;
+          if(!sectionHeading&&!item.articleSource&&!['paragraph','heading','list'].includes(item.type))throw Error('Choose article text to format.');
+          const target=sectionHeading?item.target:element;
+          target[0].name='div';
+          target.addClass('article-prose').html(proseMarkup(change.prose,fonts));
         }else if (item.editableText) {
           if(change.richText&&item.tag!=='a')(item.target??element).html(richMarkup(change.richText));
           else if(change.text!==undefined){
@@ -304,7 +306,7 @@ export function buildPage(page, options = {}) {
   const registry = identify($);
   if(page.article&&page.key)articleSources($,registry,document,options.canvas);
   const imports=insertSections($,registry,document,variants,options,page);
-  const {css:styles,enhanced:effects}=applyChanges($,document,registry,{...options,variants});
+  const {css:styles,enhanced:effects}=applyChanges($,document,registry,{...options,variants},Boolean(page.article));
   if(options.canvas&&page.key)$('main').first().attr('data-import-source',page.key);
   if (options.strict) return;
   if (!options.canvas) for (const motion of interactionPresentation[page.key] ?? []) {

@@ -95,13 +95,13 @@ Standard geography, traffic, device, browser, operating system, engagement, sess
 
 ### Writing an article
 
-Open an article from **Pages** and click in the body to write. Enter starts a paragraph. Shift+Enter adds a line break. Select text to change its font, size, color or emphasis, or use the paragraph controls for headings, quotes, lists and alignment. The spacing control also accepts custom font sizes. On smaller screens, open **···** on the writing toolbar for additional controls. **Format all** applies the next format across separate text areas when media divides the article.
+Open **Articles** to search, filter, sort or create an article. Click its title to edit. The row menu includes saved-draft preview, the published page, scheduling, distribution and draft actions where available.
 
-Use **Add** or **Media** to insert content. In a managed text block, media is placed at the cursor and the following text stays below it. Imported posts retain their original galleries and videos. **Settings** opens article details, page and search settings, and the responsive canvas controls. Preview includes the public header and footer. Save the draft before scheduling.
+Click the title or body on the writing canvas to edit. Enter starts a paragraph and Shift+Enter adds a line break. Select text across the body to format it, or use **Select all text** or Ctrl+A/Cmd+A. Choose **Paragraph** from the style menu to turn selected headings into ordinary paragraphs while retaining inline formatting. Use **More formatting** for spacing and clear formatting.
 
-The article editor loads ProseMirror on demand through the existing editor asset route. The server bundles the writing tools once per process. Drafts store validated text runs and paragraph settings. Pages retain the existing publication and revision workflow.
+Use **Add** or **Media** to insert content. Within a managed text block, media is placed at the cursor and the following text stays below it. **Details** holds article metadata. **Publishing** contains visibility, scheduling and distribution. SEO, title typography and element properties are available from **More**.
 
-Open **Pages → Manage articles** for published, draft, scheduled and trashed articles. Scheduling pins the saved version and accepts an explicit UTC offset. Saving or discarding the draft cancels its schedule. Manual publication consumes the schedule. Restoring an older publication pauses existing schedules for review. A scheduled publication updates one article in the current public snapshot and uses the usual RSS, sitemap and IndexNow pipeline.
+The article editor loads ProseMirror on demand. Drafts store validated text runs and paragraph settings. Scheduling uses the saved revision of the article. Saving or discarding the draft cancels its schedule. Manual publication consumes the schedule. Restoring an older publication pauses existing schedules for review. A scheduled publication updates one article in the current public snapshot and uses the usual RSS, sitemap and IndexNow pipeline.
 
 The portal editor proxy provides the SEO overview, same-site redirects, link scans and form inbox. Manual redirects reference a published page by its stable identifier, so a later slug change keeps the manual destination current. Imported and automatic redirects retain precedence. SEO shows sitemap eligibility and metadata issues. Use the search engine's own tools for actual indexing status.
 
