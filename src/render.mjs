@@ -35,6 +35,7 @@ for(const key of new Set([...sources.keys()].map(key=>layoutKeys.get(key??'home'
 for(const name of ['site.css','site.js','blocks.css','blocks.js','analytics.js','footer.css'])assetVersions.set('/'+name,createHash('sha256').update(readFileSync(new URL('../public/'+name,import.meta.url))).digest('hex').slice(0,16));
 const versioned=(path,base='')=>base+path+(!base&&assetVersions.has(path)?'?v='+assetVersions.get(path):'');
 const sharedFooter = load(sources.get('home'))('footer').toString();
+const blogCard = load(sources.get('blog'))('main .repeater-items-container > li').first().toString();
 const componentSelector = 'main section, main h1, main h2, main h3, main h4, main p, main img, main video, main a, main [data-testid="internal-container-content"]';
 
 function identify($) {
@@ -347,7 +348,7 @@ export function buildPage(page, options = {}) {
   const {css:customDesign,enhanced:globalLayout}=applySiteSettings($,options.siteSettings,variants,{
     path:page.path,assetBase:options.canvas?options.canvasBase||'/_manage/assets':''
   });
-  updateBlog($,page,options.catalogue);
+  updateBlog($,page,options.catalogue,variants,blogCard);
   if(page.article&&page.indexable&&document.seo.indexable!==false){
     const actions=sharing(page.canonical,page.heading,options.siteSettings);
     const original=$('main [aria-label="Social Share"]').first();
