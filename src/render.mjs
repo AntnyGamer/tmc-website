@@ -305,7 +305,7 @@ export function buildPage(page, options = {}) {
     path:page.path,assetBase:options.canvas?options.canvasBase||'/_manage/assets':''
   });
   updateBlog($,page,options.catalogue);
-  if(page.article&&page.indexable&&document.seo.indexable!==false&&!options.canvas){
+  if(page.article&&page.indexable&&document.seo.indexable!==false){
     const actions=sharing(page.canonical,page.heading,options.siteSettings);
     const original=$('main [aria-label="Social Share"]').first();
     if(original.length)original.replaceWith(actions);
@@ -327,6 +327,15 @@ export function buildPage(page, options = {}) {
       }).append(button.contents()));
     }
   });
+  if(document.canvasCopy){
+    const root=$('#main_MF')[0];
+    if(root)for(const entry of canvasCopyEntries(root,{
+      children:node=>node.children??[],tag:node=>node.name,
+      attr:(node,name)=>node.attribs?.[name],text:node=>node.type==='text',
+      read:node=>node.data,write:(node,value)=>{node.data=value;},
+      setAttr:(node,name,value)=>{node.attribs[name]=value;}
+    }))if(Object.hasOwn(document.canvasCopy,entry.key))entry.write(document.canvasCopy[entry.key]);
+  }
   const metadata = { ...page.meta };
   if(page.article&&page.managed){
     metadata['article:published_time']=page.article.date;
@@ -408,15 +417,6 @@ export function buildPage(page, options = {}) {
     (imports.enhanced||effects||options.canvas?'<script src="'+versioned('/blocks.js',canvasBase)+'" defer></script>':'');
   const style=styles||customDesign||imports.css?'<style>'+imports.css+'\n'+styles+'\n'+customDesign+'</style>':'';
   const blockStyles=imports.enhanced||effects||globalLayout||options.canvas?'<link rel="stylesheet" href="'+versioned('/blocks.css',canvasBase)+'">':'';
-  if(document.canvasCopy){
-    const root=$('#main_MF')[0];
-    if(root)for(const entry of canvasCopyEntries(root,{
-      children:node=>node.children??[],tag:node=>node.name,
-      attr:(node,name)=>node.attribs?.[name],text:node=>node.type==='text',
-      read:node=>node.data,write:(node,value)=>{node.data=value;},
-      setAttr:(node,name,value)=>{node.attribs[name]=value;}
-    }))if(Object.hasOwn(document.canvasCopy,entry.key))entry.write(document.canvasCopy[entry.key]);
-  }
   const frameFix = '<div id="SITE_CONTAINER">'  + $('#main_MF').prop('outerHTML') + '</div>';
   const head = Object.entries(metadata).map(([name, value]) =>
     '<meta ' + (/^(og|article):/.test(name) ? 'property' : 'name') + '="' + e(name) + '" content="' + e(value) + '">').join('');

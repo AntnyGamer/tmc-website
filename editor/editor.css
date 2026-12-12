@@ -238,3 +238,8 @@ button.primary{font-weight:650}
 #insert-target{display:none}
 @media(max-width:1150px){.workspace{--left-width:182px;--right-width:225px}body>header{gap:8px}.toolbar{gap:8px}.toolbar-group+.toolbar-group{padding-inline-start:8px}}
 @media(max-width:760px){.workspace{grid-template-columns:56px minmax(0,1fr);grid-template-rows:auto auto auto auto auto}.tool-rail>button,.tool-rail>details>summary{font-size:10px}.stage{padding:8px}.publish-group{margin-inline-start:0}.toolbar-group+.toolbar-group{padding:0}body>header{padding:8px}}
+
+.page-results details{border-top:1px solid var(--line);border-bottom:0}
+.page-results details summary{padding:8px 7px}
+.page-results details button{display:block;width:100%;padding-inline-start:16px}
+.error,#new-page-error{color:#af3042}

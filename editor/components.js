@@ -107,7 +107,7 @@ export const teamPortraitSizes = '(max-width: 1023px) 240px, 180px';
 const chevron = direction => '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="' +
   (direction < 0 ? 'M15.5 5 L8.5 12 L15.5 19' : 'M8.5 5 L15.5 12 L8.5 19') + '"/></svg>';
 export const stepButton = (prefix, direction, label, state = '') => '<button type="button" class="' + prefix + (direction < 0 ? 'previous' : 'next') +
-  '" data-step="' + direction + '" aria-label="' + label + '"' + state + '>' + chevron(direction) + '</button>';
+  '" data-step="' + direction + '" aria-label="' + escape(label) + '"' + state + '>' + chevron(direction) + '</button>';
 
 export function teamMarkup(items, image, trackId = 'team-pages', labels = {}) {
   if (!items.length) return '';
@@ -117,7 +117,7 @@ export function teamMarkup(items, image, trackId = 'team-pages', labels = {}) {
   for (let i = 0; i < items.length; i += teamSlideSize) {
     panels.push('<div class="team-page" data-slide data-active="' + (i === 0) + '" aria-hidden="' + (i !== 0) +
       '" role="group" aria-roledescription="slide" aria-label="' + escape(copy.slideLabel) + ' ' + (i / teamSlideSize + 1) + ' of ' + count + '">' +
-      items.slice(i, i + teamSlideSize).map(item => '<article class="team-card"><div class="team-portrait">' +
+      items.slice(i, i + teamSlideSize).map(item => '<article class="team-card" data-team-member="' + escape(item._id) + '"><div class="team-portrait">' +
         image(item.photo, item.altText || copy.portraitPrefix + item.title) +
         '</div><div class="team-details"><p class="team-role">' + escape(item.role) + '</p><h2 class="team-name">' +
         escape(item.title) + '</h2><p class="team-description">' + escape(item.description) + '</p></div></article>').join('') + '</div>');
@@ -143,7 +143,7 @@ export function canvasCopyEntries(root, adapter, original = entry => entry.read(
     const entry={node,parent,attribute,read:()=>attribute?attr(node,attribute):read(node),
       write:value=>{
         if(attribute)return setAttr(node,attribute,value);
-        if(tag(parent)==='option'&&attr(parent,'value')===undefined)setAttr(parent,'value',read(node).trim());
+        if(tag(parent)==='option'&&attr(parent,'value')===undefined)setAttr(parent,'value',read(node).replace(/[\t\n\f\r ]+/g,' ').trim());
         write(node,value);
       }};
     const source=original(entry);
@@ -154,13 +154,13 @@ export function canvasCopyEntries(root, adapter, original = entry => entry.read(
   }
   function walk(node,path){
     const name=tag(node);
-    if(!name||['script','style','noscript','svg','template','iframe'].includes(name))return;
+    if(!name||attr(node,'data-editor-only')!==undefined||['script','style','noscript','svg','template','iframe'].includes(name))return;
     if(attr(node,'data-component'))path='component:'+attr(node,'data-component');
     else if(attr(node,'id'))path='id:'+attr(node,'id');
     // Never rewrite dynamic counters, announcements or hidden antispam fields.
     if(attr(node,'aria-live')!==undefined||attr(node,'role')==='status'||attr(node,'data-counter')!==undefined||
       attr(node,'data-slide-status')!==undefined||attr(node,'hidden')!==undefined&&name==='label')return;
-    if(['input','textarea'].includes(name)&&attr(node,'placeholder'))add(node,node,path+'@placeholder','placeholder');
+    if(['input','textarea'].includes(name)&&attr(node,'placeholder')!==undefined)add(node,node,path+'@placeholder','placeholder');
     if(name==='textarea')return;
     const counts=new Map();
     for(const child of children(node)){

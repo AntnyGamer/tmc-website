@@ -58,7 +58,7 @@ function galleries(rows, variants, copy = widgetCopyDefaults.galleries) {
       '<div class="album-slideFrame" data-slide' + (i ? ' hidden' : '') + '><a class="album-photoButton" data-gallery-photo href="' + e(photo.photo) +
       '" data-caption="' + e(photo.caption) + '" data-description="' + e(photo.description) + '" aria-label="' + e(copy.viewPrefix + (photo.altText || photo.gallery)) + '">' +
       picture(photo.photo, photo.altText || photo.gallery, variants, { sizes: '(max-width: 600px) 90vw, (max-width: 900px) 45vw, 30vw' }) + '</a></div>').join('') +
-      (photos.length > 1 ? stepButton('album-', -1, e(copy.previous)) + stepButton('album-', 1, e(copy.next)) : '') +
+      (photos.length > 1 ? stepButton('album-', -1, copy.previous) + stepButton('album-', 1, copy.next) : '') +
       '<span class="album-count" role="status" aria-live="polite" data-counter>1 / ' + photos.length + '</span></div><h2>' +
       e(photos[0].gallery) + '</h2></article>').join('') +
       '</div><p class="album-footer">' + e(copy.footerIntro) + '<a href="/events">' + e(copy.footerLink) + '</a></p>' +
@@ -106,7 +106,7 @@ function application(mode, portal) {
     '<span>I accept the <a href="/terms-conditions" target="_blank" rel="noopener noreferrer">Terms &amp; Conditions</a> (including media use, for which I may withdraw consent) and acknowledge the <a href="/privacy-policy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.' +
     '<span data-minor hidden> I confirm I have the parental or guardian permission described in the Terms.</span></span></label></fieldset>' +
     '<p class="signup-privacyNote">If approved, you’ll create your membership password in the TMC Portal. Your name and account number will appear on the portal’s public sign-in list.</p>' +
-    (mode === 'preview' ? '<div class="signup-captcha"><p class="signup-privacyNote">Preview form. Use sample information. A confirmation email will not be sent.</p></div>' : '<div class="signup-captcha" data-captcha></div>') +
+    (mode === 'preview' ? '<div class="signup-captcha"><p class="signup-privacyNote" data-editor-only>Preview form. Use sample information. A confirmation email will not be sent.</p></div>' : '<div class="signup-captcha" data-captcha></div>') +
     '<button type="submit" class="signup-submit">Submit application</button>' +
     formValidation('application-validation-error') + '<p class="form-status" role="status" tabindex="-1" data-form-status></p></form>';
 }
@@ -173,8 +173,12 @@ function configureFormMarkup(markup,kind,settings){
   if(!custom&&!feedback)return markup;
   const $=load(markup,{},false);
   const defaults=widgetCopyDefaults[kind];
-  const setText=(selector,key)=>{if(Object.hasOwn(custom??{},key))$(selector).first().contents().filter((_,node)=>node.type==='text').first().replaceWith(e(custom[key]));};
-  const setLabel=(selector,key)=>{if(Object.hasOwn(custom??{},key))$(selector).first().contents().filter((_,node)=>node.type==='text').first().replaceWith(e(custom[key]));};
+  const setText=(selector,key)=>{
+    if(!Object.hasOwn(custom??{},key))return;
+    const node=$(selector).first().contents().filter((_,node)=>node.type==='text')[0];
+    if(node)node.data=custom[key];
+  };
+  const setLabel=setText;
   if(kind==='contact'){
     const fields=['firstName','lastName','email','inquiry','message'];
     setText('.contact-shell h3','heading');
@@ -198,10 +202,9 @@ function configureFormMarkup(markup,kind,settings){
     }
     if(Object.hasOwn(custom??{},'reasonPlaceholder'))$('[name="reason"]').attr('placeholder',custom.reasonPlaceholder);
     setLabel('label:has([name="subscribe"])','newsletter');
-    for(const [key,selector] of [['acceptIntro','.signup-agreement > span'],['acceptMiddle','.signup-agreement > span'],['acceptEnd','.signup-agreement > span']]){
-      if(!Object.hasOwn(custom??{},key))continue;
-      const nodes=$(selector).first().contents().filter((_,node)=>node.type==='text');
-      nodes.eq(key==='acceptIntro'?0:key==='acceptMiddle'?1:2).replaceWith(e(custom[key]));
+    const agreement=$('.signup-agreement > span').first().contents().filter((_,node)=>node.type==='text').toArray();
+    for(const [i,key] of ['acceptIntro','acceptMiddle','acceptEnd'].entries()){
+      if(Object.hasOwn(custom??{},key)&&agreement[i])agreement[i].data=custom[key];
     }
     if(Object.hasOwn(custom??{},'terms'))$('.signup-agreement a[href="/terms-conditions"]').text(custom.terms);
     if(Object.hasOwn(custom??{},'privacy'))$('.signup-agreement a[href="/privacy-policy"]').text(custom.privacy);
