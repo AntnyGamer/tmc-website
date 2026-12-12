@@ -7,8 +7,7 @@ import { structuredData } from './seo.mjs';
 import { applySiteSettings } from './site-settings.mjs';
 import { analyticsPath } from './analytics.mjs';
 import { emptyDocument } from './document.mjs';
-import {blockMarkup,canvasCopyEntries,textWidthRules,blogLayoutSelector,layoutMarker,expandedTextAt} from '../editor/components.js';
-import {proseMarkup} from '../editor/prose.js';
+import {blockMarkup,canvasCopyEntries,textWidthRules,blogLayoutSelector,layoutMarker,expandedTextAt,proseMarkup} from '../editor/components.js';
 import {sharing} from './public-discovery.mjs';
 import {fontAlias,fontFace,fontPath} from './fonts.mjs';
 import {cloneImported,namespaceAnchors} from './imported-sections.mjs';
@@ -209,9 +208,11 @@ function applyChanges($,doc,registry,{strict,library,variants,canvas,canvasBase}
             'data-duration':String(duration),'data-delay':String(delay),style:(element.attr('style')??'')+';--motion-duration:'+duration+'ms'});
         }
         if(change.prose){
-          if(!item.articleSource&&!['paragraph','heading','list'].includes(item.type))throw Error('Choose article text to format.');
-          element[0].name='div';
-          element.addClass('article-prose').html(proseMarkup(change.prose,fonts));
+          const sectionHeading=item.tag==='section'&&item.target&&item.id.startsWith('new-');
+          if(!sectionHeading&&!item.articleSource&&!['paragraph','heading','list'].includes(item.type))throw Error('Choose article text to format.');
+          const target=sectionHeading?item.target:element;
+          target[0].name='div';
+          target.addClass('article-prose').html(proseMarkup(change.prose,fonts));
         }else if (item.editableText) {
           if(change.richText&&item.tag!=='a')(item.target??element).html(richMarkup(change.richText));
           else if(change.text!==undefined){
@@ -384,7 +385,9 @@ export function buildPage(page, options = {}) {
   const metadata = { ...page.meta };
   if(page.article&&page.managed){
     metadata['article:published_time']=page.article.date;
-    if(page.article.summary)metadata.description=page.article.summary;
+    if(page.article.summary&&page.article.summary!==page.originalArticle?.summary)
+      metadata['og:description']=metadata.description=page.article.summary;
+    if(page.heading!==page.defaultHeading)metadata['og:title']=page.heading;
     if(page.article.cover)metadata['og:image']='https://www.themoralcoalition.org'+page.article.cover;
   }
   if(page.article){
@@ -467,7 +470,7 @@ export function buildPage(page, options = {}) {
     '<meta ' + (/^(og|article):/.test(name) ? 'property' : 'name') + '="' + e(name) + '" content="' + e(value) + '">').join('');
   return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
     preload + '<title>' + e(title) + '</title><link rel="canonical" href="' + e(page.canonical) + '">' + head + (options.canvas?'':'<link rel="alternate" type="application/rss+xml" title="The Moral Coalition" href="/rss.xml">') +
-    '<link rel="stylesheet" href="' + versioned('/layout/'+(layoutKeys.get(page.key??'home')??page.key??'home')+'.css',canvasBase) + '"><link rel="stylesheet" href="' + versioned('/site.css',canvasBase) + '">' + '<link rel="stylesheet" href="'+versioned('/footer.css',canvasBase)+'">' + blockStyles + style +
+    '<link rel="stylesheet" href="' + versioned('/layout/'+(layoutKeys.get(page.key??'home')??page.key??'home')+'.css',canvasBase) + '"><link rel="stylesheet" href="' + versioned('/site.css',canvasBase) + '">' + '<link rel="stylesheet" href="'+versioned(canvasBase?'/layout/footer.css':'/footer.css',canvasBase)+'">' + blockStyles + style +
     (options.canvas || !schema.length ? '' : schema.map(block => '<script type="application/ld+json">' + json(block) + '</script>').join('')) +
     '</head><body class="responsive"' + (options.canvas ? ' data-canvas="true"' : '') + '><a class="site-skip" href="#' + e($('main').first().attr('id')) + '">Skip to content</a>' +
     prompt + frameFix + script + (analytics?'<script src="'+versioned('/analytics.js')+'" data-ga-path="'+e(analyticsPath(page))+'" data-campaigns="'+

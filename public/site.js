@@ -6,6 +6,7 @@ for(const group of document.querySelectorAll('[data-share-url]')){
   const status=group.querySelector('[data-share-status]');
   const native=group.querySelector('[data-share-native]');
   const copy=group.querySelector('[data-share-copy]');
+  let reset;
   if(navigator.share){
     native.hidden=false;
     native.addEventListener('click',async()=>{
@@ -14,7 +15,11 @@ for(const group of document.querySelectorAll('[data-share-url]')){
     });
   }
   copy.addEventListener('click',async()=>{
-    try{await navigator.clipboard.writeText(url);status.textContent='Link copied.';}
+    clearTimeout(reset);
+    try{
+      await navigator.clipboard.writeText(url);status.textContent='Link copied.';
+      reset=setTimeout(()=>{status.textContent='';},3500);
+    }
     catch{
       const input=document.createElement('input');
       input.value=url;input.readOnly=true;input.setAttribute('aria-label','Shareable link');

@@ -129,6 +129,8 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     const url=new URL(res.req.originalUrl,'http://localhost');
     if(mode==='production'&&assetVersions.get(url.pathname)&&url.searchParams.get('v')===assetVersions.get(url.pathname))res.setHeader('Cache-Control','public, max-age=31536000, immutable');
   };
+  // The portal already forwards /layout/*.css for the protected canvas.
+  app.get('/layout/footer.css',(_req,res)=>res.sendFile('footer.css',{root:localPath('public/')}));
   app.get('/layout/:name',(req,res,next)=>{
     const name=req.params.name;
     const target=name.endsWith('.css')&&layoutKeys.get(name.slice(0,-4));

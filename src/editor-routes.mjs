@@ -176,7 +176,7 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
       const edited=Boolean(drafts[page.id]&&!isDeepStrictEqual(contentOnly(drafts[page.id]),contentOnly(documents[page.id])));
       const published=Boolean(initial&&['public','unlisted'].includes(initial.visibility));
       return {id:page.id,title:page.heading,path:page.path,published,edited,version:saved.version,savedAt:saved.savedAt,
-        date:page.article.date,visibility:page.visibility,schedule,
+        date:page.article.date,cover:page.article.cover,publishedPath:published?initial.path:null,publishedVisibility:published?initial.visibility:null,visibility:page.visibility,schedule,
         state:page.visibility==='trash'?'trashed':schedule&&!schedule.failure?'scheduled':edited||!published?'draft':'published'};
     }));
   });
