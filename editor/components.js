@@ -77,7 +77,8 @@ function newsletter(block,{route,contactKey,preview}){
     data-progress-text="${copy.progressText}" data-security-error="${copy.securityError}"
     data-challenge-prompt="${copy.challengePrompt}" data-error-text="${copy.errorText}"
     data-success-text="${copy.successText}">`+
-    (copy.title?html`<h3 id="newsletter-title-${block.id}">${copy.title}</h3>`:'')+html`
+    (copy.title?html`
+    <h3 id="newsletter-title-${block.id}">${copy.title}</h3>`:'')+html`
     <label>${copy.emailLabel} <input name="email" type="email" maxlength="254" autocomplete="email" placeholder="${copy.emailPlaceholder}" required></label>
     <label class="managed-check"><input type="checkbox" name="consent" required> ${copy.consent}</label>
     <p><a href="${copy.privacyHref}">${copy.privacyLabel}</a></p>
