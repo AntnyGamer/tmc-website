@@ -1,5 +1,6 @@
 // Render the structured blocks in both the editor canvas and the published page.
-const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const entities={'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'};
+const escape=value=>String(value??'').replace(/[&<>"']/g,c=>entities[c]);
 const html=(parts,...values)=>parts.reduce((out,part,index)=>out+part+(index<values.length?escape(values[index]):''),'');
 export const galleryDefaults={mode:'grid',viewer:'link',gap:12,ratio:'4 / 3',interval:0,
   previousLabel:'Previous slide',nextLabel:'Next slide',pauseLabel:'Pause slideshow',playLabel:'Play slideshow',

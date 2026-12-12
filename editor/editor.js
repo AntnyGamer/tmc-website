@@ -2291,23 +2291,24 @@ function snapshotSelection(){
   if(selection.size>1)return null;
   const selectedNode=nodeFor(state.selected);
   const original=importedSection(selectedNode);
-  const selected=selectedManaged()??original?.value??importedBlock(nodeFor(state.selected));
+  const managed=selectedManaged();
+  const selected=managed??original?.value??importedBlock(selectedNode);
   if(!selected||state.preview)return null;
   const value=structuredClone(selected), section=Array.isArray(value.blocks);
   const ids=original?.keys??(section?managedSectionIds(value):[value.id]);
   const changes=Object.fromEntries(ids.filter(id=>state.doc.changes[id]).map(id=>[id,structuredClone(state.doc.changes[id])]));
-  const canvasText=original||selectedManaged()?copiedCanvasText(selectedNode):[];
+  const canvasText=original||managed?copiedCanvasText(selectedNode):[];
   if(original){
     value.id='new-'+crypto.randomUUID();
     const mapped=new Map(ids.map((id,index)=>[id,index?value.id+'-i'+index:value.id]));
     return {section,value,changes:Object.fromEntries(ids.flatMap(id=>changes[id]?[[mapped.get(id),changes[id]]]:[])),
       ...(canvasText.length?{canvasText:rekeyCanvasText(canvasText,mapped,null,value.id.replace(/^new-/,'copy-'))}:{})};
   }
-  if(!selectedManaged()){
+  if(!managed){
     const patch=changes[value.id]??={};
     delete patch.locked;
     if(!['link','button','image','video'].includes(value.type)&&!patch.richText){
-      const runs=richRuns(nodeFor(value.id));
+      const runs=richRuns(selectedNode);
       if(runs.length<=160&&runs.some(run=>run.marks||run.href))patch.richText=runs;
     }
   }
@@ -2317,8 +2318,9 @@ function copySelection(){
   const snapshot=snapshotSelection();
   if(!snapshot)return false;
   clipboard=snapshot;
-  $('paste').disabled=!canPaste(clipboard);
-  $('paste-section').disabled=!clipboard.section||!canPaste(clipboard);
+  const allowed=canPaste(clipboard);
+  $('paste').disabled=!allowed;
+  $('paste-section').disabled=!clipboard.section||!allowed;
   return true;
 }
 function canPaste(snapshot){
@@ -2352,13 +2354,8 @@ function pasteSelection(snapshot=clipboard){
       }
     }
     if(snapshot.section){
-      const ids=new Map();
-      for(const item of [...value.blocks,...(value.groups??[])]){
-        const old=item.id;
-        rekey(item);
-        ids.set(old,item.id);
-      }
-      for(const group of value.groups??[])group.members=group.members.map(id=>ids.get(id));
+      for(const item of [...value.blocks,...(value.groups??[])])rekey(item);
+      for(const group of value.groups??[])group.members=group.members.map(id=>copyIds.get(id));
       const order=sections().map(node=>node.dataset.pageSection);
       const selected=nodeFor(state.selected)?.closest('[data-page-section]')?.dataset.pageSection;
       order.splice(selected?order.indexOf(selected)+1:order.length,0,value.id);
