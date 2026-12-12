@@ -108,7 +108,7 @@ const block = z.discriminatedUnion('type', [
   z.strictObject({id:z.string().regex(idPattern),type:z.literal('popup'),config:popupConfig}),
   z.strictObject({id:z.string().regex(idPattern),type:z.literal('form'),config:formConfig}),
   z.strictObject({id:z.string().regex(idPattern),type:z.literal('newsletter'),config:z.strictObject({
-    title:z.string().max(120), emailLabel:z.string().trim().min(1).max(140), emailPlaceholder:z.string().max(140).optional(),
+    title:z.string().max(120),formLabel:z.string().trim().min(1).max(100), emailLabel:z.string().trim().min(1).max(140), emailPlaceholder:z.string().max(140).optional(),
     consent:z.string().trim().min(1).max(500), privacyLabel:z.string().trim().min(1).max(100),
     privacyHref:link, button:z.string().trim().min(1).max(100),
     unavailable:z.string().trim().min(1).max(300),

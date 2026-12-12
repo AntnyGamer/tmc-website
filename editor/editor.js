@@ -1701,7 +1701,7 @@ function configureForm(parent,block){
 function configureNewsletter(parent,block){
   const value={...newsletterDefaults,...block.config};
   const fields=[
-    ['title','Form heading',120],['emailLabel','Email field label',140],
+    ['title','Form heading (optional)',120],['formLabel','Accessible form name',100],['emailLabel','Email field label',140],
     ['emailPlaceholder','Email placeholder (optional)',140],['consent','Consent statement',500],
     ['privacyLabel','Privacy link label',100],['privacyHref','Privacy link destination',1800],
     ['button','Subscribe button label',100],['unavailable','Unavailable message',300],

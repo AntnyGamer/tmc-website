@@ -7,7 +7,7 @@ export const galleryDefaults={mode:'grid',viewer:'link',gap:12,ratio:'4 / 3',int
 export const formDefaults={submitLabel:'Submit',requiredLabel:' (required)',unavailableText:'This form is temporarily unavailable.',
   progressText:'Submitting\u2026',securityError:'The security check could not complete. Try again.',
   challengePrompt:'Complete the security check and submit again.',errorText:''};
-export const newsletterDefaults={title:'The Moral Coalition newsletter',emailLabel:'Email address',emailPlaceholder:'',
+export const newsletterDefaults={title:'The Moral Coalition newsletter',formLabel:'Newsletter signup',emailLabel:'Email address',emailPlaceholder:'',
   consent:'I agree to receive The Moral Coalition\u2019s newsletter by email. I can unsubscribe at any time.',
   privacyLabel:'Privacy Policy',privacyHref:'/privacy-policy',button:'Subscribe',unavailable:'Newsletter signup is temporarily unavailable.',
   progressText:formDefaults.progressText,securityError:formDefaults.securityError,challengePrompt:formDefaults.challengePrompt,
@@ -71,12 +71,13 @@ function form(block,{route,contactKey,preview}){
 }
 function newsletter(block,{route,contactKey,preview}){
   const copy={...newsletterDefaults,...block.config};
+  const accessible=copy.title?html` aria-labelledby="newsletter-title-${block.id}"`:html` aria-label="${copy.formLabel}"`;
   return html`<form method="post" action="/submit/newsletter" data-managed-form="${block.id}" data-newsletter-form data-page-route="${route}"
-    data-turnstile-key="${preview?'':contactKey??''}" aria-labelledby="newsletter-title-${block.id}"
+    data-turnstile-key="${preview?'':contactKey??''}"`+accessible+html`
     data-progress-text="${copy.progressText}" data-security-error="${copy.securityError}"
     data-challenge-prompt="${copy.challengePrompt}" data-error-text="${copy.errorText}"
-    data-success-text="${copy.successText}">
-    <h3 id="newsletter-title-${block.id}">${copy.title}</h3>
+    data-success-text="${copy.successText}">`+
+    (copy.title?html`<h3 id="newsletter-title-${block.id}">${copy.title}</h3>`:'')+html`
     <label>${copy.emailLabel} <input name="email" type="email" maxlength="254" autocomplete="email" placeholder="${copy.emailPlaceholder}" required></label>
     <label class="managed-check"><input type="checkbox" name="consent" required> ${copy.consent}</label>
     <p><a href="${copy.privacyHref}">${copy.privacyLabel}</a></p>
