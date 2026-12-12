@@ -157,13 +157,16 @@ function applyChanges($,doc,registry,{strict,library,variants,canvas,canvasBase}
   const lookup = new Map(order.map(element => [$(element).attr('data-page-section'), element]));
   const rules = [], fonts=new Set();
   let enhanced=false;
+  const changes=Object.entries(doc.changes).flatMap(([id,change])=>{
+    const item=registry.get(id);
+    if(!item){
+      if(strict)throw Error('Unknown component: '+id);
+      return [];
+    }
+    return [{id,change,item}];
+  });
   for (let level = 0; level < sizes.length; level++) {
-    for (const [id, change] of Object.entries(doc.changes)) {
-      const item = registry.get(id);
-      if (!item) {
-        if (strict) throw Error('Unknown component: ' + id);
-        continue;
-      }
+    for (const {id,change,item} of changes) {
       const { element } = item;
       if (level === 0) {
         if (change.removed) element.remove();
@@ -190,8 +193,9 @@ function applyChanges($,doc,registry,{strict,library,variants,canvas,canvasBase}
         if(change.alt!==undefined&&['img','video'].includes(item.tag))element.attr(item.tag==='img'?'alt':'aria-label',change.alt);
       }
       const appearance=change.styles?.[sizes[level]];
-      const font=appearance?.fontFamily;
-      if(fontPath.safeParse(font).success){
+      if(!appearance)continue;
+      const font=appearance.fontFamily;
+      if(typeof font==='string'&&font.startsWith('/uploads/')&&fontPath.safeParse(font).success){
         if(!library?.isFont(font))throw Error('The selected font is unavailable.');
         fonts.add(font);
       }
@@ -327,14 +331,14 @@ export function buildPage(page, options = {}) {
       }).append(button.contents()));
     }
   });
-  if(document.canvasCopy){
+  if(document.canvasCopy&&Object.keys(document.canvasCopy).length){
     const root=$('#main_MF')[0];
     if(root)for(const entry of canvasCopyEntries(root,{
       children:node=>node.children??[],tag:node=>node.name,
       attr:(node,name)=>node.attribs?.[name],text:node=>node.type==='text',
       read:node=>node.data,write:(node,value)=>{node.data=value;},
       setAttr:(node,name,value)=>{node.attribs[name]=value;}
-    }))if(Object.hasOwn(document.canvasCopy,entry.key))entry.write(document.canvasCopy[entry.key]);
+    },null,document.canvasCopy))entry.write(document.canvasCopy[entry.key]);
   }
   const metadata = { ...page.meta };
   if(page.article&&page.managed){

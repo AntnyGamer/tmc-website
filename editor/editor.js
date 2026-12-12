@@ -41,7 +41,9 @@ const importSources = new Map();
 const renderedTeams = new WeakMap();
 const groupState = new Map();
 const copyOriginals=new WeakMap();
-let copyEntries=[],activeTextEdit=null,copyOptionMenu=null;
+let copyEntries=[],copyByNode=new WeakMap(),copyParents=new Set(),activeTextEdit=null,copyOptionMenu=null;
+const renderedSections=new WeakMap();
+const assetOptionCache=new WeakMap();
 const copyAdapter={
   children:node=>node.childNodes,tag:node=>node.localName,
   attr:(node,name)=>node.getAttribute(name)??undefined,text:node=>node.nodeType===3,
@@ -51,24 +53,28 @@ const copyAdapter={
 function refreshCanvasCopy(){
   const root=canvasDoc.querySelector('#main_MF');
   if(!root)return;
-  const previousParents=new Set(copyEntries.map(entry=>entry.parent));
-  for(const parent of previousParents)parent.classList.remove('editor-copy-target');
-  copyEntries=canvasCopyEntries(root,copyAdapter,entry=>{
-    const current=entry.read(),stored=copyOriginals.get(entry.node);
+  const nextParents=new Set();
+  copyByNode=new WeakMap();
+  copyEntries=canvasCopyEntries(root,copyAdapter,(node,current)=>{
+    const stored=copyOriginals.get(node);
     return stored&&current===stored.applied?stored.source:current;
   });
   for(const entry of copyEntries){
     const value=state.doc.canvasCopy?.[entry.key]??entry.source;
     if(entry.read()!==value)entry.write(value);
     copyOriginals.set(entry.node,{source:entry.source,applied:value});
-    if(!state.preview)entry.parent.classList.add('editor-copy-target');
+    copyByNode.set(entry.node,entry);
+    if(!state.preview)nextParents.add(entry.parent);
   }
+  for(const parent of copyParents)if(!nextParents.has(parent))parent.classList.remove('editor-copy-target');
+  for(const parent of nextParents)if(!copyParents.has(parent))parent.classList.add('editor-copy-target');
+  copyParents=nextParents;
 }
 function clickedCopy(event,element=event.target){
   if(!element||element.closest('[data-counter],[data-slide-status],svg,[aria-hidden=true]:not([data-slide])'))return null;
   const range=canvasDoc.caretRangeFromPoint?.(event.clientX,event.clientY);
   const caret=range?.startContainer;
-  const entries=copyEntries.filter(entry=>entry.parent===element||element.contains(entry.parent));
+  const belongs=entry=>entry.parent===element||element.contains(entry.parent);
   const inside=entry=>{
     if(entry.attribute)return entry.parent===element;
     if(!entry.node.isConnected)return false;
@@ -76,7 +82,9 @@ function clickedCopy(event,element=event.target){
     return [...bounds.getClientRects()].some(rect=>event.clientX>=rect.left-2&&event.clientX<=rect.right+2&&
       event.clientY>=rect.top-2&&event.clientY<=rect.bottom+2);
   };
-  return entries.find(entry=>entry.node===caret&&inside(entry))??entries.find(inside)??null;
+  const exact=caret&&copyByNode.get(caret);
+  if(exact&&belongs(exact)&&inside(exact))return exact;
+  return copyEntries.find(entry=>belongs(entry)&&inside(entry))??null;
 }
 function closeCopyOptions(){
   copyOptionMenu?.remove();copyOptionMenu=null;
@@ -419,7 +427,6 @@ function select(id, scroll = false, mode = 'replace') {
   const focused = document.activeElement?.dataset.select;
   showTree();
   if (focused && focused === state.selected) document.querySelector('[data-select="' + CSS.escape(focused) + '"]')?.focus({preventScroll:true});
-  for (const control of document.querySelectorAll('[data-select]')) control.setAttribute('aria-pressed', String(selection.has(control.dataset.select)));
 }
 function declared(node) {
   if (node.dataset.component.startsWith('new-')) return node.dataset.originalText;
@@ -472,7 +479,7 @@ function appearanceRules() {
     return condition ? '@media ' + condition + '{' + rules + '}' : rules;
   }).join('\n');
 }
-function importNode(main,section){
+function importNode(section){
   const {source,component}=section.imported;
   const key=source+'|'+component;
   const fragment=importSources.get(key);
@@ -485,9 +492,9 @@ function importNode(main,section){
       importSources.set(key,{error:true});
       setStatus(error.message,true);
     });
-    return '';
+    return null;
   }
-  if(!fragment.html)return '';
+  if(!fragment.html)return null;
   const token='00000000-0000-4000-8000-000000000000';
   const instance=section.id.slice(4);
   const template=canvasDoc.createElement('template');
@@ -499,59 +506,89 @@ function importNode(main,section){
     const media=src?.match(/\/(media|uploads)\/[a-z0-9_~.-]+$/i)?.[0];
     if(media)node.dataset.mediaSource=media;
   }
-  main.append(panel);
-  return fragment.css.replaceAll(token,instance);
+  return {panel,css:fragment.css.replaceAll(token,instance)};
+}
+function placeSections(main,nodes,anchor=null){
+  for(let i=nodes.length-1;i>=0;i--){
+    const node=nodes[i];
+    if(node.nextElementSibling!==anchor||node.parentElement!==main)main.insertBefore(node,anchor);
+    anchor=node;
+  }
+}
+function sectionSignature(section){
+  const ids=section.imported?Array.from({length:section.imported.count},(_,index)=>index?section.id+'-i'+index:section.id):
+    [section.id,...section.blocks.map(block=>block.id),...(section.groups??[]).map(group=>group.id)];
+  return toJson([section,state.pageSettings.slug,ids.map(id=>state.doc.changes[id])]);
 }
 function newElements(main) {
-  const imports=[];
-  for (const node of main.querySelectorAll(':scope > [data-page-section^="new-"]')) node.remove();
+  const imports=[],panels=[],retained=new Set();
+  const existing=new Map([...main.querySelectorAll(':scope > [data-page-section^="new-"]')].map(node=>[node.dataset.pageSection,node]));
   for (const section of state.doc.sections) {
-    if(section.imported){imports.push(importNode(main,section));continue;}
-    const make = (tag, text = '') => {
-      const node = canvasDoc.createElement(tag); node.textContent = text; return node;
-    };
-    const panel = make('section');
-    Object.assign(panel.dataset, {component:section.id,pageSection:section.id,originalText:section.title});
-    panel.className = 'site-user-section';
-    panel.append(make('h2', section.title));
-    for (const block of section.blocks) {
-      const tag=block.type==='list'?(block.ordered?'ol':'ul'):
-        {paragraph:'p',heading:'h3',link:'a',button:'a',image:'img',video:'video',divider:'hr',spacer:'div',gallery:'div'}[block.type];
-      let node;
-      if(['gallery','popup','form','newsletter'].includes(block.type)){
-        const template=make('template');
-        template.innerHTML=blockMarkup(block,{asset:mediaUrl,route:state.pageSettings.slug,preview:true,image:(src,alt,ratio)=>{
-          const photo=make('img');
-          photo.src=mediaUrl(src);photo.alt=alt;photo.loading='lazy';photo.style.aspectRatio=ratio;
-          return photo.outerHTML;
-        }});
-        node=template.content.firstElementChild;
-        if(block.type==='gallery')node.dataset.galleryBlock='';
-        if(block.type==='gallery'&&!block.images.length){node.textContent='Add photos in Properties.';node.dataset.editorOnly='';}
-      }else if(tag)node=make(tag,block.text);
-      else continue;
-      Object.assign(node.dataset, {component:block.id,originalText:block.text ?? ''});
-      if (safeLink(block.href)) node.setAttribute('href', block.href);
-      if(block.type==='button')node.className='button site-action';
-      if(block.type==='spacer'){node.dataset.spacer='';node.style.height='24px';node.setAttribute('aria-hidden','true');}
-      if(block.type==='list')node.append(...block.items.map(text=>make('li',text)));
-      if(block.src){
-        node.src=mediaUrl(block.src);node.dataset.mediaSource=block.src;
-        if(block.type==='video'){node.controls=true;node.preload='metadata';node.setAttribute('playsinline','');node.setAttribute('aria-label',block.alt||'Video');}
-        else node.alt=block.alt;
-      }
-      panel.append(node);
+    const prior=existing.get(section.id);
+    existing.delete(section.id);
+    const signature=sectionSignature(section);
+    const source=section.imported?importSources.get(section.imported.source+'|'+section.imported.component):null;
+    const cached=prior&&renderedSections.get(prior);
+    if(cached?.signature===signature&&cached.source===source){
+      panels.push(prior);retained.add(prior);if(cached.css)imports.push(cached.css);continue;
     }
-    for (const group of section.groups ?? []) {
-      const members=group.members.map(id=>panel.querySelector('[data-component="'+CSS.escape(id)+'"]'));
-      const box=make('div');
-      Object.assign(box.dataset,{component:group.id,layerGroup:''});
-      members[0].before(box);
-      box.append(...members);
-    }
-    main.append(panel);
+    let rendered;
+    if(section.imported)rendered=importNode(section);
+    else rendered={panel:buildSection(section),css:''};
+    if(!rendered){prior?.remove();continue;}
+    const {panel,css}=rendered;
+    if(prior)prior.replaceWith(panel);else main.append(panel);
+    renderedSections.set(panel,{signature,source,css});
+    panels.push(panel);if(css)imports.push(css);
   }
-  return imports.join('\n');
+  for(const node of existing.values())node.remove();
+  if(!state.doc.order.length&&!arrangedSections)placeSections(main,panels);
+  return {css:imports.join('\n'),retained};
+}
+function buildSection(section){
+  const make = (tag, text = '') => {
+    const node = canvasDoc.createElement(tag); node.textContent = text; return node;
+  };
+  const panel = make('section');
+  Object.assign(panel.dataset, {component:section.id,pageSection:section.id,originalText:section.title});
+  panel.className = 'site-user-section';
+  panel.append(make('h2', section.title));
+  for (const block of section.blocks) {
+    const tag=block.type==='list'?(block.ordered?'ol':'ul'):
+      {paragraph:'p',heading:'h3',link:'a',button:'a',image:'img',video:'video',divider:'hr',spacer:'div',gallery:'div'}[block.type];
+    let node;
+    if(['gallery','popup','form','newsletter'].includes(block.type)){
+      const template=make('template');
+      template.innerHTML=blockMarkup(block,{asset:mediaUrl,route:state.pageSettings.slug,preview:true,image:(src,alt,ratio)=>{
+        const photo=make('img');
+        photo.src=mediaUrl(src);photo.alt=alt;photo.loading='lazy';photo.style.aspectRatio=ratio;
+        return photo.outerHTML;
+      }});
+      node=template.content.firstElementChild;
+      if(block.type==='gallery')node.dataset.galleryBlock='';
+      if(block.type==='gallery'&&!block.images.length){node.textContent='Add photos in Properties.';node.dataset.editorOnly='';}
+    }else if(tag)node=make(tag,block.text);
+    else continue;
+    Object.assign(node.dataset, {component:block.id,originalText:block.text ?? ''});
+    if (safeLink(block.href)) node.setAttribute('href', block.href);
+    if(block.type==='button')node.className='button site-action';
+    if(block.type==='spacer'){node.dataset.spacer='';node.style.height='24px';node.setAttribute('aria-hidden','true');}
+    if(block.type==='list')node.append(...block.items.map(text=>make('li',text)));
+    if(block.src){
+      node.src=mediaUrl(block.src);node.dataset.mediaSource=block.src;
+      if(block.type==='video'){node.controls=true;node.preload='metadata';node.setAttribute('playsinline','');node.setAttribute('aria-label',block.alt||'Video');}
+      else node.alt=block.alt;
+    }
+    panel.append(node);
+  }
+  for (const group of section.groups ?? []) {
+    const members=group.members.map(id=>panel.querySelector('[data-component="'+CSS.escape(id)+'"]'));
+    const box=make('div');
+    Object.assign(box.dataset,{component:group.id,layerGroup:''});
+    members[0].before(box);
+    box.append(...members);
+  }
+  return panel;
 }
 function teamSlides(carousel) {
   return [...(carousel?.querySelectorAll('.team-page')??[])];
@@ -594,23 +631,19 @@ function updateCanvas() {
   const main = canvasDoc?.querySelector('main');
   if (!main || !state.doc || !baseline) return;
   const dialogIds=[...main.querySelectorAll('dialog[open][id]')].map(dialog=>dialog.id);
-  const imports=newElements(main);
+  const {css:imports,retained}=newElements(main);
   const managedHeading=main.querySelector('[data-page-name]');
-  if(managedHeading&&state.doc.page)managedHeading.textContent=state.doc.page.title;
+  if(managedHeading&&state.doc.page&&managedHeading.textContent!==state.doc.page.title)managedHeading.textContent=state.doc.page.title;
   main.classList.toggle('site-flow', main.hasAttribute('data-site-flow') || main.classList.contains('managed-content') || Boolean(state.doc.order.length || state.doc.sections.length));
   if (state.doc.order.length || arrangedSections) {
     const ids = [...new Set([...state.doc.order, ...baselineSections, ...state.doc.sections.map(section => section.id)])];
-    const anchor = !state.doc.order.length && main.querySelector(':scope > .blog-archive');
-    for (const id of ids) {
-      const node = nodeFor(id);
-      if (node?.parentElement === main && node.dataset.pageSection) {
-        if (anchor) anchor.before(node);
-        else main.append(node);
-      }
-    }
+    const anchor = !state.doc.order.length ? main.querySelector(':scope > .blog-archive') : null;
+    const nodes=ids.map(nodeFor).filter(node=>node?.parentElement===main&&node.dataset.pageSection);
+    placeSections(main,nodes,anchor);
     arrangedSections = Boolean(state.doc.order.length);
   }
   for (const node of main.querySelectorAll('[data-component]')) {
+    if(retained.has(node.closest('[data-page-section]')))continue;
     const previous = baseline.get(node.dataset.component);
     const patch = state.doc.changes[node.dataset.component] || {};
     const motion=patch.motion;
@@ -644,10 +677,13 @@ function updateCanvas() {
   }
   updateTeamCanvas(main);
   canvasDoc.dispatchEvent(new Event('tmc:canvas-update'));
-  canvasStyle.textContent = imports+'\n'+appearanceRules()+(!state.preview?'\n.editor-copy-target{cursor:text!important}.editor-option-menu{position:fixed;z-index:10003;max-height:220px;overflow:auto;background:white;border:1px solid #777;box-shadow:0 4px 14px #0003}.editor-option-menu button{width:100%;text-align:left;display:block;padding:8px;background:white;border:0;border-bottom:1px solid #ddd;cursor:text;color:#222}.editor-option-menu button:hover{background:#e8effd}.editor-inline-text{cursor:text!important;outline:2px solid #2563eb;outline-offset:2px;min-width:1ch;display:inline;white-space:pre-wrap}':'');
-  const pageName=main.querySelector('[data-page-name]');
-  const titlePatch=layerPatch(pageName);
-  if(pageName&&titlePatch?.text===undefined&&!titlePatch?.richText)pageName.textContent=(state.doc.page??state.pageSettings).title;
+  const css = imports+'\n'+appearanceRules()+(!state.preview?'\n.editor-copy-target{cursor:text!important}.editor-option-menu{position:fixed;z-index:10003;max-height:220px;overflow:auto;background:white;border:1px solid #777;box-shadow:0 4px 14px #0003}.editor-option-menu button{width:100%;text-align:left;display:block;padding:8px;background:white;border:0;border-bottom:1px solid #ddd;cursor:text;color:#222}.editor-option-menu button:hover{background:#e8effd}.editor-inline-text{cursor:text!important;outline:2px solid #2563eb;outline-offset:2px;min-width:1ch;display:inline;white-space:pre-wrap}':'');
+  if(canvasStyle.textContent!==css)canvasStyle.textContent=css;
+  const titlePatch=layerPatch(managedHeading);
+  if(managedHeading&&titlePatch?.text===undefined&&!titlePatch?.richText){
+    const title=(state.doc.page??state.pageSettings).title;
+    if(managedHeading.textContent!==title)managedHeading.textContent=title;
+  }
   refreshCanvasCopy();
   if(!state.preview)for(const id of dialogIds){const dialog=canvasDoc.getElementById(id);if(dialog&&!dialog.open)dialog.showModal();}
   showPageSettings();
@@ -794,14 +830,14 @@ function showProperties() {
   const section=node?.closest('.site-user-section[data-component^="new-"]');
   const found=node&&findBlock(node.dataset.component);
   const destinations=(state.doc?.sections??[]).filter(item=>item!==found?.section&&item.blocks.length<50&&
-    !item.imported&&nodeFor(item.id)&&!nodeFor(item.id).hidden&&!isLocked(nodeFor(item.id)));
+    !item.imported).map(item=>({item,node:nodeFor(item.id)})).filter(({node})=>node&&!node.hidden&&!isLocked(node));
   $('block-add').disabled=!section||inspectionOnly;
   $('template-save').disabled=state.preview||multi||(!imported&&!state.doc?.sections.some(item=>item.id===state.selected));
   $('insert-target').textContent=section?'Add elements to '+labelFor(section)+'.':'Select an editable section to add an element.';
   $('block-arrange').hidden=!found||inspectionOnly;
   showBlockContent(found?found.section.blocks[found.index]:null,inspectionOnly);
   $('block-move-field').hidden=!found||inspectionOnly||!destinations.length||Boolean(parentGroup(found.section,state.selected));
-  $('block-move').replaceChildren(option('Choose a section',''),...destinations.map(item=>option(labelFor(nodeFor(item.id)),item.id)));
+  $('block-move').replaceChildren(option('Choose a section',''),...destinations.map(({item,node})=>option(labelFor(node),item.id)));
   $('styles-panel').hidden = !node || multi;
   for(const id of ['text','url','alt','image'])$(id).disabled=inspectionOnly;
   if (!node) return;
@@ -810,6 +846,7 @@ function showProperties() {
    $('alt').value=patch.alt??node.getAttribute('alt')??node.getAttribute('aria-label')??'';
   assetOptions($('image'),node.matches('video')?'video':'image',patch.src??node.dataset.mediaSource??'','Current asset');
   const fields = $('styles');
+  const computedStyle=node.ownerDocument.defaultView.getComputedStyle(node);
   fields.replaceChildren();
   function makeField([name,title,control]){
     const label = document.createElement('label'); label.textContent = title;
@@ -846,7 +883,7 @@ function showProperties() {
       const swatch=document.createElement('input');
       swatch.type='color';swatch.disabled=inspectionOnly;
       swatch.setAttribute('aria-label','Choose '+title.toLowerCase());
-      const current=node.ownerDocument.defaultView.getComputedStyle(node)[name].match(/\d+/g);
+      const current=computedStyle[name].match(/\d+/g);
       swatch.value=value??'#'+(current?.slice(0,3).map(channel=>Number(channel).toString(16).padStart(2,'0')).join('')||'000000');
       swatch.addEventListener('change',()=>{input.value=swatch.value;input.dispatchEvent(new Event('change'));});
       const picker=document.createElement('div');picker.className='style-control';
@@ -966,7 +1003,7 @@ function resize(node, width, height) {
   });
 }
 function bindCanvas() {
-  activeTextEdit=null;copyEntries=[];copyOptionMenu=null;
+  activeTextEdit=null;copyEntries=[];copyByNode=new WeakMap();copyParents.clear();copyOptionMenu=null;
   canvasDoc = $('canvas').contentDocument;
   const doc = canvasDoc;
   const main = doc?.querySelector('main');
@@ -2395,8 +2432,13 @@ const fontAlias=path=>'tmc-font-'+path.slice(9,-6);
 function isFont(path){return typeof path==='string'&&/^\/uploads\/[a-f0-9]{64}\.woff2$/.test(path);}
 function userFonts(){return assetList.filter(item=>item.kind==='font'&&!item.archived).map(item=>option(item.name,item.path));}
 function assetOptions(input,kind,selected,placeholder){
-  const options=assetList.filter(item=>item.kind===kind&&(!item.archived||item.path===selected));
-  input.replaceChildren(option(placeholder,''),...options.map(item=>option(item.name,item.path)));
+  const archived=assetList.find(item=>item.path===selected&&item.kind===kind&&item.archived)?.path;
+  const cached=assetOptionCache.get(input);
+  if(cached?.assets!==assetList||cached.kind!==kind||cached.placeholder!==placeholder||cached.archived!==archived){
+    const options=assetList.filter(item=>item.kind===kind&&(!item.archived||item.path===archived));
+    input.replaceChildren(option(placeholder,''),...options.map(item=>option(item.name,item.path)));
+    assetOptionCache.set(input,{assets:assetList,kind,placeholder,archived});
+  }
   input.value=selected??'';
 }
 async function reloadMedia(){

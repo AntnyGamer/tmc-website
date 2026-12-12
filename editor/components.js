@@ -137,28 +137,29 @@ export function canvasCopyKey(path,source){
   for(let i=0;i<value.length;i++){const c=value.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b,33)^c;}
   return (a>>>0).toString(36)+'-'+(b>>>0).toString(36);
 }
-export function canvasCopyEntries(root, adapter, original = entry => entry.read()){
+export function canvasCopyEntries(root, adapter, original = null, overrides = null){
   const {children,tag,attr,text,read,write,setAttr}=adapter;
   const entries=[];
   function add(node,parent,path,attribute){
-    const entry={node,parent,attribute,read:()=>attribute?attr(node,attribute):read(node),
+    const value=attribute?attr(node,attribute):read(node);
+    const source=original?original(node,value):value;
+    if(typeof source!=='string'||!source.trim())return;
+    const key=canvasCopyKey(path,source);
+    if(overrides&&!Object.hasOwn(overrides,key))return;
+    const entry={node,parent,attribute,source,path,key,read:()=>attribute?attr(node,attribute):read(node),
       write:value=>{
         if(attribute)return setAttr(node,attribute,value);
         if(tag(parent)==='option'&&attr(parent,'value')===undefined)setAttr(parent,'value',read(node).replace(/[\t\n\f\r ]+/g,' ').trim());
         write(node,value);
       }};
-    const source=original(entry);
-    if(typeof source!=='string'||!source.trim())return;
-    entry.source=source;
-    entry.path=path;
-    entry.key=canvasCopyKey(path,source);
     entries.push(entry);
   }
   function walk(node,path){
     const name=tag(node);
     if(!name||attr(node,'data-editor-only')!==undefined||['script','style','noscript','svg','template','iframe'].includes(name))return;
-    if(attr(node,'data-component'))path='component:'+attr(node,'data-component');
-    else if(attr(node,'id'))path='id:'+attr(node,'id');
+    const component=attr(node,'data-component'),id=attr(node,'id');
+    if(component)path='component:'+component;
+    else if(id)path='id:'+id;
     else if(name==='nav'&&attr(node,'aria-label')==='Mobile navigation')path='nav:mobile';
     // Never rewrite dynamic counters, announcements or hidden antispam fields.
     if(attr(node,'aria-live')!==undefined||attr(node,'role')==='status'||attr(node,'data-counter')!==undefined||
