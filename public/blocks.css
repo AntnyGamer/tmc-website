@@ -42,3 +42,119 @@
 [data-managed-region] details{position:relative}
 [data-managed-region] details>div{display:grid;gap:.4rem;padding:.5rem}
 @media(max-width:600px){[data-region-inner][data-mobile=stack]{flex-direction:column;align-items:stretch}}
+
+main.site-flow:has([data-page-section="new-newsletter-section"]) {
+  background:linear-gradient(155deg,#f8f6fb,#fff 54%,#f4f1f9);
+}
+main.site-flow > .managed-intro:has(+ [data-page-section="new-newsletter-section"]) {
+  max-width:780px;
+  padding:clamp(3rem,7vw,5.5rem) 1.25rem 1rem;
+  text-align:center;
+}
+main.site-flow > .managed-intro:has(+ [data-page-section="new-newsletter-section"]) h1 {
+  font-size:clamp(2.3rem,6vw,4.1rem);
+  letter-spacing:-.025em;
+}
+main.site-flow > [data-page-section="new-newsletter-section"] {
+  box-sizing:border-box;
+  width:calc(100% - 2rem);
+  max-width:650px;
+  margin:0 auto clamp(3rem,7vw,5rem);
+  padding:clamp(1.4rem,4vw,3rem);
+  border:1px solid #e4dfee;
+  border-radius:20px;
+  background:#fff;
+  box-shadow:0 18px 55px #2d2d3d0c;
+}
+main.site-flow > [data-page-section="new-newsletter-section"] > h2 {
+  font-size:clamp(1.5rem,3.5vw,2rem);
+  text-align:center;
+}
+main.site-flow > [data-page-section="new-newsletter-section"] > p {
+  max-width:52ch;
+  margin:0 auto 1.25rem;
+  text-align:center;
+  color:#544e60;
+}
+main.site-flow [data-page-section="new-newsletter-section"] [data-newsletter-form] {
+  max-width:470px;
+  margin:1.65rem auto 0;
+  gap:1rem;
+}
+main.site-flow [data-page-section="new-newsletter-section"] [data-newsletter-form] h3 {
+  margin:0;
+  font:600 1rem instrument-sans,sans-serif;
+}
+main.site-flow [data-page-section="new-newsletter-section"] [data-newsletter-form] > label:not(.managed-check) {
+  display:grid;
+  gap:.5rem;
+  font-weight:600;
+}
+main.site-flow [data-page-section="new-newsletter-section"] [data-newsletter-form] input[type=email] {
+  box-sizing:border-box;
+  width:100%;
+  min-height:52px;
+  padding:.8rem 1rem;
+  border:1px solid #a49bb6;
+  border-radius:9px;
+  background:#fff;
+  color:#2d2d3d;
+  font:inherit;
+}
+main.site-flow [data-page-section="new-newsletter-section"] [data-newsletter-form] input[type=email]:focus-visible {
+  outline:2px solid var(--tmc-focus);
+  outline-offset:2px;
+  border-color:#655193;
+}
+main.site-flow [data-page-section="new-newsletter-section"] [data-newsletter-form] .managed-check {
+  justify-content:flex-start;
+  align-items:flex-start;
+  text-align:left;
+  gap:.75rem;
+  color:#504b59;
+  font-size:.93rem;
+  line-height:1.5;
+}
+main.site-flow [data-page-section="new-newsletter-section"] [data-newsletter-form] input[type=checkbox] {
+  flex:none;
+  width:18px;
+  height:18px;
+  margin-top:.2rem;
+  accent-color:#655193;
+}
+main.site-flow [data-page-section="new-newsletter-section"] [data-newsletter-form] > p {
+  margin:0;
+  text-align:left;
+  font-size:.9rem;
+}
+main.site-flow [data-page-section="new-newsletter-section"] [data-newsletter-form] a {
+  color:#59437c;
+  text-underline-offset:3px;
+}
+main.site-flow [data-page-section="new-newsletter-section"] [data-newsletter-form] > button[type=submit] {
+  width:100%;
+  min-height:50px;
+  border:0;
+  border-radius:9px;
+  background:#423456;
+  color:#fff;
+  font:600 1rem instrument-sans,sans-serif;
+  cursor:pointer;
+}
+main.site-flow [data-page-section="new-newsletter-section"] [data-newsletter-form] > button[type=submit]:not(:disabled):hover {
+  background:#5a4677;
+}
+main.site-flow [data-page-section="new-newsletter-section"] [data-newsletter-form] > button[type=submit]:disabled {
+  cursor:not-allowed;
+  opacity:.55;
+}
+main.site-flow [data-page-section="new-newsletter-section"] [data-newsletter-form] [data-form-result]:not(:empty) {
+  margin:.2rem 0;
+  padding:.8rem;
+  border-radius:8px;
+  background:#f4f1f9;
+}
+@media(max-width:600px){
+  main.site-flow > .managed-intro:has(+ [data-page-section="new-newsletter-section"]) {padding-top:2.3rem}
+  main.site-flow > [data-page-section="new-newsletter-section"] {width:calc(100% - 1.5rem);padding:1.5rem 1.15rem;border-radius:15px}
+}
