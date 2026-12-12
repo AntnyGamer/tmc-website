@@ -1,9 +1,8 @@
-import {articleFonts} from '../editor/prose.js';
 import { z } from 'zod';
 import { address } from './html.mjs';
 import { pageSettingsSchema } from './pages.mjs';
 import {fontPath} from './fonts.mjs';
-import {maxTeamMembers} from '../editor/components.js';
+import {maxTeamMembers,articleFonts} from '../editor/components.js';
 
 export const idPattern = /^[\w-]{1,110}$/;
 const length = z.string().regex(/^(?:auto|0|(?:[0-9]|[1-9][0-9]{1,3})(?:px|%))$/);

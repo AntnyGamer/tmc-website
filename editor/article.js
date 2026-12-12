@@ -4,8 +4,7 @@ import {EditorView} from 'prosemirror-view';
 import {baseKeymap,chainCommands,splitBlockKeepMarks} from 'prosemirror-commands';
 import {keymap} from 'prosemirror-keymap';
 import {splitListItemKeepMarks,liftListItem} from 'prosemirror-schema-list';
-import {safeLink,fontAlias} from './components.js';
-import {articleFonts,inlineStyles,lineStyle,proseMarkup} from './prose.js';
+import {safeLink,fontAlias,articleFonts,inlineStyles,lineStyle,proseMarkup} from './components.js';
 
 const $=id=>document.getElementById(id);
 const kinds=['p','h2','h3','h4','blockquote'];
@@ -97,8 +96,14 @@ function linesFor(doc){
 const valueMarks=['href',...Object.keys(inlineStyles)];
 function readLines(lines){
   const nodes=[];
+  let list='',items=[];
   for(const line of lines){
-    const list=line.type==='ul'||line.type==='ol';
+    const next=['ul','ol'].includes(line.type)?line.type:'';
+    if(list!==next){
+      if(list)nodes.push(schema.node(list,null,items));
+      list=next;
+      items=[];
+    }
     const content=[];
     for(const run of line.runs){
       const marks=(run.marks??[]).map(name=>schema.mark(name));
@@ -109,14 +114,9 @@ function readLines(lines){
       });
     }
     const node=paragraph.create({...line,kind:list?line.kind??'p':line.type},content);
-    if(!list)nodes.push(node);
-    else{
-      const previous=nodes.at(-1);
-      const entry=item.create(null,node);
-      if(previous?.type.name===line.type)nodes[nodes.length-1]=previous.copy(previous.content.addToEnd(entry));
-      else nodes.push(schema.node(line.type,null,entry));
-    }
+    if(list)items.push(item.create(null,node));else nodes.push(node);
   }
+  if(list)nodes.push(schema.node(list,null,items));
   return Fragment.fromArray(nodes.length?nodes:[emptyLine()]);
 }
 function legacyLines(type,runs){
@@ -164,10 +164,23 @@ function initialContent(node,patch){
   wrap.append(copy);
   return parser.parse(wrap,{topNode:region.create(),preserveWhitespace:true}).content;
 }
+function overlapsText(from,to,node,pos){
+  const start=pos+1,end=pos+node.nodeSize-1;
+  if(from===to)return start<=from&&from<=end;
+  return start===end?from<=start&&start<=to:from<end&&to>start;
+}
+function textBlocks(node){
+  const entries=[];
+  node.descendants((child,pos)=>{
+    if(child.isTextblock){entries.push({node:child,pos});return false;}
+  });
+  return entries;
+}
 function blocks(tr,updates){
   const {from,to}=tr.selection;
   tr.doc.nodesBetween(from,to,(node,pos)=>{
-    if(node.isTextblock&&Object.entries(updates).some(([key,value])=>node.attrs[key]!==value))tr.setNodeMarkup(pos,null,{...node.attrs,...updates});
+    if(node.isTextblock&&overlapsText(from,to,node,pos)&&Object.entries(updates).some(([key,value])=>node.attrs[key]!==value))
+      tr.setNodeMarkup(pos,null,{...node.attrs,...updates});
   });
   return tr;
 }
@@ -221,15 +234,36 @@ function topology(doc){
   });
   return result;
 }
+function sourceDepth($pos){
+  for(let depth=$pos.depth;depth;depth--)if($pos.node(depth).type===region)return depth;
+  return 0;
+}
 function sourceAt($pos){
-  for(let depth=$pos.depth;depth;depth--)if($pos.node(depth).type===region)return $pos.node(depth);
+  const depth=sourceDepth($pos);
+  return depth?$pos.node(depth):null;
+}
+function selectionBookmark({$anchor,$head,anchor,head}){
+  function point($pos){
+    const depth=sourceDepth($pos);
+    return depth?{id:$pos.node(depth).attrs.id,offset:$pos.pos-$pos.start(depth)}:null;
+  }
+  return {anchor,head,anchorSource:point($anchor),headSource:point($head)};
+}
+function restoreSelection(doc,caret){
+  if(!caret)return;
+  const entries=regions(doc);
+  function resolve(point,position){
+    const entry=point&&entries.find(({node})=>node.attrs.id===point.id);
+    return doc.resolve(entry?entry.pos+1+Math.min(point.offset,entry.node.content.size):Math.min(position,doc.content.size));
+  }
+  return TextSelection.between(resolve(caret.anchorSource,caret.anchor),resolve(caret.headSource,caret.head));
 }
 function selectedBlocks(state){
   const values=[];
   const {from,to,empty,$from}=state.selection;
-  if(empty)return [$from.parent];
+  if(empty)return $from.parent.isTextblock?[$from.parent]:[];
   state.doc.nodesBetween(from,to,(node,pos)=>{
-    if(node.isTextblock&&(node.content.size===0||from<pos+node.nodeSize-1&&to>pos+1))values.push(node);
+    if(node.isTextblock&&overlapsText(from,to,node,pos))values.push(node);
   });
   return values;
 }
@@ -246,7 +280,6 @@ function markCoverage(state,name,read){
 // position. The insertion goes at the start of the selection, as in one text block.
 function replaceAcross(state,from,to,slice){
   const tr=state.tr;
-  let insertion;
   for(const {node,pos} of regions(state.doc).reverse()){
     const start=Math.max(from,pos+1),end=Math.min(to,pos+node.nodeSize-1);
     if(start>=end)continue;
@@ -254,15 +287,52 @@ function replaceAcross(state,from,to,slice){
     const $end=state.doc.resolve(end);
     const first=TextSelection.findFrom($start,1,true)?.from;
     const last=TextSelection.findFrom($end,-1,true)?.to;
-    if(first==null||last==null||first>last||first>=pos+node.nodeSize||last<=pos)continue;
+    if(first==null||last==null||first>=last||first>=pos+node.nodeSize||last<=pos)continue;
     tr.deleteRange(first,last);
-    insertion=first;
   }
-  if(insertion==null)return tr;
-  const $insert=tr.doc.resolve(Math.min(insertion,tr.doc.content.size));
-  tr.setSelection(TextSelection.near($insert));
+  tr.setSelection(TextSelection.near(tr.doc.resolve(tr.mapping.map(from,-1))));
   if(slice?.size)tr.replaceSelection(slice);
   return tr.scrollIntoView();
+}
+function breakAcross(state,dispatch,soft=false){
+  const {empty,$from,$to}=state.selection;
+  if(empty||sourceAt($from)===sourceAt($to))return false;
+  const tr=replaceAcross(state,$from.pos,$to.pos);
+  if(soft)tr.replaceSelectionWith(br.create());
+  else chainCommands(enter,baseKeymap.Enter)(state.apply(tr),next=>{
+    for(const step of next.steps)tr.step(step);
+    const {$anchor,$head}=next.selection;
+    tr.setSelection(TextSelection.between(tr.doc.resolve($anchor.pos),tr.doc.resolve($head.pos)));
+    if(next.storedMarksSet)tr.setStoredMarks(next.storedMarks);
+  });
+  dispatch(tr.scrollIntoView());
+  return true;
+}
+function joinAdjacentParagraph(direction){
+  return (state,dispatch)=>{
+    const {$cursor}=state.selection;
+    if(!$cursor||$cursor.parent.type!==paragraph||$cursor.parent.attrs.kind!=='p')return false;
+    const current=sourceAt($cursor);
+    if(!current)return false;
+    const depth=sourceDepth($cursor);
+    if($cursor.depth!==depth+1)return false;
+    const backward=direction<0;
+    const atBoundary=backward?$cursor.parentOffset===0&&$cursor.index(depth)===0:
+      $cursor.parentOffset===$cursor.parent.content.size&&$cursor.indexAfter(depth)===current.childCount;
+    if(!atBoundary)return false;
+    const pos=backward?$cursor.before(depth):$cursor.after(depth);
+    const boundary=state.doc.resolve(pos),neighbor=backward?boundary.nodeBefore:boundary.nodeAfter;
+    if(neighbor?.type!==region)return false;
+    const other=backward?neighbor.lastChild:neighbor.firstChild;
+    if(other.type!==paragraph||other.attrs.kind!=='p')return false;
+    const left=backward?pos-2:$cursor.pos;
+    const right=backward?$cursor.pos:pos+2;
+    const content=backward?$cursor.parent.content:other.content;
+    if(!content.size)return false;
+    const tr=state.tr.delete(right,right+content.size).insert(left,content);
+    dispatch(tr.setSelection(TextSelection.create(tr.doc,left)).scrollIntoView());
+    return true;
+  };
 }
 function fragmentForClipboard(fragment){
   const nodes=[];
@@ -298,7 +368,7 @@ export function createComposer({state,select,locked,hidden,write,undo,redo,setSt
     if(state.selection.empty)return listAt(state)??'';
     const values=[];
     state.doc.nodesBetween(state.selection.from,state.selection.to,(node,pos,parent)=>{
-      if(node.isTextblock&&(node.content.size===0||state.selection.from<pos+node.nodeSize-1&&state.selection.to>pos+1))
+      if(node.isTextblock&&overlapsText(state.selection.from,state.selection.to,node,pos))
         values.push(parent.type===item?state.doc.resolve(pos).node(-1).type.name:'');
     });
     return uniform(values);
@@ -329,8 +399,12 @@ export function createComposer({state,select,locked,hidden,write,undo,redo,setSt
       }else if(field!==document.activeElement&&field.value!==String(value))field.value=value;
     }
   }
-  function focus(){
+  function focus(id){
     if(!view)return;
+    if(id){
+      const entry=regions(view.state.doc).find(({node})=>node.attrs.id===id);
+      if(entry)view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(entry.pos+1),1)));
+    }
     view.focus();
     view.dispatch(view.state.tr.scrollIntoView());
   }
@@ -354,15 +428,20 @@ export function createComposer({state,select,locked,hidden,write,undo,redo,setSt
   function list(name){
     const remove=selectedList(view.state)===name;
     change(tr=>{
-      const {from,to}=tr.selection;
+      const {from,to,anchor,head}=tr.selection;
+      const before=textBlocks(tr.doc);
+      const point=position=>{
+        const index=before.findIndex(({node,pos})=>overlapsText(position,position,node,pos));
+        return index<0?null:{index,offset:position-before[index].pos-1};
+      };
+      const start=point(anchor),end=point(head);
       for(const {node,pos} of regions(tr.doc).reverse()){
         if(pos+node.nodeSize-1<from||pos+1>to)continue;
-        const positions=[];
-        node.descendants((line,offset)=>{if(line.isTextblock)positions.push(pos+offset+2);});
+        const entries=textBlocks(node);
         const lines=linesFor(node);
         const next=lines.map((line,index)=>{
-          if(positions[index]>to||positions[index]+line.runs.reduce((n,run)=>n+run.text.length,0)<from)return line;
-          if(remove&&line.type!==name)return line;
+          const entry=entries[index];
+          if(!overlapsText(from,to,entry.node,pos+1+entry.pos)||remove&&line.type!==name)return line;
           const kind=listTypes.includes(line.type)?line.kind??'p':line.type;
           const result={...line,type:remove?kind:name};
           delete result.kind;
@@ -371,6 +450,11 @@ export function createComposer({state,select,locked,hidden,write,undo,redo,setSt
         });
         const content=readLines(next);
         if(!content.eq(node.content))tr.replaceWith(pos+1,pos+node.nodeSize-1,content);
+      }
+      if(tr.docChanged&&start&&end){
+        const after=textBlocks(tr.doc);
+        tr.setSelection(TextSelection.create(tr.doc,
+          after[start.index].pos+1+start.offset,after[end.index].pos+1+end.offset));
       }
       return tr;
     });
@@ -458,6 +542,7 @@ export function createComposer({state,select,locked,hidden,write,undo,redo,setSt
       change(tr=>blocks(tr,{kind:remove?'p':'blockquote'}));
     }else if(name==='link')openLink();
     else if(name==='spacing')spacing();
+    else if(name==='reset-color'||name==='reset-highlight')change(tr=>inline(tr,name.slice(6),null));
     else if(name==='clear')change(tr=>{
       const {from,to,empty}=tr.selection;
       if(!empty)tr.removeMark(from,to);
@@ -484,8 +569,11 @@ export function createComposer({state,select,locked,hidden,write,undo,redo,setSt
     'Mod-Shift-x':shortcut(()=>toggle('s')),'Mod-k':shortcut(openLink),'Mod-s':shortcut(()=>$('save').click()),
     'Mod-z':shortcut(undo),'Mod-y':shortcut(redo),'Shift-Mod-z':shortcut(redo),
     'Shift-Mod-7':shortcut(()=>list('ol')),'Shift-Mod-8':shortcut(()=>list('ul')),
-    Enter:chainCommands(enter,baseKeymap.Enter),
-    'Shift-Enter':(state,dispatch)=>{dispatch(state.tr.replaceSelectionWith(br.create()).scrollIntoView());return true;}
+    Enter:chainCommands((state,dispatch)=>breakAcross(state,dispatch),enter,baseKeymap.Enter),
+    'Shift-Enter':chainCommands((state,dispatch)=>breakAcross(state,dispatch,true),(state,dispatch)=>{
+      dispatch(state.tr.replaceSelectionWith(br.create()).scrollIntoView());return true;
+    }),
+    Backspace:joinAdjacentParagraph(-1),Delete:joinAdjacentParagraph(1)
   });
   const base=keymap(baseKeymap);
 
@@ -575,8 +663,7 @@ export function createComposer({state,select,locked,hidden,write,undo,redo,setSt
     }
     const doc=schema.node('doc',null,elements);
     layout=topology(doc).join('\n');
-    const selection=caret&&caret.anchor<=doc.content.size&&caret.head<=doc.content.size?
-      TextSelection.between(doc.resolve(caret.anchor),doc.resolve(caret.head)):undefined;
+    const selection=restoreSelection(doc,caret);
     view=new EditorView({mount:host},{
       state:EditorState.create({doc,selection,plugins:[bindings,base]}),
       attributes:{role:'textbox','aria-label':'Article body','aria-multiline':'true',spellcheck:'true'},
@@ -660,7 +747,7 @@ export function createComposer({state,select,locked,hidden,write,undo,redo,setSt
             }
             updates.push({id:node.attrs.id,lines});
           }
-          if(updates.length)write(updates,{anchor:previous.selection.anchor,head:previous.selection.head,placeholder},tr);
+          if(updates.length)write(updates,{...selectionBookmark(previous.selection),placeholder},tr);
         }
         view.updateState(previous.apply(tr));
         if(view.hasFocus())updateSelection();
@@ -686,11 +773,9 @@ export function createComposer({state,select,locked,hidden,write,undo,redo,setSt
   function split(id){
     if(!view||selectedSource()!==id||!id.startsWith('new-'))return;
     const source=sourceAt(view.state.selection.$to);
-    if(source?.attrs.id!==id||entries.get(id)?.hasAttribute('data-article-section-heading'))return;
+    if(source?.attrs.id!==id)return;
     const {$to}=view.state.selection;
-    let depth=$to.depth;
-    while($to.node(depth)!==source)depth--;
-    const offset=$to.pos-$to.start(depth);
+    const offset=$to.pos-$to.start(sourceDepth($to));
     if(offset<=0||offset>=source.content.size)return;
     const before=linesFor(source.cut(0,offset)),after=linesFor(source.cut(offset));
     const empty=[{type:'p',runs:[]}];
@@ -699,6 +784,6 @@ export function createComposer({state,select,locked,hidden,write,undo,redo,setSt
   updateFonts();
   return {mount,unmount,updateFonts,focus,split,
     reveal(){if(view?.hasFocus())view.dispatch(view.state.tr.scrollIntoView());},
-    get selection(){return view&&{id:selectedSource(),anchor:view.state.selection.anchor,head:view.state.selection.head,placeholder};}
+    get selection(){return view&&{...selectionBookmark(view.state.selection),placeholder};}
   };
 }

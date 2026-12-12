@@ -457,7 +457,7 @@ body:not(.article-mode) .article-only,body:not(.workspace-mode) .workspace-only,
   #article-tools .paragraph-tools{grid-column:1/-1;grid-row:3}
   #article-tools :is(.mark-tools,.canvas-history) :is(button,label){width:min(40px,11.8vw)}
   #article-tools #article-align{font-size:14px;max-width:75px}
-  #article-tools.expanded #article-extra{top:auto;bottom:calc(100% + 5px);right:8px}
+  #article-tools.expanded #article-extra{top:auto;bottom:calc(100% + 5px);right:8px;max-width:calc(100% - 16px);flex-wrap:wrap}
   #articles-dialog[open]{width:100%;height:calc(var(--visible-height,100dvh) - 6px);max-width:100%}
   .articles-toolbar{grid-template-columns:1fr 1fr;gap:6px;padding:8px 10px}
   .articles-toolbar .article-search{grid-row:1;grid-column:1}
@@ -516,3 +516,6 @@ body:not(.article-mode) .article-only,body:not(.workspace-mode) .workspace-only,
   #article-tools .mark-tools{grid-column:1;grid-row:2}
   #article-tools .paragraph-tools{grid-column:2;grid-row:2}
 }
+
+#article-tools [data-action^=reset-]{font-size:12px;width:auto;padding-inline:7px;white-space:nowrap}
+@media (prefers-color-scheme:dark){.article-mode #status.error{color:#ff9da5}}

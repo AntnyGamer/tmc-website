@@ -101,7 +101,7 @@ Click the title or body on the writing canvas to edit. Enter starts a paragraph 
 
 Use **Add** or **Media** to insert content. Within a managed text block, media is placed at the cursor and the following text stays below it. **Details** holds article metadata. **Publishing** contains visibility, scheduling and distribution. SEO, title typography and element properties are available from **More**.
 
-The article editor loads ProseMirror on demand. Drafts store validated text runs and paragraph settings. Scheduling uses the saved revision of the article. Saving or discarding the draft cancels its schedule. Manual publication consumes the schedule. Restoring an older publication pauses existing schedules for review. A scheduled publication updates one article in the current public snapshot and uses the usual RSS, sitemap and IndexNow pipeline.
+The article editor loads ProseMirror on demand. Drafts store validated text runs and paragraph settings. Scheduling uses the saved revision of the article and accepts the device time zone or UTC. Saving or discarding the draft cancels its schedule. Manual publication consumes the schedule. Restoring an older publication pauses existing schedules for review. A scheduled publication updates one article in the current public snapshot and uses the usual RSS, sitemap and IndexNow pipeline.
 
 The portal editor proxy provides the SEO overview, same-site redirects, link scans and form inbox. Manual redirects reference a published page by its stable identifier, so a later slug change keeps the manual destination current. Imported and automatic redirects retain precedence. SEO shows sitemap eligibility and metadata issues. Use the search engine's own tools for actual indexing status.
 

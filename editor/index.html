@@ -64,6 +64,8 @@
       <button data-action="blockquote" aria-label="Blockquote" title="Quote"><svg viewBox="0 0 24 24"><path d="M4 13h6V6H3v7q0 4 5 5m7-5h6V6h-7v7q0 4 5 5"/></svg></button>
       <button data-action="spacing" aria-label="Spacing and custom size" title="Spacing and custom size"><svg viewBox="0 0 24 24"><path d="M5 4v16m-3-3 3 3 3-3M2 7l3-3 3 3m3-2h10m-10 7h10m-10 7h10"/></svg></button>
       <button data-action="clear" aria-label="Clear formatting" title="Clear formatting"><svg viewBox="0 0 24 24"><path d="M3 5h14m-7 0v14m-4 0h6m3-5 6 6m0-6-6 6"/></svg></button>
+      <button type="button" data-action="reset-color">Default text color</button>
+      <button type="button" data-action="reset-highlight">Remove highlight</button>
 
     </div>
   </div>
@@ -401,7 +403,7 @@
     <form class="fields" id="article-schedule-form">
       <p id="article-schedule-name"></p>
       <label>Publication time <input id="article-schedule-time" type="datetime-local" required></label>
-      <p class="muted" id="article-schedule-zone"></p>
+      <label>Time zone <select id="article-schedule-zone"><option value="local">Device time zone</option><option value="utc">UTC</option></select></label>
       <p class="muted">The schedule uses this saved draft. Saving new changes cancels the schedule.</p>
       <p id="article-schedule-status" role="status"></p>
       <div class="inline"><button type="submit" class="primary" id="article-schedule-submit">Schedule</button><button type="button" id="article-schedule-cancel" hidden>Cancel schedule</button></div>
