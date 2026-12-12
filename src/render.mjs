@@ -7,7 +7,7 @@ import { structuredData } from './seo.mjs';
 import { applySiteSettings } from './site-settings.mjs';
 import { analyticsPath } from './analytics.mjs';
 import { emptyDocument } from './document.mjs';
-import {blockMarkup,canvasCopyEntries,textWidthRules} from '../editor/components.js';
+import {blockMarkup,canvasCopyEntries,textWidthRules,blogLayoutSelector,layoutMarker,expandedTextAt} from '../editor/components.js';
 import {sharing} from './public-discovery.mjs';
 import {fontAlias,fontFace,fontPath} from './fonts.mjs';
 import {cloneImported,namespaceAnchors} from './imported-sections.mjs';
@@ -34,15 +34,17 @@ for(const key of new Set([...sources.keys()].map(key=>layoutKeys.get(key??'home'
 for(const name of ['site.css','site.js','blocks.css','blocks.js','analytics.js','footer.css'])assetVersions.set('/'+name,createHash('sha256').update(readFileSync(new URL('../public/'+name,import.meta.url))).digest('hex').slice(0,16));
 const versioned=(path,base='')=>base+path+(!base&&assetVersions.has(path)?'?v='+assetVersions.get(path):'');
 const sharedFooter = load(sources.get('home'))('footer').toString();
-const componentSelector = 'main section, main h1, main h2, main h3, main h4, main p, main img, main video, main a, main [data-testid="internal-container-content"], main .category-header, main .category-header + .wix-presets-wrapper > .repeater';
+const componentSelector = 'main section, main h1, main h2, main h3, main h4, main p, main img, main video, main a, main [data-testid="internal-container-content"]';
 
 function identify($) {
   const registry = new Map();
   const indexes = new Map();
-  $(componentSelector).filter((_, element) => !$(element).closest('[data-site-slot]').length).each((_, element) => {
+  $(componentSelector+', main .category-header, main .category-header + .wix-presets-wrapper > .repeater').filter((_, element) => !$(element).closest('[data-site-slot]').length).each((_, element) => {
     const $element = $(element);
     const container = element.attribs.id || $element.parent().closest('[id]').attr('id') || 'section';
-    const base = 'p-' + (container + '-' + element.name).replace(/[^\w-]/g, '-').slice(0, 99);
+    const layout=$element.is(blogLayoutSelector);
+    const base = 'p-' + (container + '-' + element.name+(layout?'-layout':'')).replace(/[^\w-]/g, '-').slice(0, 99);
+    if(layout)$element.attr(layoutMarker,'');
     const ordinal = (indexes.get(base) ?? 0) + 1;
     indexes.set(base, ordinal);
     const id = base + '-' + ordinal;
@@ -127,9 +129,10 @@ const sizes = ['desktop', 'tablet', 'mobile'];
 const panels = ['', '(max-width: 1023px)', '(max-width: 600px)'];
 const cssName = name => name.replace(/[A-Z]/g, letter => '-' + letter.toLowerCase());
 
-function renderAppearance(styles, id, level, rules) {
+function renderAppearance(styles, id, level, rules, expandText) {
   if (!styles) return;
   const properties = Object.entries(styles).flatMap(([name, value]) => {
+    if(name==='expandText')return [];
     if (name === 'hidden') return value ? ['display:none !important'] : ['display:revert-layer !important'];
     if(name==='columns')return ['display:grid !important','grid-template-columns:repeat('+value+',minmax(0,1fr)) !important'];
     if(name==='fontFamily'&&value.startsWith('/uploads/'))return ['font-family:'+fontAlias(value)+',sans-serif !important'];
@@ -138,7 +141,7 @@ function renderAppearance(styles, id, level, rules) {
   });
   if (!properties.length) return;
   const selector = '[data-component="' + id + '"]';
-  const rule = selector+'{'+properties.join(';')+'}'+(styles.width!==undefined?textWidthRules(selector,styles.width):'');
+  const rule = selector+'{'+properties.join(';')+'}'+(expandText&&styles.width!==undefined?textWidthRules(selector,styles.width):'');
   rules.push(level === 0 ? rule : '@media ' + panels[level] + '{' + rule + '}');
 }
 
@@ -200,7 +203,7 @@ function applyChanges($,doc,registry,{strict,library,variants,canvas,canvasBase}
         if(!library?.isFont(font))throw Error('The selected font is unavailable.');
         fonts.add(font);
       }
-      renderAppearance(appearance,id,level,rules);
+      renderAppearance(appearance,id,level,rules,expandedTextAt(change.styles,sizes[level]));
     }
   }
   if (doc.sections.length || doc.order.length) $('main').first().addClass('site-flow');

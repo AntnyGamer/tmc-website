@@ -1,4 +1,4 @@
-import {blockMarkup,formDefaults,galleryDefaults,newsletterDefaults,maxTeamMembers,teamDefaults,teamMarkup,teamPageId,teamSlideSize,canvasCopyEntries,canvasCopyKey,textWidthWrapper,textWidthRules} from './components.js';
+import {blockMarkup,formDefaults,galleryDefaults,newsletterDefaults,maxTeamMembers,teamDefaults,teamMarkup,teamPageId,teamSlideSize,canvasCopyEntries,canvasCopyKey,textWidthWrapper,textWidthRules,layoutMarker,orderedSectionComponents,expandedTextAt} from './components.js';
 
 const $ = id => document.getElementById(id);
 const widths = { desktop: 1440, tablet: 768, mobile: 390 };
@@ -313,7 +313,7 @@ async function request(name, data) {
   } : {signal:AbortSignal.timeout(35000)});
   if (!response.ok) {
     const detail = await response.json().catch(() => null);
-    throw Error(detail?.error || 'Website editor request failed (' + response.status + ').');
+    throw Object.assign(Error(detail?.error || 'Website editor request failed (' + response.status + ').'),{status:response.status});
   }
   return response.json();
 }
@@ -401,7 +401,7 @@ function positionHandle() {
   resizeHandle.style.top = Math.max(0, box.bottom - 7) + 'px';
   widthHandle.hidden=selection.size>1||box.width<10||box.bottom<8||box.top>=innerHeight||box.right<8||box.right>innerWidth+7;
   widthHandle.style.left=Math.max(0,box.right-7)+'px';
-  widthHandle.style.top=Math.max(0,Math.min(innerHeight-15,(box.top+box.bottom)/2-7))+'px';
+  widthHandle.style.top=Math.max(0,Math.min(innerHeight-15,box.bottom-23,(box.top+box.bottom)/2-7))+'px';
   moveHandle.hidden = box.width < 10 || box.bottom < 8 || box.top >= innerHeight || box.left >= innerWidth || box.right < 8;
   moveHandle.style.left = Math.max(0, box.left) + 'px';
   moveHandle.style.top = Math.max(0, box.top) + 'px';
@@ -480,7 +480,7 @@ function appearanceRules() {
       });
       const selector='[data-component="'+CSS.escape(id)+'"]';
       const width=patch.styles?.[view]?.width;
-      return values.length ? selector+'{'+values.join(';')+'}'+(width!==undefined?textWidthRules(selector,width):'') : '';
+      return values.length ? selector+'{'+values.join(';')+'}'+(expandedTextAt(patch.styles,view)&&width!==undefined?textWidthRules(selector,width):'') : '';
     }).join('\n');
     return condition ? '@media ' + condition + '{' + rules + '}' : rules;
   }).join('\n');
@@ -506,6 +506,9 @@ function importNode(section){
   const template=canvasDoc.createElement('template');
   template.innerHTML=fragment.html.replaceAll(token,instance);
   const panel=template.content.firstElementChild;
+  const components=orderedSectionComponents([panel,...panel.querySelectorAll('[data-component]')],node=>node.hasAttribute(layoutMarker));
+  // Old copies predate the optional layout components; keep their original numbering.
+  for(const node of components.slice(section.imported.count))if(node.hasAttribute(layoutMarker))node.removeAttribute('data-component');
   for(const node of [panel,...panel.querySelectorAll('[data-component]')]){
     node.dataset.originalText=node.textContent;
     const src=node.getAttribute('src');
@@ -905,6 +908,7 @@ function showProperties() {
         else if (name === 'hidden') overrides[name] = value === 'hide';
         else if (['lineHeight','opacity','columns','zIndex'].includes(name)) overrides[name] = Number(value);
         else overrides[name] = value;
+        if(name==='width'){if(value&&resizeParent(node)!==node)overrides.expandText=true;else delete overrides.expandText;}
       });
     });
     if(['color','backgroundColor','borderColor'].includes(name)){
@@ -1034,14 +1038,17 @@ function resizeParent(node){
   return parent.matches(textWidthWrapper)&&parent.children.length===1||parent.matches('.category-header-content')?parent:node;
 }
 function resizeWidth(node,width){
-  const available=resizeParent(node).parentElement.clientWidth;
+  let container=resizeParent(node).parentElement;
+  const win=node.ownerDocument.defaultView;
+  while(container&&win.getComputedStyle(container).display==='contents')container=container.parentElement;
+  const available=Math.min(9999,container?.clientWidth||win.innerWidth);
   return Math.max(24,Math.min(available,Math.round(width/8)*8))+'px';
 }
 function resize(node,width,height){
   if(width==null&&height==null)return;
   edit(()=>{
     const view=((getPatch().styles??={})[state.view]??={});
-    if(width!=null)view.width=resizeWidth(node,width);
+    if(width!=null){view.width=resizeWidth(node,width);if(resizeParent(node)!==node)view.expandText=true;}
     if(height!=null&&node.ownerDocument.defaultView.getComputedStyle(node).aspectRatio==='auto')view.height=Math.max(24,Math.min(2000,Math.round(height/8)*8))+'px';
   });
 }
@@ -1156,11 +1163,12 @@ function bindCanvas() {
     const start = [event.clientX,event.clientY];
     const dimensions = (x,y) => [box.width+x-start[0],box.height+y-start[1]];
     const parent=resizeParent(node);
-    const inline=[...[node,parent].filter((n,i,a)=>a.indexOf(n)===i).flatMap(n=>['width','height','max-width'].map(name=>[n,name,n.style.getPropertyValue(name),n.style.getPropertyPriority(name)]))];
+    const inline=[...new Set([node,parent])].flatMap(n=>['width','height','max-width'].map(name=>[n,name,n.style.getPropertyValue(name),n.style.getPropertyPriority(name)]));
     let cancelled = false;
     handle.setPointerCapture(event.pointerId);
     const move = e => {
       const [width,height] = dimensions(e.clientX,e.clientY);
+      for(const [element,name,value,priority] of inline)element.style.setProperty(name,value,priority);
       if(e.clientX!==start[0]){
         const size=resizeWidth(node,width);
         if(parent!==node){parent.style.setProperty('width',parent.matches('.category-header-content')?'100%':size,'important');parent.style.setProperty('max-width','100%','important');}
@@ -1315,10 +1323,22 @@ async function loadPage(path, preserveEdits = false) {
   showPageSettings();
   $('page').value=path; change(); openFrame(); setStatus('Draft loaded');
 }
+function canonicalDraft(value){
+  return JSON.stringify(value,(_key,item)=>item&&typeof item==='object'&&!Array.isArray(item)?Object.fromEntries(Object.keys(item).sort().map(key=>[key,item[key]])):item);
+}
 async function saveDraft() {
   activeTextEdit?.();
-  const saved=toJson(state.doc);
-  const result = await request('draft',{ path:state.path, version:state.version, document:JSON.parse(saved) });
+  const saved=toJson(state.doc), document=JSON.parse(saved), path=state.path, version=state.version;
+  setStatus('Saving draft…');
+  let result;
+  try{result=await request('draft',{path,version,document});}
+  catch(error){
+    // A timeout can arrive after the server committed. Confirm that exact draft instead of overwriting another editor's changes.
+    if(error.status&&error.status!==409&&error.status<500)throw error;
+    const latest=await request(withPath('draft',path)).catch(()=>null);
+    if(!latest||latest.version!==version+1||canonicalDraft(latest.document)!==canonicalDraft(document))throw error;
+    result=latest;
+  }
   state.version=result.version;
   if(state.path===teamPageId)for(const source of importSources.keys()){
     if(source.startsWith('our-team|'))importSources.delete(source);
@@ -2274,7 +2294,7 @@ function importedSection(node){
   if(!node?.matches('main > section[data-page-section]')||node.dataset.component.startsWith('new-'))return null;
   const source=node.parentElement.dataset.importSource;
   if(!source)return null;
-  const keys=[node,...node.querySelectorAll('[data-component]')].map(item=>item.dataset.component);
+  const keys=orderedSectionComponents([node,...node.querySelectorAll('[data-component]')],item=>item.hasAttribute(layoutMarker)).map(item=>item.dataset.component);
   return {keys, value:{id:node.dataset.component,title:labelFor(node).slice(0,180),blocks:[],
     imported:{source,component:node.dataset.component,count:keys.length}}};
 }

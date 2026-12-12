@@ -131,7 +131,16 @@ export function teamMarkup(items, image, trackId = 'team-pages', labels = {}) {
 }
 
 // Imported rich-text wrappers constrain their child even when the child has a width.
+export const blogLayoutSelector='.category-header, .category-header + .wix-presets-wrapper > .repeater';
+export const layoutMarker='data-editor-layout';
+export function orderedSectionComponents(nodes,isLayout){
+  return [...nodes.filter(node=>!isLayout(node)),...nodes.filter(isLayout)];
+}
 export const textWidthWrapper='[data-testid="richTextElement"]';
+export function expandedTextAt(styles,view){
+  const order=['desktop','tablet','mobile'];
+  return order.slice(0,order.indexOf(view)+1).some(key=>styles?.[key]?.expandText);
+}
 export function textWidthRules(selector,value){
   if(typeof value!=='string'||!/^(?:auto|0|(?:[0-9]|[1-9][0-9]{1,3})(?:px|%))$/.test(value))return '';
   const parent=textWidthWrapper+':has(>'+selector+':only-child)';
@@ -166,7 +175,7 @@ export function canvasCopyEntries(root, adapter, original = null, overrides = nu
   function walk(node,path){
     const name=tag(node);
     if(!name||attr(node,'data-editor-only')!==undefined||['script','style','noscript','svg','template','iframe'].includes(name))return;
-    const component=attr(node,'data-component'),id=attr(node,'id');
+    const component=attr(node,layoutMarker)===undefined?attr(node,'data-component'):undefined,id=attr(node,'id');
     if(component)path='component:'+component;
     else if(id)path='id:'+id;
     else if(name==='nav'&&attr(node,'aria-label')==='Mobile navigation')path='nav:mobile';
