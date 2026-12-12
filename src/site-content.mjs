@@ -77,23 +77,55 @@ export function updateArticle($, page, variants) {
   if(article.tags.length)heading.parent().after('<ul class="managed-tags" aria-label="Article tags">'+article.tags.map(tag=>'<li>'+e(tag)+'</li>').join('')+'</ul>');
 }
 
-export function updateBlog($,page,catalogue){
-  if(page.id!=='/blog'&&!page.id?.startsWith('/blog/category/'))return;
+export function updateBlog($,page,catalogue,variants,template){
+  if(!catalogue||(page.id!=='/blog'&&!page.id?.startsWith('/blog/category/')))return;
   const category=page.id==='/blog'?null:page.id.slice('/blog/category/'.length);
-  const listing=catalogue??{byId:new Map()};
-  for(const item of listing.byId.values()){
-    if(!item.article||!item.managed)continue;
-    for(const link of anchors($,'main a[href="'+item.id+'"]')){
-      if(item.visibility!=='public'||(category&&!item.article.categories.includes(category))){
-        const card=link.closest('li,article');
-        if(card.length)card.remove(); else link.remove();
-      }else link.attr('href',item.path);
-    }
+  const list=$('main .repeater-items-container').first();
+  if(!list.length)return;
+  const existing=new Map();
+  for(const node of list.children('li').toArray()){
+    const card=$(node),path=card.find('a[href^="/blog/post/"]').first().attr('href');
+    if(path)existing.set(path,card);
   }
-  const posts=[...listing.byId.values()].filter(item=>item.article&&item.managed&&item.visibility==='public'&&
-    (!category||item.article.categories.includes(category))).map(item=>({path:item.path,title:item.heading,date:item.article.date}));
-  const shown=new Set($('main a[href^="/blog/post/"]').map((_,element)=>element.attribs.href).get());
-  const archive=posts.filter(post=>!shown.has(post.path)).sort((left,right)=>right.date.localeCompare(left.date));
-  if(archive.length)$('main').append('<section class="blog-archive"><h2>More posts</h2><ul>'+archive.map(post=>
-    '<li><a href="'+e(post.path)+'">'+e(post.title)+'</a></li>').join('')+'</ul></section>');
+  const posts=[...catalogue.byId.values()].filter(item=>item.article&&item.visibility==='public'&&
+    (!category||item.article.categories.includes(category))).sort((a,b)=>b.article.date.localeCompare(a.article.date));
+  for(const [path,card] of existing){
+    if(!posts.some(item=>item.id===path||item.path===path))card.remove();
+  }
+  function updateCover(card,post){
+    const cover=card.find('[data-hook="cover-media-link"]');
+    if(!cover.length)return;
+    const imageClass=cover.find('img').attr('class');
+    cover.find('img').remove();
+    if(post.article.cover){
+      const image=$(picture(post.article.cover,post.heading,variants,{sizes:'(max-width: 720px) 90vw, 50vw'}));
+      image.attr({'class':imageClass,'data-hook':'cover-media-image'});
+      cover.prepend(image);
+    }else card.addClass('blog-card-no-cover');
+  }
+  for(const [index,post] of posts.entries()){
+    const {article}=post;
+    let card=existing.get(post.id)??existing.get(post.path);
+    if(!card){
+      card=$(template).clone();
+      card.find('[id]').each((_,node)=>{
+        const item=$(node),id=item.attr('id');
+        item.attr('id',id.replace(/__\d+$/, '__post'+index));
+        item.attr('class',(item.attr('class')??'').replace(/__\d+\b/g,'__post'+index));
+      });
+      card.find('[data-component]').removeAttr('data-component');
+      card.find('h2').first().text(post.heading);
+      card.find('.collapsible-text p').first().text(article.summary);
+      updateCover(card,post);
+    }else if(post.managed){
+      if(post.heading!==post.defaultHeading)card.find('h2').first().text(post.heading);
+      if(article.summary!==post.originalArticle?.summary)card.find('.collapsible-text p').first().text(article.summary);
+      if(article.cover!==post.originalArticle?.cover){
+        updateCover(card,post);
+      }
+    }
+    card.find('a[href^="/blog/post/"]').attr('href',post.path);
+    list.append(card);
+  }
+  list.closest('.repeater').addClass('blog-listing');
 }
