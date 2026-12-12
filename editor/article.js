@@ -327,8 +327,27 @@ export function createComposer({state,select,locked,write,undo,redo,setStatus,fo
         change(tr=>remove?tr.removeMark(tr.selection.from,tr.selection.to,mark):tr.addMark(tr.selection.from,tr.selection.to,mark.create()));
       }
     }
-    if(name==='ul'||name==='ol')command(listCommand(name));
-    if(name==='blockquote')change(tr=>blocks(tr,{kind:tr.selection.$from.parent.attrs.kind==='blockquote'?'p':'blockquote'}));
+    if(name==='ul'||name==='ol'){
+      if(!wholeArticle)command(listCommand(name));
+      else{
+        const remove=mounted.some(({view})=>view&&linesFor(view.state.doc).some(line=>line.type===name));
+        change(tr=>{
+          const lines=linesFor(tr.doc).map(line=>{
+            if(remove&&line.type!==name)return line;
+            const kind=['ul','ol'].includes(line.type)?line.kind??'p':line.type;
+            const {kind:_,...rest}=line;
+            return remove?{...rest,type:kind}:{...rest,type:name,...(kind!=='p'?{kind}:{})};
+          });
+          const content=readLines(lines).content;
+          return tr.doc.content.eq(content)?tr:tr.replaceWith(0,tr.doc.content.size,content);
+        });
+      }
+    }
+    if(name==='blockquote'){
+      const remove=wholeArticle?mounted.some(({view})=>view&&linesFor(view.state.doc).some(line=>line.type==='blockquote'||line.kind==='blockquote')):
+        view.state.selection.$from.parent.attrs.kind==='blockquote';
+      change(tr=>blocks(tr,{kind:remove?'p':'blockquote'}));
+    }
     if(name==='link')openLink();
     if(name==='spacing')spacing();
     if(name==='clear')change(tr=>{

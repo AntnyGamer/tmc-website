@@ -1477,9 +1477,13 @@ function bindCanvas() {
 }
 function keyboard(event) {
   if(workspaceMode()&&event.key==='Escape'&&!document.querySelector('dialog[open]')){
-    closeWorkspacePanels();
-    if($('article-more').getAttribute('aria-expanded')==='true')$('article-more').click();
-    return;
+    const panelsOpen=!$('left-panel').hidden||!$('right-panel').hidden||$('more-tools').open;
+    const formatOpen=$('article-more').getAttribute('aria-expanded')==='true';
+    if(panelsOpen||formatOpen){
+      closeWorkspacePanels();
+      if(formatOpen)$('article-more').click();
+      return;
+    }
   }
   if (event.target.closest?.('input, textarea, select, [contenteditable]')) return;
   if ((event.ctrlKey || event.metaKey) && !state.preview && state.doc) {
