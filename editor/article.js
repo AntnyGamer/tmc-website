@@ -133,10 +133,10 @@ function initialDoc(node,patch){
   if(patch?.richText)return readLines([{type,runs:patch.richText}]);
   return readLines(node.textContent.split('\n').map(text=>({type,runs:[{text}]})));
 }
-function blocks(tr,updates){
+function blocks(tr,updates,filter=()=>true){
   const {from,to}=tr.selection;
   tr.doc.nodesBetween(from,to,(node,pos)=>{
-    if(node.isTextblock)tr.setNodeMarkup(pos,null,{...node.attrs,...updates});
+    if(node.isTextblock&&filter(node)&&Object.entries(updates).some(([key,value])=>node.attrs[key]!==value))tr.setNodeMarkup(pos,null,{...node.attrs,...updates});
   });
   return tr;
 }
@@ -346,7 +346,7 @@ export function createComposer({state,select,locked,write,undo,redo,setStatus,fo
     if(name==='blockquote'){
       const remove=wholeArticle?mounted.some(({view})=>view&&linesFor(view.state.doc).some(line=>line.type==='blockquote'||line.kind==='blockquote')):
         view.state.selection.$from.parent.attrs.kind==='blockquote';
-      change(tr=>blocks(tr,{kind:remove?'p':'blockquote'}));
+      change(tr=>blocks(tr,{kind:remove?'p':'blockquote'},node=>!remove||node.attrs.kind==='blockquote'));
     }
     if(name==='link')openLink();
     if(name==='spacing')spacing();
