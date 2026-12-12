@@ -338,7 +338,8 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
     const {source,component}=parse(z.strictObject({source:z.string(),component:z.string()}),req.query);
     const page=findPage('/');
     try{
-      res.json(importPreview(page,source,component,{library,teamMembers:store.draft(teamPageId).document?.teamMembers,teamLabels:store.draft(teamPageId).document?.teamLabels,canvasBase:req.portal?'/api/website/assets':'',mode:'preview',
+      const teamDocument=store.draft(teamPageId).document;
+      res.json(importPreview(page,source,component,{library,teamMembers:teamDocument?.teamMembers,teamLabels:teamDocument?.teamLabels,canvasBase:req.portal?'/api/website/assets':'',mode:'preview',
         ...(source==='events'?pageEvents(await getEvents()):{})}));
     }catch(error){throw bad(error.message);}
   });
@@ -348,11 +349,12 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
     const events = page.path === '/events' || document?.sections.some(section=>section.imported?.source==='events') ?
       pageEvents(await getEvents()) : {};
     res.set('Content-Security-Policy', "default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'self'; form-action 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://portal.themoralcoalition.org; media-src 'self'; frame-src https://www.youtube-nocookie.com");
+    const teamDocument=page.id===teamPageId?document:store.draft(teamPageId).document;
+    const published=store.published().documents;
     res.type('html').send(buildPage(page, {
       document, canvas: true, interactive: req.query.interactive === 'true',
-      teamMembers:page.id===teamPageId?document?.teamMembers:store.draft(teamPageId).document?.teamMembers,
-      teamLabels:page.id===teamPageId?document?.teamLabels:store.draft(teamPageId).document?.teamLabels,
-      catalogue:pageCatalogue(seed,store.published().documents),siteSettings:store.draft(siteSettingsId).document??store.published().documents[siteSettingsId],library,canvasBase: req.portal ? '/api/website/assets' : '', noindex: true, mode: 'preview', ...events
+      teamMembers:teamDocument?.teamMembers,teamLabels:teamDocument?.teamLabels,
+      catalogue:pageCatalogue(seed,published),siteSettings:store.draft(siteSettingsId).document??published[siteSettingsId],library,canvasBase: req.portal ? '/api/website/assets' : '', noindex: true, mode: 'preview', ...events
     }));
   });
   router.use((_req, res) => res.sendStatus(404));

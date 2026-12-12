@@ -329,7 +329,7 @@ function turnstileScript() {
   return captchaScript;
 }
 for (const app of document.querySelectorAll('form[data-application]')) {
-  const applicationCopy=(key,original)=>app.dataset[''+key]??original;
+  const applicationCopy=(key,original)=>app.dataset[key]??original;
   const birthday = app.elements.birthdate;
   const minor = app.querySelector('[data-minor]');
   birthday.max = now;
@@ -517,19 +517,20 @@ for (const form of document.querySelectorAll('form[data-contact], form[data-appl
     const fields = Object.fromEntries(new FormData(form));
     if (application) {
       const referral = new URLSearchParams(location.search).get('ref')?.trim().toUpperCase();
+      const phoneError=form.dataset.phoneError || 'Enter a valid phone number including the country code.';
       fields.phone = fields.phone.trim();
       if (fields.phone) {
         const parsed = globalThis.libphonenumber?.parsePhoneNumberFromString(fields.phone,
           {defaultCountry:fields.phoneCountry,extract:false});
         if (globalThis.libphonenumber && (!parsed?.country || !parsed.isValid() || parsed.ext)) {
-          showValidation(form.elements.phone, form.dataset.phoneError || 'Enter a valid phone number including the country code.');
+          showValidation(form.elements.phone, phoneError);
           return;
         }
         fields.phone = parsed?.number ?? fields.phone.replace(/[\s().-]/g, '');
       }
       delete fields.phoneCountry;
       if (fields.phone && !/^\+[1-9]\d{6,14}$/.test(fields.phone)) {
-        showValidation(form.elements.phone, form.dataset.phoneError || 'Enter a valid phone number including the country code.');
+        showValidation(form.elements.phone, phoneError);
         return;
       }
       fields.acceptTerms = conditions;

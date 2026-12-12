@@ -31,7 +31,7 @@ const styleFields = [
 const shadowLabels=['None','Subtle','Medium','Strong'];
 const supportedStyles=new Set(styleFields.map(([name])=>name));
 const cssName = name => name.replace(/[A-Z]/g, c => '-' + c.toLowerCase());
-const state = { path:'/', doc:null, version:0, revision:0, pages:[], media:[], pageSettings:null, categories:[], selected:null, history:[], redo:[], saved:'', dirty:false, view:'desktop', preview:false, busy:false };
+const state = { path:'/', doc:null, version:0, revision:0, pages:[], pageSettings:null, categories:[], selected:null, history:[], redo:[], saved:'', dirty:false, view:'desktop', preview:false, busy:false };
 let creationKind,creationFrom,selectedAsset,assetList=[];
 const bulkAssets=new Set();
 let canvasStyle, resizeHandle, moveHandle, hover, baseline, baselineSections, canvasDoc, sectionSortable, arrangedSections;
@@ -515,10 +515,12 @@ function placeSections(main,nodes,anchor=null){
     anchor=node;
   }
 }
-function sectionSignature(section){
-  const ids=section.imported?Array.from({length:section.imported.count},(_,index)=>index?section.id+'-i'+index:section.id):
+function managedSectionIds(section){
+  return section.imported?Array.from({length:section.imported.count},(_,index)=>index?section.id+'-i'+index:section.id):
     [section.id,...section.blocks.map(block=>block.id),...(section.groups??[]).map(group=>group.id)];
-  return toJson([section,state.pageSettings.slug,ids.map(id=>state.doc.changes[id])]);
+}
+function sectionSignature(section){
+  return toJson([section,state.pageSettings.slug,managedSectionIds(section).map(id=>state.doc.changes[id])]);
 }
 function newElements(main) {
   const imports=[],panels=[],retained=new Set();
@@ -630,7 +632,7 @@ function updateTeamCanvas(main) {
 function canvasDialogVisible(dialog){
   if(dialog.closest('[hidden]'))return false;
   for(let parent=dialog.parentElement;parent;parent=parent.parentElement){
-    if(canvasDoc.defaultView.getComputedStyle(parent).display==='none')return false;
+    if(dialog.ownerDocument.defaultView.getComputedStyle(parent).display==='none')return false;
   }
   return true;
 }
@@ -744,7 +746,8 @@ function showTree() {
     }
     return chooser;
   }
-  for (const section of sections()) {
+  const sectionNodes=sections();
+  for (const section of sectionNodes) {
     const id = section.dataset.pageSection;
     const row = document.createElement('li');
     row.dataset.id = id;
@@ -755,9 +758,9 @@ function showTree() {
   }
   const layerBox = $('layers');
   layerBox.replaceChildren();
-  const section = nodeFor(state.selected)?.closest('[data-page-section]') || sections()[0];
+  const section = nodeFor(state.selected)?.closest('[data-page-section]') || sectionNodes[0];
   $('component-label').textContent=query?'Matching elements':section?'Elements in '+labelFor(section):'Elements';
-  const nodes=query?sections().flatMap(visibleNodes):section?visibleNodes(section):[];
+  const nodes=query?sectionNodes.flatMap(visibleNodes):section?visibleNodes(section):[];
   const parents=new Set(nodes.map(node=>node.parentElement.closest('[data-component]')));
   for(const node of nodes){
     if(query&&!matches(node))continue;
@@ -802,7 +805,8 @@ function showProperties() {
     !node?.closest('[data-page-section]')?.querySelector('[data-site-slot="team"]');
   const multi=selection.size>1;
   $('individual-controls').hidden=multi;
-  $('selection').textContent=multi?selection.size+' selected':node?labelFor(node).slice(0,100):'Click to edit';
+  const name=node?labelFor(node).slice(0,100):'';
+  $('selection').textContent=multi?selection.size+' selected':node?name:'Click to edit';
   $('selection-details').hidden=!node;
   const arranged=selectionNodes();
   const group=groupRecord(state.selected);
@@ -818,15 +822,17 @@ function showProperties() {
   $('extra-element-tools').hidden=inspectionOnly||multi;
   $('layer-actions').hidden=$('layer-name-field').hidden=!node||state.preview;
   $('layer-name').value=patch.layerName??'';
-  $('layer-name').placeholder=node?labelFor(node).slice(0,100):'';
+  $('layer-name').placeholder=name;
   $('layer-lock').textContent=patch.locked?'Unlock':'Lock';
   $('layer-lock').setAttribute('aria-pressed',String(Boolean(patch.locked)));
   $('layer-lock').disabled=locked&&!patch.locked;
-  $('layer-visibility').textContent=node&&hiddenInView(node)?'Show':'Hide';
-  $('layer-visibility').setAttribute('aria-pressed',String(Boolean(node&&hiddenInView(node))));
+  const hidden=Boolean(node&&hiddenInView(node));
+  $('layer-visibility').textContent=hidden?'Show':'Hide';
+  $('layer-visibility').setAttribute('aria-pressed',String(hidden));
   $('layer-visibility').disabled=inspectionOnly;
-  $('text-field').hidden = !node || !editable(node);
-  $('text-format').hidden=inspectionOnly||!editable(node)||node.matches('a');
+  const textEditable=Boolean(node&&editable(node));
+  $('text-field').hidden = !textEditable;
+  $('text-format').hidden=inspectionOnly||!textEditable||node.matches('a');
   $('url-field').hidden = !node?.matches('a');
   $('image-field').hidden=$('alt-field').hidden=!node?.matches('img,video');
   $('crop-open').hidden=inspectionOnly||multi||!node?.matches('img')||
@@ -835,20 +841,21 @@ function showProperties() {
   $('parent').disabled = !node?.parentElement.closest('[data-component]');
   $('delete').disabled = inspectionOnly;
   const imported=importedSection(node);
-  $('duplicate').disabled=!node||multi||state.preview||(!selectedManaged()&&!imported);
-  $('copy').disabled=!node||multi||state.preview||(!selectedManaged()&&!imported&&!importedBlock(node));
-  $('cut').disabled=inspectionOnly||multi||!selectedManaged();
+  const found=node&&findBlock(node.dataset.component);
+  const managed=selectedManaged(found);
+  $('duplicate').disabled=!node||multi||state.preview||(!managed&&!imported);
+  $('copy').disabled=!node||multi||state.preview||(!managed&&!imported&&!importedBlock(node));
+  $('cut').disabled=inspectionOnly||multi||!managed;
   $('style-copy').disabled=!node||state.preview||!Object.keys(patch.styles?.[state.view]??{}).length;
   $('style-paste').disabled=inspectionOnly||!styleClipboard;
-  $('paste').disabled=!canPaste(clipboard);
-  $('paste-section').disabled=!clipboard?.section||!canPaste(clipboard);
+  const pasteAllowed=canPaste(clipboard);
+  $('paste').disabled=!pasteAllowed;
+  $('paste-section').disabled=!clipboard?.section||!pasteAllowed;
   const section=node?.closest('.site-user-section[data-component^="new-"]');
-  const found=node&&findBlock(node.dataset.component);
-  const destinations=(state.doc?.sections??[]).filter(item=>item!==found?.section&&item.blocks.length<50&&
-    !item.imported).map(item=>({item,node:nodeFor(item.id)})).filter(({node})=>node&&!node.hidden&&!isLocked(node));
+  const destinations=found?(state.doc?.sections??[]).filter(item=>item!==found?.section&&item.blocks.length<50&&
+    !item.imported).map(item=>({item,node:nodeFor(item.id)})).filter(({node})=>node&&!node.hidden&&!isLocked(node)):[];
   $('block-add').disabled=!section||inspectionOnly;
   $('template-save').disabled=state.preview||multi||(!imported&&!state.doc?.sections.some(item=>item.id===state.selected));
-  $('insert-target').textContent=section?'Add elements to '+labelFor(section)+'.':'Select an editable section to add an element.';
   $('block-arrange').hidden=!found||inspectionOnly;
   showBlockContent(found?found.section.blocks[found.index]:null,inspectionOnly);
   $('block-move-field').hidden=!found||inspectionOnly||!destinations.length||Boolean(parentGroup(found.section,state.selected));
@@ -856,7 +863,7 @@ function showProperties() {
   $('styles-panel').hidden = !node || multi;
   for(const id of ['text','url','alt','image'])$(id).disabled=inspectionOnly;
   if (!node) return;
-  if (document.activeElement !== $('text')) $('text').value = patch.text ?? (editable(node) ? target(node).textContent : '');
+  if (document.activeElement !== $('text')) $('text').value = patch.text ?? (textEditable ? target(node).textContent : '');
   $('url').value = patch.href ?? node.getAttribute('href') ?? '';
    $('alt').value=patch.alt??node.getAttribute('alt')??node.getAttribute('aria-label')??'';
   assetOptions($('image'),node.matches('video')?'video':'image',patch.src??node.dataset.mediaSource??'','Current asset');
@@ -1156,7 +1163,13 @@ function bindCanvas() {
     resize(node,box.width+direction[0]*step,box.height+direction[1]*step);
   });
   doc.addEventListener('scroll',positionHandle,true);
-  doc.defaultView.addEventListener('resize',positionHandle);
+  doc.defaultView.addEventListener('resize',()=>{
+    if(canvasDoc!==doc)return;
+    if(!state.preview)for(const dialog of doc.querySelectorAll('dialog[open]')){
+      if(!canvasDialogVisible(dialog))dialog.close();
+    }
+    positionHandle();
+  });
   doc.addEventListener('pointerover',event => {
     if (state.preview) return;
     const node = event.target.closest('[data-component]');
@@ -2219,8 +2232,7 @@ $('articles-close').onclick=()=>articlesDialog.close();
 for(const id of ['articles-query','articles-filter','articles-sort'])$(id).addEventListener('input',renderArticles);
 
 let clipboard,styleClipboard;
-function selectedManaged(){
-  const found=findBlock(state.selected);
+function selectedManaged(found=findBlock(state.selected)){
   return found?found.section.blocks[found.index]:state.doc?.sections.find(item=>item.id===state.selected);
 }
 function importedSection(node){
@@ -2282,8 +2294,7 @@ function snapshotSelection(){
   const selected=selectedManaged()??original?.value??importedBlock(nodeFor(state.selected));
   if(!selected||state.preview)return null;
   const value=structuredClone(selected), section=Array.isArray(value.blocks);
-  const ids=original?.keys??(value.imported?Array.from({length:value.imported.count},(_,index)=>index?value.id+'-i'+index:value.id):
-    section?[value.id,...value.blocks.map(block=>block.id),...(value.groups??[]).map(group=>group.id)]:[value.id]);
+  const ids=original?.keys??(section?managedSectionIds(value):[value.id]);
   const changes=Object.fromEntries(ids.filter(id=>state.doc.changes[id]).map(id=>[id,structuredClone(state.doc.changes[id])]));
   const canvasText=original||selectedManaged()?copiedCanvasText(selectedNode):[];
   if(original){

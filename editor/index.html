@@ -13,8 +13,8 @@
   <header>
     <div class="heading"><h1>Editor</h1><p id="status" role="status" aria-live="polite">Loading pages…</p></div>
     <div class="toolbar" aria-label="Editor toolbar">
-      <div class="toolbar-group page-group"><label><span class="visually-hidden">Page</span><select id="page" disabled></select></label></div>
-      <div class="toolbar-group viewport-group">
+      <div class="toolbar-group"><label><span class="visually-hidden">Page</span><select id="page" disabled></select></label></div>
+      <div class="toolbar-group">
         <label><span class="visually-hidden">Screen size</span><select id="viewport"><option value="desktop">Desktop</option><option value="tablet">Tablet</option><option value="mobile">Mobile</option></select></label>
         <details class="view-options"><summary title="Canvas options" aria-label="Canvas options">···</summary><div class="view-options-menu"><label>Width <input id="viewport-width" type="number" min="320" max="1920" step="1" value="1440" inputmode="numeric"></label>
         <label>Zoom <select id="zoom"><option value="fit">Fit</option><option value="1">100%</option><option value=".75">75%</option><option value=".5">50%</option><option value=".25">25%</option></select></label></div></details>
@@ -44,7 +44,7 @@
       </div></details>
     </nav>
     <aside id="left-panel" aria-label="Workspace tools">
-      <div id="tool-layers" class="tool-pane" hidden>
+      <div id="tool-layers" hidden>
         <label class="layer-search"><span class="visually-hidden">Find an element</span><input id="layer-search" type="search" placeholder="Search elements"></label>
         <div class="layer-label">Sections</div>
         <ol id="sections" aria-label="Sections"></ol>
@@ -52,7 +52,7 @@
         <label class="inline"><input type="checkbox" id="select-multiple"> Select multiple layers</label>
         <div class="layer-label" id="component-label">Elements</div><div id="layers" class="layers" aria-label="Components"></div>
       </div>
-      <div id="tool-pages" class="tool-pane">
+      <div id="tool-pages">
         <div class="actions">
           <div class="inline"><button type="button" id="page-create">New page</button><button type="button" id="post-create">New article</button></div>
           <details class="secondary-actions"><summary>More</summary><div class="fields"><button type="button" id="articles-open">Manage articles</button><button type="button" id="page-duplicate">Duplicate page</button></div></details>
@@ -60,7 +60,7 @@
           <div id="page-results" class="page-results"></div>
         </div>
       </div>
-      <div id="tool-insert" class="tool-pane" hidden>
+      <div id="tool-insert" hidden>
         <div class="actions">
           <button type="button" id="section-add" title="Add a blank section">+ Add section</button>
           <div id="block-tools"><label>Element <select id="block-type" aria-label="Element"><option value="heading">Heading</option><option value="paragraph">Paragraph</option><option value="link">Link</option><option value="button">Button</option><option value="image">Image</option><option value="video">Video</option><option value="list">List</option><option value="gallery">Gallery</option><option value="popup">Popup</option><option value="form">Form</option><option value="newsletter">Newsletter signup</option><option value="divider">Divider</option><option value="spacer">Spacer</option></select></label><button type="button" id="block-add">Add element</button></div>
@@ -68,10 +68,9 @@
           <div class="inline"><button type="button" id="template-add">Insert section</button><button type="button" id="template-save" disabled>Save selected section</button></div>
           <button type="button" id="paste-section" disabled>Paste copied section</button>
           <button type="button" id="template-remove" hidden>Remove saved template</button>
-          <p id="insert-target" class="muted"></p>
         </div>
       </div>
-      <div id="tool-history" class="tool-pane" hidden>
+      <div id="tool-history" hidden>
         <div class="actions"><button id="form-inbox-open" type="button">Form submissions</button><button id="history-refresh" type="button">Refresh history</button><ul id="history"></ul></div>
         <details><summary>Draft tools</summary><div class="actions"><button id="discard" type="button">Discard draft</button><a href="./export">Export content</a></div></details>
       </div>

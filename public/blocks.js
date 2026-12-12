@@ -153,7 +153,7 @@
           body:JSON.stringify({key:key??=crypto.randomUUID(),route:form.dataset.pageRoute,id:form.dataset.managedForm,
             ...(newsletter?{email:form.elements.email.value}:{values}),consent,website:form.elements.website.value,captcha:token}),signal:AbortSignal.timeout(12000)});
         const result=await response.json();
-        if(!response.ok)throw Error(form.dataset.errorText||result.error||'The form could not be submitted.');
+        if(!response.ok)throw Error(result.error||'The form could not be submitted.');
         form.reset();key=undefined;status.textContent=form.dataset.successText||result.message;
       }catch(error){status.textContent=form.dataset.errorText||error.message||'The form could not be submitted.';}
       finally{
