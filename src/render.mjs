@@ -182,7 +182,10 @@ function applyChanges($,doc,registry,{strict,library,variants,canvas,canvasBase}
         }
         if (item.editableText) {
           if(change.richText&&item.tag!=='a')(item.target??element).html(richMarkup(change.richText));
-          else if(change.text!==undefined)(item.target??element).text(change.text);
+          else if(change.text!==undefined){
+            (item.target??element).text(change.text);
+            if(item.tag==='p'&&change.text.includes('\n'))element.attr('data-multiline-text','');
+          }
         }
         if (change.href !== undefined && item.tag === 'a') element.attr('href', change.href);
         if(change.src!==undefined&&['img','video'].includes(item.tag)){
