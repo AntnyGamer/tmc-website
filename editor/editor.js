@@ -1,4 +1,4 @@
-import {blockMarkup,formDefaults,galleryDefaults,newsletterDefaults,maxTeamMembers,teamDefaults,teamMarkup,teamPageId,teamSlideSize,canvasCopyEntries} from './components.js';
+import {blockMarkup,formDefaults,galleryDefaults,newsletterDefaults,maxTeamMembers,teamDefaults,teamMarkup,teamPageId,teamSlideSize,canvasCopyEntries,canvasCopyKey} from './components.js';
 
 const $ = id => document.getElementById(id);
 const widths = { desktop: 1440, tablet: 768, mobile: 390 };
@@ -796,7 +796,7 @@ function showProperties() {
   const destinations=(state.doc?.sections??[]).filter(item=>item!==found?.section&&item.blocks.length<50&&
     !item.imported&&nodeFor(item.id)&&!nodeFor(item.id).hidden&&!isLocked(nodeFor(item.id)));
   $('block-add').disabled=!section||inspectionOnly;
-  $('template-save').disabled=state.preview||multi||(!imported&&(!section||state.selected!==section.dataset.component));
+  $('template-save').disabled=state.preview||multi||(!imported&&!state.doc?.sections.some(item=>item.id===state.selected));
   $('insert-target').textContent=section?'Add elements to '+labelFor(section)+'.':'Select an editable section to add an element.';
   $('block-arrange').hidden=!found||inspectionOnly;
   showBlockContent(found?found.section.blocks[found.index]:null,inspectionOnly);
@@ -2198,19 +2198,47 @@ function importedBlock(node){
   }
   return {id,type:tag==='P'?'paragraph':'heading',text:text.slice(0,10000)};
 }
+function copiedCanvasText(node){
+  if(!node||!state.doc.canvasCopy)return [];
+  return copyEntries.filter(entry=>node.contains(entry.parent)&&Object.hasOwn(state.doc.canvasCopy,entry.key))
+    .map(entry=>({path:entry.path,source:entry.source,text:state.doc.canvasCopy[entry.key]}));
+}
+function rekeyCanvasText(records,ids,oldImport,newImport){
+  return records.map(record=>{
+    const slash=record.path.indexOf('/');
+    const anchor=slash===-1?record.path:record.path.slice(0,slash);
+    const tail=slash===-1?'':record.path.slice(slash);
+    let next=anchor;
+    if(anchor.startsWith('component:')){
+      const id=anchor.slice(10);
+      if(ids.has(id))next='component:'+ids.get(id);
+    }else if(anchor.startsWith('id:')){
+      let id=anchor.slice(3);
+      if(newImport){
+        if(oldImport&&id.startsWith(oldImport+'-'))id=id.slice(oldImport.length+1);
+        id=newImport+'-'+id;
+      }else for(const [from,to] of ids)if(id.includes(from)){id=id.replaceAll(from,to);break;}
+      next='id:'+id;
+    }
+    return {...record,path:next+tail};
+  });
+}
 function snapshotSelection(){
   if(selection.size>1)return null;
-  const original=importedSection(nodeFor(state.selected));
+  const selectedNode=nodeFor(state.selected);
+  const original=importedSection(selectedNode);
   const selected=selectedManaged()??original?.value??importedBlock(nodeFor(state.selected));
   if(!selected||state.preview)return null;
   const value=structuredClone(selected), section=Array.isArray(value.blocks);
   const ids=original?.keys??(value.imported?Array.from({length:value.imported.count},(_,index)=>index?value.id+'-i'+index:value.id):
     section?[value.id,...value.blocks.map(block=>block.id),...(value.groups??[]).map(group=>group.id)]:[value.id]);
   const changes=Object.fromEntries(ids.filter(id=>state.doc.changes[id]).map(id=>[id,structuredClone(state.doc.changes[id])]));
+  const canvasText=original||selectedManaged()?copiedCanvasText(selectedNode):[];
   if(original){
     value.id='new-'+crypto.randomUUID();
-    return {section,value,changes:Object.fromEntries(ids.flatMap((id,index)=>changes[id]?
-      [[index?value.id+'-i'+index:value.id,changes[id]]]:[]))};
+    const mapped=new Map(ids.map((id,index)=>[id,index?value.id+'-i'+index:value.id]));
+    return {section,value,changes:Object.fromEntries(ids.flatMap(id=>changes[id]?[[mapped.get(id),changes[id]]]:[])),
+      ...(canvasText.length?{canvasText:rekeyCanvasText(canvasText,mapped,null,value.id.replace(/^new-/,'copy-'))}:{})};
   }
   if(!selectedManaged()){
     const patch=changes[value.id]??={};
@@ -2220,7 +2248,7 @@ function snapshotSelection(){
       if(runs.length<=160&&runs.some(run=>run.marks||run.href))patch.richText=runs;
     }
   }
-  return {section,value,changes};
+  return {section,value,changes,...(canvasText.length?{canvasText}:{})};
 }
 function copySelection(){
   const snapshot=snapshotSelection();
@@ -2233,6 +2261,7 @@ function copySelection(){
 function canPaste(snapshot){
   if(!snapshot||!state.doc||state.preview)return false;
   if(Object.keys(state.doc.changes).length+Object.keys(snapshot.changes).length>900)return false;
+  if(Object.keys(state.doc.canvasCopy??{}).length+(snapshot.canvasText?.length??0)>1500)return false;
   if(snapshot.section)return state.doc.sections.length<60&&sections().length<150;
   const destination=findBlock(state.selected)?.section??state.doc.sections.find(item=>item.id===state.selected);
   return Boolean(destination&&!destination.imported&&destination.blocks.length<50&&!isLocked(nodeFor(destination.id)));
@@ -2243,15 +2272,18 @@ function pasteSelection(snapshot=clipboard){
   const found=findBlock(state.selected);
   const destination=found?.section??state.doc.sections.find(item=>item.id===state.selected);
   edit(()=>{
+    const copyIds=new Map();
     const rekey=item=>{
       const old=item.id;
       item.id='new-'+crypto.randomUUID();
+      copyIds.set(old,item.id);
       if(snapshot.changes[old])state.doc.changes[item.id]=structuredClone(snapshot.changes[old]);
     };
     const oldRoot=value.id;
     rekey(value);
     if(value.imported){
       for(let index=1;index<value.imported.count;index++){
+        copyIds.set(oldRoot+'-i'+index,value.id+'-i'+index);
         const prior=snapshot.changes[oldRoot+'-i'+index];
         if(prior)state.doc.changes[value.id+'-i'+index]=structuredClone(prior);
       }
@@ -2270,6 +2302,12 @@ function pasteSelection(snapshot=clipboard){
       state.doc.sections.push(value);
       state.doc.order=order;
     }else destination.blocks.splice(found?found.index+1:destination.blocks.length,0,value);
+    if(Array.isArray(snapshot.canvasText)&&snapshot.canvasText.length){
+      const prefix=id=>id.replace(/^new-/,'copy-');
+      const copies=rekeyCanvasText(snapshot.canvasText,copyIds,value.imported?prefix(oldRoot):null,value.imported?prefix(value.id):null);
+      const overrides=state.doc.canvasCopy??={};
+      for(const record of copies)overrides[canvasCopyKey(record.path,record.source)]=record.text;
+    }
     selection.clear();
     state.selected=value.id;
   });

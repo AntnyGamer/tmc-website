@@ -46,7 +46,7 @@
     <aside id="left-panel" aria-label="Workspace tools">
       <div id="tool-layers" class="tool-pane" hidden>
         <label class="layer-search"><span class="visually-hidden">Find an element</span><input id="layer-search" type="search" placeholder="Search elements"></label>
-        <div class="layer-label">Sections <button type="button" id="section-add" title="Add a blank section">+ Add section</button></div>
+        <div class="layer-label">Sections</div>
         <ol id="sections" aria-label="Sections"></ol>
         <div class="inline actions section-order"><button type="button" id="move-up">Move up</button><button type="button" id="move-down">Move down</button></div>
         <label class="inline"><input type="checkbox" id="select-multiple"> Select multiple layers</label>
@@ -62,6 +62,7 @@
       </div>
       <div id="tool-insert" class="tool-pane" hidden>
         <div class="actions">
+          <button type="button" id="section-add" title="Add a blank section">+ Add section</button>
           <div id="block-tools"><label>Element <select id="block-type" aria-label="Element"><option value="heading">Heading</option><option value="paragraph">Paragraph</option><option value="link">Link</option><option value="button">Button</option><option value="image">Image</option><option value="video">Video</option><option value="list">List</option><option value="gallery">Gallery</option><option value="popup">Popup</option><option value="form">Form</option><option value="newsletter">Newsletter signup</option><option value="divider">Divider</option><option value="spacer">Spacer</option></select></label><button type="button" id="block-add">Add element</button></div>
           <label>Section template <select id="template"><option value="hero">Hero and action</option><option value="features">Feature list</option><option value="contact">Contact and action</option><optgroup label="Shared with administrators" id="saved-templates"></optgroup><optgroup label="Previously saved in this browser" id="legacy-templates"></optgroup></select></label>
           <div class="inline"><button type="button" id="template-add">Insert section</button><button type="button" id="template-save" disabled>Save selected section</button></div>

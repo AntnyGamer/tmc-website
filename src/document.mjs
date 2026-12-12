@@ -156,7 +156,8 @@ export const documentSchema = z.strictObject({
   return ids.every(id => id?.startsWith('new-')) && new Set(ids).size === ids.length;
 }, 'New components must have unique IDs');
 
-export const templateSchema = z.strictObject({section:z.literal(true),value:sectionSchema,changes:documentSchema.shape.changes})
+export const templateSchema = z.strictObject({section:z.literal(true),value:sectionSchema,changes:documentSchema.shape.changes,
+  canvasText:z.array(z.strictObject({path:z.string().max(1500),source:z.string().max(50000),text:z.string().max(10000)})).max(1500).optional()})
   .refine(({value,changes})=>{
     const ids=sectionIds(value);
     return ids && ids.every(key=>key.startsWith('new-')) && new Set(ids).size===ids.length &&

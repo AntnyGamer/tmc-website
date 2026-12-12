@@ -131,14 +131,15 @@ export function teamMarkup(items, image, trackId = 'team-pages', labels = {}) {
 
 // Shared text addresses: use stable component/element anchors and the original
 // wording so changing a widget's data never applies an old edit to new content.
+export function canvasCopyKey(path,source){
+  const value=path+'|'+source;
+  let a=2166136261,b=5381;
+  for(let i=0;i<value.length;i++){const c=value.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b,33)^c;}
+  return (a>>>0).toString(36)+'-'+(b>>>0).toString(36);
+}
 export function canvasCopyEntries(root, adapter, original = entry => entry.read()){
   const {children,tag,attr,text,read,write,setAttr}=adapter;
   const entries=[];
-  const hash=value=>{
-    let a=2166136261,b=5381;
-    for(let i=0;i<value.length;i++){const c=value.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b,33)^c;}
-    return (a>>>0).toString(36)+'-'+(b>>>0).toString(36);
-  };
   function add(node,parent,path,attribute){
     const entry={node,parent,attribute,read:()=>attribute?attr(node,attribute):read(node),
       write:value=>{
@@ -149,7 +150,8 @@ export function canvasCopyEntries(root, adapter, original = entry => entry.read(
     const source=original(entry);
     if(typeof source!=='string'||!source.trim())return;
     entry.source=source;
-    entry.key=hash(path+'|'+source);
+    entry.path=path;
+    entry.key=canvasCopyKey(path,source);
     entries.push(entry);
   }
   function walk(node,path){
@@ -157,6 +159,7 @@ export function canvasCopyEntries(root, adapter, original = entry => entry.read(
     if(!name||attr(node,'data-editor-only')!==undefined||['script','style','noscript','svg','template','iframe'].includes(name))return;
     if(attr(node,'data-component'))path='component:'+attr(node,'data-component');
     else if(attr(node,'id'))path='id:'+attr(node,'id');
+    else if(name==='nav'&&attr(node,'aria-label')==='Mobile navigation')path='nav:mobile';
     // Never rewrite dynamic counters, announcements or hidden antispam fields.
     if(attr(node,'aria-live')!==undefined||attr(node,'role')==='status'||attr(node,'data-counter')!==undefined||
       attr(node,'data-slide-status')!==undefined||attr(node,'hidden')!==undefined&&name==='label')return;
