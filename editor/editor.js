@@ -1,4 +1,4 @@
-import {blockMarkup,formDefaults,galleryDefaults,newsletterDefaults,maxTeamMembers,teamDefaults,teamMarkup,teamPageId,teamSlideSize} from './components.js';
+import {blockMarkup,formDefaults,galleryDefaults,newsletterDefaults,maxTeamMembers,teamDefaults,teamMarkup,teamPageId,teamSlideSize,canvasCopyEntries} from './components.js';
 
 const $ = id => document.getElementById(id);
 const widths = { desktop: 1440, tablet: 768, mobile: 390 };
@@ -40,6 +40,130 @@ const selection = new Set();
 const importSources = new Map();
 const renderedTeams = new WeakMap();
 const groupState = new Map();
+const copyOriginals=new WeakMap();
+let copyEntries=[],activeTextEdit=null;
+const copyAdapter={
+  children:node=>node.childNodes,tag:node=>node.localName,
+  attr:(node,name)=>node.getAttribute(name)??undefined,text:node=>node.nodeType===3,
+  read:node=>node.data,write:(node,value)=>{node.data=value;},
+  setAttr:(node,name,value)=>node.setAttribute(name,value)
+};
+function refreshCanvasCopy(){
+  const root=canvasDoc.querySelector('#main_MF');
+  if(!root)return;
+  const previousParents=new Set(copyEntries.map(entry=>entry.parent));
+  for(const parent of previousParents)parent.classList.remove('editor-copy-target');
+  copyEntries=canvasCopyEntries(root,copyAdapter,entry=>{
+    const current=entry.read(),stored=copyOriginals.get(entry.node);
+    return stored&&current===stored.applied?stored.source:current;
+  });
+  for(const entry of copyEntries){
+    const value=state.doc.canvasCopy?.[entry.key]??entry.source;
+    if(entry.read()!==value)entry.write(value);
+    copyOriginals.set(entry.node,{source:entry.source,applied:value});
+    if(!state.preview)entry.parent.classList.add('editor-copy-target');
+  }
+}
+function clickedCopy(event){
+  const element=event.target;
+  if(element.closest('[data-counter],[data-slide-status]'))return null;
+  if(element.matches('select'))return copyEntries.find(entry=>entry.parent===element.selectedOptions[0]);
+  const range=canvasDoc.caretRangeFromPoint?.(event.clientX,event.clientY);
+  const caret=range?.startContainer;
+  const exact=copyEntries.find(entry=>entry.node===caret&&element.contains(entry.parent));
+  if(exact)return exact;
+  const candidates=copyEntries.filter(entry=>entry.parent===element);
+  return candidates.length===1?candidates[0]:null;
+}
+function startCopyEdit(entry){
+  if(activeTextEdit)activeTextEdit();
+  const component=entry.parent.closest('[data-component]');
+  if(isLocked(component))return;
+  if(component)select(component.dataset.component);
+  else select(null);
+  const initial=entry.read();
+  const managed=component&&findBlock(component.dataset.component);
+  const block=managed?.section.blocks[managed.index];
+  // Editing a newsletter heading directly also removes its accessible heading
+  // when blank (the structured renderer supplies the alternative form label).
+  let newsletterKey;
+  if(block?.type==='newsletter'){
+    const parent=entry.parent;
+    if(parent.matches('h3'))newsletterKey='title';
+    else if(entry.attribute&&parent.matches('input[name=email]'))newsletterKey='emailPlaceholder';
+    else if(parent.matches('label:has(input[name=email])'))newsletterKey='emailLabel';
+    else if(parent.matches('label:has(input[name=consent])'))newsletterKey='consent';
+    else if(parent.matches('a'))newsletterKey='privacyLabel';
+    else if(parent.matches('button[type=submit]'))newsletterKey='button';
+  }
+  const ordinary=component&&editable(component)&&target(component)===entry.parent&&
+    !entry.attribute&&entry.parent.childNodes.length===1;
+  let control,restore,value;
+  if(entry.attribute){
+    control=entry.parent;
+    const old=control.value,oldType=control.getAttribute('type');
+    if(control.matches('input'))control.type='text';
+    control.value=initial;
+    restore=()=>{if(control.matches('input')){if(oldType===null)control.removeAttribute('type');else control.type=oldType;}control.value=old;};
+    value=()=>control.value;
+  }else if(entry.parent.matches('option')){
+    const select=entry.parent.closest('select'),box=select.getBoundingClientRect();
+    control=canvasDoc.createElement('input');control.type='text';control.value=initial;
+    control.style.cssText='position:fixed;z-index:10002;left:'+box.left+'px;top:'+box.top+'px;width:'+box.width+'px;height:'+box.height+'px';
+    canvasDoc.body.append(control);restore=()=>control.remove();value=()=>control.value;
+  }else{
+    control=canvasDoc.createElement('span');
+    control.className='editor-inline-text';
+    control.contentEditable='plaintext-only';
+    control.textContent=initial;
+    entry.node.replaceWith(control);
+    restore=()=>control.replaceWith(entry.node);
+    value=()=>control.textContent;
+  }
+  let finished=false;
+  function finish(discard=false){
+    if(finished)return;
+    finished=true;
+    activeTextEdit=null;
+    const next=value();
+    control.removeEventListener('blur',blur);
+    control.removeEventListener('keydown',keydown);
+    restore();
+    if(discard||next===initial)return;
+    const limits={title:120,emailLabel:140,emailPlaceholder:140,consent:500,privacyLabel:100,button:100};
+    const nextValue=newsletterKey?next.trim():next;
+    if(nextValue.length>(limits[newsletterKey]??10000)){setStatus('Text is too long.',true);return;}
+    if(newsletterKey&&!['title','emailPlaceholder'].includes(newsletterKey)&&!nextValue){setStatus('This field needs text.',true);return;}
+    edit(()=>{
+      if(newsletterKey){block.config={...newsletterDefaults,...block.config,[newsletterKey]:nextValue};return;}
+      if(ordinary){
+        const patch=state.doc.changes[component.dataset.component]??={};
+        patch.text=next;delete patch.richText;
+      }else{
+        const copy=state.doc.canvasCopy??={};
+        if(next===entry.source)delete copy[entry.key];
+        else copy[entry.key]=next;
+      }
+    });
+  }
+  function blur(){finish();}
+  function keydown(event){
+    if(!['Escape','Enter'].includes(event.key))return;
+    event.preventDefault();event.stopPropagation();
+    finish(event.key==='Escape');
+    control.blur();
+  }
+  activeTextEdit=()=>finish();
+  activeTextEdit.control=control;
+  control.addEventListener('blur',blur);
+  control.addEventListener('keydown',keydown);
+  control.focus({preventScroll:true});
+  if(control.matches('input,textarea'))control.select();
+  else{
+    const range=canvasDoc.createRange();range.selectNodeContents(control);
+    const selected=canvasDoc.getSelection();selected.removeAllRanges();selected.addRange(range);
+  }
+}
 
 const toJson = JSON.stringify;
 const key = name => './' + name;
@@ -410,10 +534,11 @@ function updateCanvas() {
   }
   updateTeamCanvas(main);
   canvasDoc.dispatchEvent(new Event('tmc:canvas-update'));
-  canvasStyle.textContent = imports+'\n'+appearanceRules();
+  canvasStyle.textContent = imports+'\n'+appearanceRules()+(!state.preview?'\n.editor-copy-target{cursor:text!important}.editor-inline-text{cursor:text!important;outline:2px solid #2563eb;outline-offset:2px;min-width:1ch;display:inline;white-space:pre-wrap}':'');
   const pageName=main.querySelector('[data-page-name]');
   const titlePatch=layerPatch(pageName);
   if(pageName&&titlePatch?.text===undefined&&!titlePatch?.richText)pageName.textContent=(state.doc.page??state.pageSettings).title;
+  refreshCanvasCopy();
   showPageSettings();
   if ($('seo-title') !== document.activeElement) $('seo-title').value = state.doc.seo.title ?? '';
   if ($('seo-description') !== document.activeElement) $('seo-description').value = state.doc.seo.description ?? '';
@@ -515,7 +640,8 @@ function showProperties() {
     !node?.closest('[data-page-section]')?.querySelector('[data-site-slot="team"]');
   const multi=selection.size>1;
   $('individual-controls').hidden=multi;
-  $('selection').textContent=multi?selection.size+' layers selected':node?labelFor(node).slice(0,140):'Select an element on the canvas.';
+  $('selection').textContent=multi?selection.size+' selected':node?labelFor(node).slice(0,100):'Click to edit';
+  $('selection-details').hidden=!node;
   const arranged=selectionNodes();
   const group=groupRecord(state.selected);
   $('arrange-selection').hidden=state.preview||(!multi&&!group);
@@ -574,10 +700,6 @@ function showProperties() {
   assetOptions($('image'),node.matches('video')?'video':'image',patch.src??node.dataset.mediaSource??'','Current asset');
   const fields = $('styles');
   fields.replaceChildren();
-  const message = document.createElement('p');
-  message.textContent = state.view==='desktop' ? 'Base styles apply at every width.' :
-    (state.view==='tablet'?'Tablet':'Mobile')+' overrides apply up to '+(state.view==='tablet'?'1023':'600')+' px.';
-  fields.append(message);
   function makeField([name,title,control]){
     const label = document.createElement('label'); label.textContent = title;
     const input = document.createElement(Array.isArray(control) ? 'select' : 'input');
@@ -627,7 +749,7 @@ function showProperties() {
     const keySet=keys.split(' ');
     const controls=styleFields.filter(([name])=>keySet.includes(name)&&(!['objectFit','objectPosition'].includes(name)||node.matches('img,video')));
     const group=document.createElement('details');
-    group.open=groupState.get(title)??(title==='Size');
+    group.open=groupState.get(title)??false;
     group.addEventListener('toggle',()=>groupState.set(title,group.open));
     const heading=document.createElement('summary');heading.textContent=title;
     const grid=document.createElement('div');grid.className='style-grid';grid.append(...controls.map(makeField));
@@ -733,6 +855,7 @@ function resize(node, width, height) {
   });
 }
 function bindCanvas() {
+  activeTextEdit=null;copyEntries=[];
   canvasDoc = $('canvas').contentDocument;
   const doc = canvasDoc;
   const main = doc?.querySelector('main');
@@ -888,6 +1011,13 @@ function bindCanvas() {
       else if (next.hash) doc.getElementById(decodeURIComponent(next.hash.slice(1)))?.scrollIntoView();
       return;
     }
+    if(event.target.closest('[contenteditable]')||event.target===activeTextEdit?.control||event.target===resizeHandle||event.target===moveHandle)return;
+    if(activeTextEdit)activeTextEdit();
+    if(!event.target.isConnected)return;
+    const copy=selectMode(event)==='replace'&&clickedCopy(event);
+    if(copy&&!event.target.closest('[data-step],[data-slide-by]')&&!isLocked(copy.parent.closest('[data-component]'))){
+      event.preventDefault();event.stopPropagation();startCopyEdit(copy);return;
+    }
     const teamStep=event.target.closest('[data-site-slot="team"] .team-carousel [data-step]');
     if(teamStep){
       event.preventDefault();
@@ -903,30 +1033,6 @@ function bindCanvas() {
     else if(event.target.closest('header,footer'))openSiteDesign(event.target.closest('footer')?'footer':'header');
     else select(null);
 
-  },true);
-  doc.addEventListener('dblclick',event => {
-    if (state.preview || event.target.closest('a')) return;
-    const node = event.target.closest('[data-component]');
-    if (!node || isLocked(node) || !editable(node)) return;
-    select(node.dataset.component);
-    const id=node.dataset.component, text=target(node), original=text.innerHTML, initial=text.textContent;
-    text.contentEditable='plaintext-only'; text.focus();
-    let discard=false;
-    function end(e) {
-      if (!['Escape','Enter'].includes(e.key)) return;
-      e.preventDefault(); e.stopPropagation();
-      discard=e.key==='Escape'; text.blur();
-    }
-    text.addEventListener('keydown',end);
-    text.addEventListener('blur',() => {
-      text.contentEditable='false'; text.removeAttribute('contenteditable'); text.removeEventListener('keydown',end);
-      if (discard) text.innerHTML=original;
-      else if (text.textContent !== initial) edit(() => {
-        const patch=state.doc.changes[id]??={};
-        patch.text=text.textContent;
-        delete patch.richText;
-      });
-    },{once:true});
   },true);
   doc.addEventListener('contextmenu',event=>{
     if(state.preview||event.target.closest('[contenteditable]'))return;
@@ -977,6 +1083,7 @@ async function loadPage(path, preserveEdits = false) {
   $('page').value=path; change(); openFrame(); setStatus('Draft loaded');
 }
 async function saveDraft() {
+  activeTextEdit?.();
   const saved=toJson(state.doc);
   const result = await request('draft',{ path:state.path, version:state.version, document:JSON.parse(saved) });
   state.version=result.version;
@@ -1009,6 +1116,7 @@ function orderSection(direction) {
   edit(() => { state.doc.order=order; });
 }
 $('canvas').addEventListener('load',bindCanvas);
+for(const id of ['media-open','global-open'])$(id).addEventListener('click',()=>$('more-tools').open=false);
 $('zoom').addEventListener('change',zoomCanvas);
 const resizeStage = new ResizeObserver(zoomCanvas);
 resizeStage.observe($('stage'));
@@ -2532,7 +2640,7 @@ task(async () => {
   if(tool==='forms')openInbox();
 });
 
-const toolLabels={layers:'Layers',pages:'Pages and articles',insert:'Insert',history:'Publishing history'};
+const toolLabels={layers:'Elements',pages:'Pages',insert:'Add',history:'History'};
 function chooseTool(tool){
   if(tool==='insert')loadTemplates().catch(error=>setStatus(error.message,true));
   if($('left-panel').hidden)$('toggle-left').click();
@@ -2542,6 +2650,7 @@ function chooseTool(tool){
     $('tool-'+control.dataset.tool).hidden=!active;
   }
   $('tool-heading').textContent=toolLabels[tool];
+  $('more-tools').open=false;
 }
 for(const control of document.querySelectorAll('[data-tool]'))control.addEventListener('click',()=>chooseTool(control.dataset.tool));
 

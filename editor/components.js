@@ -128,3 +128,50 @@ export function teamMarkup(items, image, trackId = 'team-pages', labels = {}) {
     stepButton('team-', 1, copy.nextLabel, ' aria-controls="' + escape(trackId) + '"') +
     '<p class="team-counter" role="status" aria-live="polite" data-counter>1 / ' + count + '</p>' : '') + '</div></div>';
 }
+
+// Shared text addresses: use stable component/element anchors and the original
+// wording so changing a widget's data never applies an old edit to new content.
+export function canvasCopyEntries(root, adapter, original = entry => entry.read()){
+  const {children,tag,attr,text,read,write,setAttr}=adapter;
+  const entries=[];
+  const hash=value=>{
+    let a=2166136261,b=5381;
+    for(let i=0;i<value.length;i++){const c=value.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b,33)^c;}
+    return (a>>>0).toString(36)+'-'+(b>>>0).toString(36);
+  };
+  function add(node,parent,path,attribute){
+    const entry={node,parent,attribute,read:()=>attribute?attr(node,attribute):read(node),
+      write:value=>{
+        if(attribute)return setAttr(node,attribute,value);
+        if(tag(parent)==='option'&&attr(parent,'value')===undefined)setAttr(parent,'value',read(node).trim());
+        write(node,value);
+      }};
+    const source=original(entry);
+    if(typeof source!=='string'||!source.trim())return;
+    entry.source=source;
+    entry.key=hash(path+'|'+source);
+    entries.push(entry);
+  }
+  function walk(node,path){
+    const name=tag(node);
+    if(!name||['script','style','noscript','svg','template','iframe'].includes(name))return;
+    if(attr(node,'data-component'))path='component:'+attr(node,'data-component');
+    else if(attr(node,'id'))path='id:'+attr(node,'id');
+    // Never rewrite dynamic counters, announcements or hidden antispam fields.
+    if(attr(node,'aria-live')!==undefined||attr(node,'role')==='status'||attr(node,'data-counter')!==undefined||
+      attr(node,'data-slide-status')!==undefined||attr(node,'hidden')!==undefined&&name==='label')return;
+    if(['input','textarea'].includes(name)&&attr(node,'placeholder'))add(node,node,path+'@placeholder','placeholder');
+    if(name==='textarea')return;
+    const counts=new Map();
+    for(const child of children(node)){
+      const kind=text(child)?'#text':tag(child);
+      if(!kind)continue;
+      const index=counts.get(kind)??0;counts.set(kind,index+1);
+      const next=path+'/'+kind+':'+index;
+      if(kind==='#text')add(child,node,next);
+      else walk(child,next);
+    }
+  }
+  walk(root,'site');
+  return entries;
+}

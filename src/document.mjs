@@ -149,6 +149,7 @@ export const documentSchema = z.strictObject({
   order: z.array(z.string().regex(idPattern)).max(150).refine(value => new Set(value).size === value.length),
   seo,
   teamMembers:teamMembers.optional(),teamLabels:teamLabels.optional(),
+  canvasCopy:z.record(z.string().regex(/^[a-z0-9]+-[a-z0-9]+$/),z.string().max(10000)).refine(value=>Object.keys(value).length<=1500).optional(),
   page: pageSettingsSchema.optional()
 }).refine(doc => {
   const ids = doc.sections.flatMap(sectionIds);

@@ -7,7 +7,7 @@ import { structuredData } from './seo.mjs';
 import { applySiteSettings } from './site-settings.mjs';
 import { analyticsPath } from './analytics.mjs';
 import { emptyDocument } from './document.mjs';
-import {blockMarkup} from '../editor/components.js';
+import {blockMarkup,canvasCopyEntries} from '../editor/components.js';
 import {sharing} from './public-discovery.mjs';
 import {fontAlias,fontFace,fontPath} from './fonts.mjs';
 import {cloneImported,namespaceAnchors} from './imported-sections.mjs';
@@ -408,7 +408,16 @@ export function buildPage(page, options = {}) {
     (imports.enhanced||effects||options.canvas?'<script src="'+versioned('/blocks.js',canvasBase)+'" defer></script>':'');
   const style=styles||customDesign||imports.css?'<style>'+imports.css+'\n'+styles+'\n'+customDesign+'</style>':'';
   const blockStyles=imports.enhanced||effects||globalLayout||options.canvas?'<link rel="stylesheet" href="'+versioned('/blocks.css',canvasBase)+'">':'';
-  const frameFix = '<div id="SITE_CONTAINER">' + $('#main_MF').prop('outerHTML') + '</div>';
+  if(document.canvasCopy){
+    const root=$('#main_MF')[0];
+    if(root)for(const entry of canvasCopyEntries(root,{
+      children:node=>node.children??[],tag:node=>node.name,
+      attr:(node,name)=>node.attribs?.[name],text:node=>node.type==='text',
+      read:node=>node.data,write:(node,value)=>{node.data=value;},
+      setAttr:(node,name,value)=>{node.attribs[name]=value;}
+    }))if(Object.hasOwn(document.canvasCopy,entry.key))entry.write(document.canvasCopy[entry.key]);
+  }
+  const frameFix = '<div id="SITE_CONTAINER">'  + $('#main_MF').prop('outerHTML') + '</div>';
   const head = Object.entries(metadata).map(([name, value]) =>
     '<meta ' + (/^(og|article):/.test(name) ? 'property' : 'name') + '="' + e(name) + '" content="' + e(value) + '">').join('');
   return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
