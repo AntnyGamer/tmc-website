@@ -44,17 +44,16 @@ test('IndexNow retries failed submissions, remembers successful snapshots and re
 import {socialLinks,defaultSocials} from '../src/socials.mjs';
 import {siteSettingsSchema,applySiteSettings} from '../src/site-settings.mjs';
 import {load} from 'cheerio';
-test('social settings validate URLs and preserve intentional empty lists and legacy overrides',()=>{
+test('social settings validate URLs and preserve intentional empty lists and reject retired object formats',()=>{
   const link={label:'Example',href:'https://example.org/profile'};
   assert.ok(siteSettingsSchema.safeParse({socials:[link]}).success);
   for(const href of ['javascript:alert(1)','https://','https://user:pass@example.org'])assert.equal(siteSettingsSchema.safeParse({socials:[{...link,href}]}).success,false);
   assert.equal(siteSettingsSchema.safeParse({socials:[link,link]}).success,false);
   assert.equal(siteSettingsSchema.safeParse({socials:{unknown:link.href}}).success,false);
   assert.deepEqual(socialLinks([]),[]);
-  const legacy=socialLinks({youtube:link.href,reddit:'https://reddit.com/user/old'});
-  assert.equal(legacy.find(item=>item.label==='YouTube').href,link.href);
-  assert.ok(!legacy.some(item=>item.href.includes('reddit.com')));
-  assert.deepEqual(legacy.map(item=>item.href).sort(),defaultSocials.map(item=>item.label==='YouTube'?link.href:item.href).sort());
+  assert.equal(siteSettingsSchema.safeParse({socials:{youtube:link.href}}).success,false);
+  assert.deepEqual(socialLinks(),defaultSocials);
+  assert.deepEqual(socialLinks([link]),[link]);
 });
 test('empty social settings remove footer social links and metadata',()=>{
   const $=load('<footer><nav aria-label="Social Bar"><ul><li><a href="https://x.com/example">X</a></li></ul></nav></footer>');

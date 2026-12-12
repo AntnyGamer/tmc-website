@@ -1,5 +1,6 @@
 import {readFileSync} from 'node:fs';
 import postcss from 'postcss';
+import {layoutMarker,orderedSectionComponents} from '../editor/components.js';
 
 const aliases=JSON.parse(readFileSync(new URL('../content/style-aliases.json',import.meta.url),'utf8'));
 const sourceStyles=new Map();
@@ -78,8 +79,11 @@ export function namespaceAnchors($,root,id, widget=false) {
 export function cloneImported({$, source, component, sourceRoot, sourceRegistry, registry, section, mount}) {
   const root=sourceRoot.clone();
   const id=insideId(section.id);
-  const nodes=root.find('[data-component]').addBack('[data-component]').toArray();
+  const all=orderedSectionComponents(root.find('[data-component]').addBack('[data-component]').toArray(),node=>Object.hasOwn(node.attribs,layoutMarker));
+  const legacy=all.filter(node=>!Object.hasOwn(node.attribs,layoutMarker));
+  const nodes=section.imported.count===legacy.length?legacy:all;
   if(nodes.length!==section.imported.count)throw Error('The imported section source changed. Make a new copy.');
+  if(nodes===legacy)for(const node of all.slice(legacy.length))$(node).removeAttr('data-component');
   const classes=new Set();
   const ids=new Set(root.find('[id]').addBack('[id]').toArray().map(node=>node.attribs.id));
   root.find('[class]').addBack('[class]').each((_,node)=>{
@@ -90,15 +94,16 @@ export function cloneImported({$, source, component, sourceRoot, sourceRegistry,
   root.find('*').addBack().attr('data-import-owner',id);
   root.attr({'data-page-section':section.id,'data-import-instance':id,'data-import-source':source,
     'data-import-component':component});
-  const identities=new Map();
+  const identities=new Map(nodes.map((node,index)=>[node.attribs['data-component'],index?section.id+'-i'+index:section.id]));
   const keys=[];
   nodes.forEach((node,index)=>{
     const element=$(node), original=element.attr('data-component'), info=sourceRegistry.get(original);
     const key=index?section.id+'-i'+index:section.id;
     keys.push(original);
-    const parent=identities.get(info.parent)??null;
+    let sourceParent=info.parent;
+    while(sourceParent&&!identities.has(sourceParent))sourceParent=sourceRegistry.get(sourceParent)?.parent;
+    const parent=identities.get(sourceParent)??null;
     element.attr('data-component',key);
-    identities.set(original,key);
     registry.set(key,{...info,id:key,parent,element});
   });
   mount?.append(root);

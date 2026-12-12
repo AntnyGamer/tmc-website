@@ -46,7 +46,7 @@ export const siteSettingsSchema=z.strictObject({
   stickyHeader:z.boolean().optional(),
   headerLayout:region.optional(),footerLayout:region.optional(),
   typography:z.strictObject({heading:typePreset.optional(),body:typePreset.optional(),button:typePreset.optional(),link:typePreset.optional()}).optional(),
-  socials:z.union([socialList,z.partialRecord(z.enum(['facebook','youtube','x','tiktok','discord','reddit']),socialUrl)]).optional()
+  socials:socialList.optional()
 });
 
 export function validateSiteAssets(settings,library){

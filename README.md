@@ -109,6 +109,12 @@ Contact events require a newly stored message. Donation tracking applies to the 
 
 ## Recovery without transferring the private key
 
+Restore an older snapshot with its matching release before upgrading. If its
+site settings use the retired object-shaped social links format, open and save
+the social links settings in the pre-cleanup release
+`ef9171a12e7fc0eb5e1e4b737adf221e795b76c9` and publish the converted settings
+before moving to the current release. Preserve the original snapshot.
+
 On the authenticated Oracle operations host, run the backup helper with the existing private Drive credential and folder environment. Use download-manifest SNAPSHOT_ID MANIFEST.gpg to download and verify the encrypted manifest. Copy only MANIFEST.gpg to the recovery workstation. On that workstation, point TMC_BACKUP_GPG_HOME at the local private keyring and run plan MANIFEST.gpg CHUNKS.json. This file contains only Drive chunk IDs. Return CHUNKS.json to the Oracle operations host and run fetch-chunks CHUNKS.json ENCRYPTED_CHUNKS, using a new private directory. Copy the encrypted directory to the recovery workstation. Run restore-offline MANIFEST.gpg ENCRYPTED_CHUNKS NEW_DIRECTORY locally to verify every chunk and the database. Node 24 or newer and GPG are required on the recovery workstation. The private GPG key can stay there throughout. Avoid overwriting a working database.
 
 For production, the website backup unit and timer examples use separate runtime state and a separate Drive manifest group. Prepare the matching bundled media archive, read back the first snapshot, and verify the owner-assisted restore before release. The production local probe checks service health, indexing, editor isolation, disk usage and snapshot freshness. The existing public status page should monitor canonical /health in production, with a separate approved notification test. The managed private preview stays on loopback.
