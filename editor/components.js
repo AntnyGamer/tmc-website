@@ -2,6 +2,13 @@
 const entities={'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'};
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>entities[c]);
 const html=(parts,...values)=>parts.reduce((out,part,index)=>out+part+(index<values.length?escape(values[index]):''),'');
+// Start a new article with real, editable body content, not a published placeholder.
+export function appendArticleBody(document){
+  const id='new-'+crypto.randomUUID(), paragraph='new-'+crypto.randomUUID();
+  document.sections.push({id,title:'Article body',blocks:[{id:paragraph,type:'paragraph',text:''}]});
+  document.changes[id]={text:'',layerName:'Article body'};
+  return paragraph;
+}
 export const galleryDefaults={mode:'grid',viewer:'link',gap:12,ratio:'4 / 3',interval:0,
   previousLabel:'Previous slide',nextLabel:'Next slide',pauseLabel:'Pause slideshow',playLabel:'Play slideshow',
   galleryLabel:'Photo gallery',carouselLabel:'Photo carousel',photoLabel:'Open photo'};

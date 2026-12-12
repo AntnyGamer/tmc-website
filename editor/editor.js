@@ -1,4 +1,4 @@
-import {blockMarkup,formDefaults,galleryDefaults,newsletterDefaults,maxTeamMembers,teamDefaults,teamMarkup,teamPageId,teamSlideSize,canvasCopyEntries,canvasCopyKey,textWidthWrapper,textWidthRules,layoutMarker,orderedSectionComponents,expandedTextAt} from './components.js';
+import {blockMarkup,formDefaults,galleryDefaults,newsletterDefaults,maxTeamMembers,teamDefaults,teamMarkup,teamPageId,teamSlideSize,canvasCopyEntries,canvasCopyKey,textWidthWrapper,textWidthRules,layoutMarker,orderedSectionComponents,expandedTextAt,appendArticleBody} from './components.js';
 
 const $ = id => document.getElementById(id);
 const widths = { desktop: 1440, tablet: 768, mobile: 390 };
@@ -208,7 +208,20 @@ function startCopyEdit(entry){
   const ordinary=component&&editable(component)&&target(component)===entry.parent&&
     !entry.attribute&&entry.parent.childNodes.length===1;
   let control,restore,value;
-  if(entry.attribute){
+  const multiline=ordinary&&block?.type==='paragraph';
+  if(multiline){
+    control=canvasDoc.createElement('textarea');
+    control.className='editor-article-text';
+    control.setAttribute('aria-label','Edit paragraph');
+    control.maxLength=10000;
+    control.value=initial;
+    entry.node.replaceWith(control);
+    const resize=()=>{control.style.height='0px';control.style.height=control.scrollHeight+'px';};
+    control.addEventListener('input',resize);
+    resize();
+    restore=()=>control.replaceWith(entry.node);
+    value=()=>control.value;
+  }else if(entry.attribute){
     control=entry.parent;
     const old=control.value,oldType=control.getAttribute('type');
     if(control.matches('input'))control.type='text';
@@ -265,6 +278,7 @@ function startCopyEdit(entry){
   }
   function blur(){finish();}
   function keydown(event){
+    if(multiline&&event.key!=='Escape'){event.stopPropagation();return;}
     if(!['Escape','Enter'].includes(event.key))return;
     event.preventDefault();event.stopPropagation();
     finish(event.key==='Escape');
@@ -533,6 +547,7 @@ function sectionSignature(section){
 }
 function newElements(main) {
   const imports=[],panels=[],retained=new Set();
+  const share=main.querySelector(':scope > .tmc-share');
   const existing=new Map([...main.querySelectorAll(':scope > [data-page-section^="new-"]')].map(node=>[node.dataset.pageSection,node]));
   for (const section of state.doc.sections) {
     const prior=existing.get(section.id);
@@ -548,12 +563,12 @@ function newElements(main) {
     else rendered={panel:buildSection(section),css:''};
     if(!rendered){prior?.remove();continue;}
     const {panel,css}=rendered;
-    if(prior)prior.replaceWith(panel);else main.append(panel);
+    if(prior)prior.replaceWith(panel);else main.insertBefore(panel,share);
     renderedSections.set(panel,{signature,source,css});
     panels.push(panel);if(css)imports.push(css);
   }
   for(const node of existing.values())node.remove();
-  if(!state.doc.order.length&&!arrangedSections)placeSections(main,panels);
+  if(!state.doc.order.length&&!arrangedSections)placeSections(main,panels,share);
   return {css:imports.join('\n'),retained};
 }
 function buildSection(section){
@@ -655,7 +670,7 @@ function updateCanvas() {
   main.classList.toggle('site-flow', main.hasAttribute('data-site-flow') || main.classList.contains('managed-content') || Boolean(state.doc.order.length || state.doc.sections.length));
   if (state.doc.order.length || arrangedSections) {
     const ids = [...new Set([...state.doc.order, ...baselineSections, ...state.doc.sections.map(section => section.id)])];
-    const anchor = !state.doc.order.length ? main.querySelector(':scope > .blog-archive') : null;
+    const anchor = main.querySelector(':scope > .tmc-share') ?? (!state.doc.order.length ? main.querySelector(':scope > .blog-archive') : null);
     const nodes=ids.map(nodeFor).filter(node=>node?.parentElement===main&&node.dataset.pageSection);
     placeSections(main,nodes,anchor);
     arrangedSections = Boolean(state.doc.order.length);
@@ -695,7 +710,7 @@ function updateCanvas() {
   }
   updateTeamCanvas(main);
   canvasDoc.dispatchEvent(new Event('tmc:canvas-update'));
-  const css = imports+'\n'+appearanceRules()+(!state.preview?'\n.editor-copy-target{cursor:text!important}.editor-option-menu{position:fixed;z-index:10003;max-height:220px;overflow:auto;background:white;border:1px solid #777;box-shadow:0 4px 14px #0003}.editor-option-menu button{width:100%;text-align:left;display:block;padding:8px;background:white;border:0;border-bottom:1px solid #ddd;cursor:text;color:#222}.editor-option-menu button:hover{background:#e8effd}.editor-inline-text{cursor:text!important;outline:2px solid #2563eb;outline-offset:2px;min-width:1ch;display:inline;white-space:pre-wrap}':'');
+  const css = imports+'\n'+appearanceRules()+(!state.preview?'\n.editor-copy-target{cursor:text!important}.editor-option-menu{position:fixed;z-index:10003;max-height:220px;overflow:auto;background:white;border:1px solid #777;box-shadow:0 4px 14px #0003}.editor-option-menu button{width:100%;text-align:left;display:block;padding:8px;background:white;border:0;border-bottom:1px solid #ddd;cursor:text;color:#222}.editor-option-menu button:hover{background:#e8effd}.editor-inline-text{cursor:text!important;outline:2px solid #2563eb;outline-offset:2px;min-width:1ch;display:inline;white-space:pre-wrap}.editor-article-text{display:block;width:100%;min-height:1.8em;box-sizing:border-box;font:inherit;color:inherit;line-height:inherit;text-align:inherit;background:transparent;border:0;outline:2px solid #2563eb;padding:0;resize:none;overflow:hidden;overflow-wrap:anywhere}.managed-content p[data-component^=new-]:empty{min-height:1.8em;cursor:text;outline:1px dashed #999;outline-offset:4px}.managed-content p[data-component^=new-]:empty::before{content:"Write your article here…";color:#777;pointer-events:none}':'');
   if(canvasStyle.textContent!==css)canvasStyle.textContent=css;
   const titlePatch=layerPatch(managedHeading);
   if(managedHeading&&titlePatch?.text===undefined&&!titlePatch?.richText){
@@ -1249,6 +1264,12 @@ function bindCanvas() {
     if(summary&&!copy){summary.parentElement.open=!summary.parentElement.open;return;}
     const galleryStep=element.closest('[data-gallery] [data-step],[data-gallery] [data-slide-by]');
     if(galleryStep&&!galleryStep.closest('.team-carousel')){stepCanvasGallery(galleryStep);return;}
+    if(selectMode(event)==='replace'&&element.matches('p[data-component^="new-"]:empty')&&!isLocked(element)){
+      const node=doc.createTextNode('');
+      element.append(node);
+      startCopyEdit({parent:element,node,read:()=>node.data});
+      return;
+    }
     if(copy&&!element.closest('[data-step],[data-slide-by]')&&!isLocked(copy.parent.closest('[data-component]'))){
       startCopyEdit(copy);return;
     }
@@ -1475,6 +1496,12 @@ $('move-up').addEventListener('click',() => orderSection(-1));
 $('move-down').addEventListener('click',() => orderSection(1));
 $('section-add').addEventListener('click',() => {
   if(!state.doc||state.preview||state.doc.sections.length>=60)return;
+  if((state.doc.page??state.pageSettings)?.article&&canvasDoc?.querySelector('main.managed-content')){
+    let paragraph;
+    edit(()=>{paragraph=appendArticleBody(state.doc);state.selected=paragraph;});
+    select(paragraph,true);
+    return;
+  }
   const id='new-' + crypto.randomUUID();
   edit(() => { state.doc.sections.push({id,title:'New section',blocks:[]}); state.selected=id; });
   select(id,true);

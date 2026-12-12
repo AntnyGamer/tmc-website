@@ -10,7 +10,7 @@ import {socialLinks} from './socials.mjs';
 import { siteSettingsId,siteSettingsSchema,validateSiteAssets } from './site-settings.mjs';
 import { uploadLimit } from './media-library.mjs';
 import { buildPage, importPreview, media, seed } from './render.mjs';
-import {teamPageId} from '../editor/components.js';
+import {teamPageId,appendArticleBody} from '../editor/components.js';
 import {publicMetadata} from './public-discovery.mjs';
 
 const file = path => fileURLToPath(new URL('../' + path, import.meta.url));
@@ -253,6 +253,7 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
     const doc=from?store.draft(findPage(from).id).document:null;
     const template=from?findPage(from).key:undefined;
     const created={...(doc??emptyDocument()),page:fields};
+    if(!from&&fields.article)appendArticleBody(created);
     if(template)created.template=template;
     // A duplicate starts with its own public title and revision history.
     created.seo={...created.seo};
