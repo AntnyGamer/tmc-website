@@ -44,10 +44,10 @@ function receipt(subscribed,at=Date.now()){
 }
 
 test('production serves safe analytics page paths and verifies the cross-site outcome once',async t=>{
- const article='/blog/post/private-analytics-slug-fixture';
+ const article='/blog/post/private-analytics-slug-fixture',articleId='new-page-analytics-fixture';
  const base=await serve(t,{mode:'production',ga4:true,campaigns:['winter-news'],delivery:{
   siteKey:'fixture',verify:async token=>token==='valid-fixture'
- }},store=>store.createPublished('new-page-analytics-fixture',{...emptyDocument(),page:{
+ }},store=>store.createPublished(articleId,{...emptyDocument(),page:{
   slug:article,title:'Analytics fixture',visibility:'public',navigation:false,navOrder:100,
   article:{author:'The Moral Coalition',date:'2026-01-01',summary:'Synthetic article',cover:'',categories:[],tags:[]}
  }},'fixture'));
@@ -56,10 +56,12 @@ test('production serves safe analytics page paths and verifies the cross-site ou
  assert.equal($('[data-ga-consent]').length,1);
  assert.equal($('script[data-ga-path]').attr('data-campaigns'),'winter-news');
  assert.equal($('[src*=googletagmanager]').length,0);
- const page=load(await(await request(article)).text());
+ const articleResponse=await request(article);
+ assert.equal(articleResponse.status,200);
+ const page=load(await articleResponse.text());
  const analyticsPath=page('script[data-ga-path]').attr('data-ga-path');
  assert.ok(analyticsPath);
- assert.ok(!analyticsPath.includes(article.split('/').at(-1)),'Analytics must not expose the article slug.');
+ assert.ok(!analyticsPath.includes(article.split('/').at(-1))&&!analyticsPath.includes(articleId),'Analytics must not expose the article slug or internal ID.');
  assert.equal((await request('/analytics/event')).status,404);
 
  const choice=await request('/analytics/consent',{method:'POST',headers:{Origin:site,'Content-Type':'application/json'},

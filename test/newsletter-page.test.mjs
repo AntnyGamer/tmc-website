@@ -28,7 +28,9 @@ test('existing redirect is not overwritten',()=>{
   try {
     store.saveRedirect('/newsletter-signup','/',301);
     ensureNewsletterPage(store,seed);
-    assert.equal(store.redirect('/newsletter-signup')?.target,'/');
+    const redirect=store.redirect('/newsletter-signup');
+    assert.equal(redirect?.target,'/');
+    assert.equal(redirect?.status,301);
     assert.equal(pageCatalogue(seed,store.published().documents).paths.has('/newsletter-signup'),false);
   } finally {store.close();}
 });
