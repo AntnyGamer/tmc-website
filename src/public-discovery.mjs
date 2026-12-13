@@ -2,6 +2,7 @@ import {load} from 'cheerio';
 import {escape as e,json} from './html.mjs';
 import {socialHost,socialLinks} from './socials.mjs';
 import {livePage} from './pages.mjs';
+import {eventDateRange} from './events.mjs';
 
 const origin='https://www.themoralcoalition.org';
 const portal='https://portal.themoralcoalition.org';
@@ -68,12 +69,9 @@ export function registerPublicDiscovery(app,{published,getEvents}){
     const event=(await getEvents()).find(item=>item.id===req.params.id);
     if(!event)return next();
     const title=event.title,canonical=origin+'/events/'+event.id;
-    const description=text(event.recap||event.description||'').slice(0,3000);
+    const description=(event.recap||event.description||'').replace(/\*\*|__/g,'').trim().slice(0,3000);
     const photo=/^https:\/\/portal\.themoralcoalition\.org\/tmc-event(?:-recap)?-photo\/\d+(?:\?v=\d+)?$/.test(event.photo??'')?event.photo:defaultImage;
-    const options={dateStyle:'full',timeStyle:'short',timeZone:event.timeZone||'America/New_York'};
-    let date;
-    try{date=new Intl.DateTimeFormat('en-US',options).format(new Date(event.start));}
-    catch{date=new Date(event.start).toISOString();}
+    const date=eventDateRange(event);
     const settings=published().documents['@site-settings'];
     const signup=event.registration&&Date.parse(event.start)>Date.now()?'<p><a class="event-registration-action" href="'+portal+'/event-registration/'+event.id+'">Register for this event</a></p>':'';
     const requirement=event.registrationRequired&&Date.parse(event.start)>Date.now()?'<p>Registration is required to attend.</p>':'';

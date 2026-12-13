@@ -230,6 +230,12 @@ document.addEventListener('keydown', event => {
   shift(carousel, event.key === 'ArrowLeft' ? -1 : 1);
 });
 
+const inquiryParam = new URLSearchParams(location.search).get('inquiry');
+const initialInquiry = inquiryParam==='volunteer'?'Volunteer':inquiryParam==='partnership'?'Partnership':null;
+if(initialInquiry && location.hash==='#contact'){
+  const field=document.querySelector('#contact [name=inquiry]');
+  if(field)field.value=initialInquiry;
+}
 document.addEventListener('click', event => {
   const menu = event.target.closest('.tmc-menu-toggle');
   if (menu) document.getElementById(menu.getAttribute('aria-controls')).showModal();
@@ -240,6 +246,7 @@ document.addEventListener('click', event => {
     if (inquiry) {
       event.preventDefault();
       inquiry.value = (contactLink.dataset.importOriginalId??contactLink.id) === 'comp-mulqnkrw' ? 'Volunteer' : 'Partnership';
+      inquiry.focus({preventScroll:true});
       inquiry.closest('form').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
     }
   }

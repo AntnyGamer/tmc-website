@@ -6,6 +6,14 @@ export function pageEvents(rows, now = Date.now()) {
   return { upcoming, past };
 }
 
+export function eventDateRange(event, style = {dateStyle:'full',timeStyle:'short'}) {
+  let format;
+  try { format = new Intl.DateTimeFormat('en-US',{...style,timeZone:event.timeZone||'America/New_York'}); }
+  catch { format = new Intl.DateTimeFormat('en-US',{...style,timeZone:'America/New_York'}); }
+  const start = new Date(event.start), end = new Date(event.end);
+  return end > start ? format.formatRange(start,end) : format.format(start);
+}
+
 const portal = 'https://portal.themoralcoalition.org';
 export function publicEvents(fetcher = fetch) {
   let current = [];

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { load } from 'cheerio';
 import { escape as e, picture } from './html.mjs';
 import { applicationTermsVersion } from './forms.mjs';
+import {eventDateRange} from './events.mjs';
 import {stepButton, teamMarkup, teamPortraitSizes} from '../editor/components.js';
 
 const partial = name => readFileSync(new URL('../content/partials/' + name + '.html', import.meta.url), 'utf8');
@@ -115,8 +116,8 @@ function application(mode, portal) {
 export function eventCards(rows, past = false, copy = widgetCopyDefaults.events) {
   return rows.map((item, index) => {
     const start = new Date(item.start);
-    const date = dateFormatter(past ? { month:'long', day:'numeric', year:'numeric' } :
-      { month:'long', day:'numeric', hour:'numeric', minute:'2-digit' }, item.timeZone).format(start);
+    const date = past ? dateFormatter({month:'long',day:'numeric',year:'numeric'},item.timeZone).format(start) :
+      eventDateRange(item,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
     const description = (past ? item.recap : item.description || '').replace(/\*\*|__/g, '');
     const candidate = past ? item.recapPhoto : item.photo;
     const photo = /^https:\/\/portal\.themoralcoalition\.org\/tmc-event(?:-recap)?-photo\/\d+(?:\?v=\d+)?$/.test(candidate ?? '') ?
@@ -139,14 +140,16 @@ export function eventCards(rows, past = false, copy = widgetCopyDefaults.events)
     $('.comp-mx283sox').attr('href', '#' + id);
     const compact = timestamp => new Date(timestamp).toISOString().replace(/[-:]|\.\d{3}/g, '');
     const end = Date.parse(item.end);
-    const calendar = new URLSearchParams({ action:'TEMPLATE', text:item.title,
-      dates:compact(start) + '/' + compact(end > start ? end : +start + 3600000),
-      details:description, location:item.location || '' });
-    $('.comp-mx25f21g').attr('href', 'https://calendar.google.com/calendar/render?' + calendar);
+    if(end>start){
+      const calendar = new URLSearchParams({ action:'TEMPLATE', text:item.title,
+        dates:compact(start) + '/' + compact(end), details:description, location:item.location || '' });
+      $('.comp-mx25f21g').attr('href', 'https://calendar.google.com/calendar/render?' + calendar);
+    }else $('.comp-mx25f21g').attr('hidden','');
     return $.html() + '<dialog class="event-details" id="' + id + '" aria-label="' + e(item.title) + '">' +
       '<form method="dialog"><button aria-label="' + e(copy.close) + '">×</button></form><h2>' + e(item.title) + '</h2>' +
       '<p class="event-meta">' + e([date,item.location].filter(Boolean).join(' • ')) + '</p><p class="event-description">' +
-      e(description) + '</p><p><a href="/events/'+e(item.id)+'">' + e(copy.view) + '</a></p></dialog>';
+      e(description) + '</p>' + (item.registration && +start>Date.now()?'<p><a class="event-registration-action" href="https://portal.themoralcoalition.org/event-registration/'+e(item.id)+'">Register for this event</a></p>':'') +
+      '<p><a href="/events/'+e(item.id)+'">' + e(copy.view) + '</a></p></dialog>';
   }).join('');
 }
 
