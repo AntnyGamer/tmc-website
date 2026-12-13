@@ -13,7 +13,7 @@ export function address(value, origin) {
 }
 
 export function pictureAttributes(src, variants, options = {}) {
-  if (!src || !/^\/(?:media|uploads)\/[a-z0-9_~.-]+$/i.test(src)) return null;
+  if (!src || !/^\/(?:media|uploads|crops)\/[a-z0-9_~.-]+$/i.test(src)) return null;
   const split=src.lastIndexOf('/')+1;
   const folder=src.slice(0,split);
   const image=variants[src.slice(split)];

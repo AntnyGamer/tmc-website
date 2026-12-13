@@ -22,7 +22,9 @@
     },
     "bgImg_comp-mu4d2kez2": {
       "photo": "/media/341bf8_ac5cace96e0c442a9ddc1350d4620e27~mv2.jpg",
-      "fit": "cover"
+      "fit": "cover",
+      "crop": "/crops/peaceful-advocacy-dd68d861cef1e740.jpg",
+      "responsive": {"width":2252,"height":4000,"sizes":[["peaceful-advocacy-dd68d861cef1e740.480.webp",480],["peaceful-advocacy-dd68d861cef1e740.720.webp",720],["peaceful-advocacy-dd68d861cef1e740.1080.webp",1080],["peaceful-advocacy-dd68d861cef1e740.1440.webp",1440],["peaceful-advocacy-dd68d861cef1e740.1920.webp",1920]]}
     },
     "img-comp-mu4d5fg5": {
       "photo": "/media/341bf8_cb15db104db944d0a2e4118ece0ac107~mv2.jpg",

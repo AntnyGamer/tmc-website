@@ -202,7 +202,7 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
       if(!page.indexable||documents[page.id]?.seo.indexable===false)continue;
       const $=load(buildPage({...page,lastmod:''},{document:documents[page.id],siteSettings:documents[siteSettingsId],teamMembers:documents[teamPageId]?.teamMembers,teamLabels:documents[teamPageId]?.teamLabels,catalogue,library,mode,portal,analytics:false,contactKey:delivery?.siteKey,...(page.id==='/events'||documents[page.id]?.sections.some(section=>section.imported?.source==='events')?sitemapEvents:{})}));
       const images=new Set();
-      $('main img[src]').each((_,node)=>{const src=$(node).attr('src');if(/^\/(?:media|uploads)\/[a-z0-9_~.-]+\.(?:avif|webp|png|jpe?g|gif|svg)$/i.test(src))images.add(contentOrigin+src);});
+      $('main img[src]').each((_,node)=>{const src=$(node).attr('src');if(/^\/(?:media|uploads|crops)\/[a-z0-9_~.-]+\.(?:avif|webp|png|jpe?g|gif|svg)$/i.test(src))images.add(contentOrigin+src);});
       entries.push({url:page.canonical,lastmod:page.lastmod,digest:digest(JSON.stringify([$('title').text(),$('meta[name="description"],meta[property^="og:"],script[type="application/ld+json"]').toArray().map(node=>$(node).toString()),$('main').html(),$('header').html(),$('footer').html()])),images:[...images].slice(0,1000)});
     }
     for(const event of discoverableEvents(catalogue,documents)){

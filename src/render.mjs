@@ -322,7 +322,13 @@ export function buildPage(page, options = {}) {
     if (!source || img.attr('src') !== source.photo) return;
     if (source.fit) img.attr('data-wix-fit', source.fit);
     if (source.fit === 'none') img.removeAttr('srcset sizes');
-    if (source.crop) img.attr('src', source.crop).removeAttr('srcset sizes');
+    if (source.crop) {
+      img.attr('src', source.crop).removeAttr('srcset sizes');
+      if(source.responsive){
+        const name=source.crop.split('/').at(-1);
+        img.attr(pictureAttributes(source.crop,{[name]:source.responsive},{lazy:img.attr('loading')!=='eager',sizes:'100vw'}));
+      }
+    }
   });
   $('[data-site-slot]').each((_, element) => {
     const node = $(element);
