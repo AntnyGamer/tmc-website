@@ -1,4 +1,3 @@
-import {load} from 'cheerio';
 import {escape as e,json} from './html.mjs';
 import {socialHost,socialLinks} from './socials.mjs';
 import {livePage} from './pages.mjs';
@@ -7,7 +6,6 @@ import {eventDateRange} from './events.mjs';
 const origin='https://www.themoralcoalition.org';
 const portal='https://portal.themoralcoalition.org';
 const defaultImage=origin+'/media/341bf8_5da41766a9864e7c8802bc6522c5ac0f~mv2.png';
-const text=markup=>load(String(markup??''),{},false).text().replace(/\s+/g,' ').trim();
 const shareIcons={
   copy:'<path d="m9 15 6-6m-3-3 2-2a4.3 4.3 0 0 1 6 6l-3 3m-5 5-2 2a4.3 4.3 0 0 1-6-6l3-3"/>',
   native:'<path d="M12 16V3M7 8l5-5 5 5M5 13v7h14v-7"/>',
