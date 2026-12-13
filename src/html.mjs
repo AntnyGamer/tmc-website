@@ -1,3 +1,4 @@
+export const siteIcon='/media/341bf8_5da41766a9864e7c8802bc6522c5ac0f~mv2.png';
 export const homeHero='/media/341bf8_3bd74a124bc94fdb8d73f578dc69b536~mv2.webp';
 
 const entities = {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'};

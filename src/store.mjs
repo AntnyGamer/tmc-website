@@ -147,7 +147,7 @@ export function contentStore(file) {
       const { id, data } = current.get();
       return { id: id ?? 0, documents: data ? JSON.parse(data) : {} };
     },
-    sitemapDates(entries,deferred=new Set()) {
+    sitemapDates(entries) {
       return transactional(()=>{
         const previous=new Map(db.prepare('SELECT * FROM sitemap_state').all().map(row=>[row.url,row]));
         const upsert=db.prepare('INSERT INTO sitemap_state(url,digest,modified) VALUES(?,?,?) ON CONFLICT(url) DO UPDATE SET digest=excluded.digest,modified=excluded.modified');
@@ -155,7 +155,6 @@ export function contentStore(file) {
         for(const {url,digest,lastmod} of entries){
           const old=previous.get(url);
           const modified=old?.digest===digest?old.modified:old?iso():(lastmod||'');
-          if(deferred.has(url)){dates.set(url,old?.modified??lastmod??'');previous.delete(url);continue;}
           if(old?.digest!==digest)upsert.run(url,digest,modified);
           dates.set(url,modified);previous.delete(url);
         }

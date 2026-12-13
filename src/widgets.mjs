@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { load } from 'cheerio';
 import { escape as e, picture } from './html.mjs';
 import { applicationTermsVersion } from './forms.mjs';
-import {eventDateRange} from './events.mjs';
+import {eventDateRange,eventPhoto} from './events.mjs';
 import {stepButton, teamMarkup, teamPortraitSizes} from '../editor/components.js';
 
 const partial = name => readFileSync(new URL('../content/partials/' + name + '.html', import.meta.url), 'utf8');
@@ -120,8 +120,7 @@ export function eventCards(rows, past = false, copy = widgetCopyDefaults.events)
       eventDateRange(item,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
     const description = (past ? item.recap : item.description || '').replace(/\*\*|__/g, '');
     const candidate = past ? item.recapPhoto : item.photo;
-    const photo = /^https:\/\/portal\.themoralcoalition\.org\/tmc-event(?:-recap)?-photo\/\d+(?:\?v=\d+)?$/.test(candidate ?? '') ?
-      candidate : 'https://portal.themoralcoalition.org/tmc-event-placeholder.svg';
+    const photo = eventPhoto(candidate) || 'https://portal.themoralcoalition.org/tmc-event-placeholder.svg';
     const $ = load(eventTemplates[past ? 'past' : 'upcoming'].replaceAll('__0', '__' + (100 + index)), {}, false);
     $('h3').text(item.title);
     $('h3').wrapInner($('<a>').attr('href','/events/'+item.id));

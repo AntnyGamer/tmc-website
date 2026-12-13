@@ -1,7 +1,16 @@
 import {defaultSocials,socialLinks,socialHost} from './socials.mjs';
+import {eventPhoto} from './events.mjs';
 const origin='https://www.themoralcoalition.org';
 const organization={'@type':'Organization','@id':origin+'/#organization',name:'The Moral Coalition'};
 const context='https://schema.org';
+export function eventStructuredData(event,{description=event.description,image=eventPhoto(event.photo)}={}){
+  if(typeof event.location!=='string'||!event.location.trim())return null;
+  const canonical=event.id?origin+'/events/'+event.id:null;
+  return {'@context':context,'@type':'Event',...(canonical?{'@id':canonical+'#event',url:canonical}:{}),name:event.title,startDate:event.start,
+    ...(Date.parse(event.end)>Date.parse(event.start)?{endDate:event.end}:{}),location:{'@type':'Place',name:event.location},
+    ...(typeof description==='string'&&description?{description:description.replace(/\*\*|__/g,'').trim()}:{}),organizer:{...organization,url:origin+'/'},...(image?{image}:{})};
+}
+
 export function structuredData(page,options={}) {
   const blocks=structuredClone(page.schema??[]);
   if(page.article){
@@ -21,6 +30,7 @@ export function structuredData(page,options={}) {
     if(typeof block.url==='string'&&block.url.startsWith(origin)&&['WebPage','AboutPage','ContactPage','CollectionPage','ImageGallery'].includes(block['@type'])){
       const previous=block.url;
       block.url=page.canonical;
+      if(page.managed&&page.heading!==page.defaultHeading)block.name=page.heading;
       if(typeof block['@id']==='string'&&block['@id'].startsWith(previous+'#'))block['@id']=page.canonical+block['@id'].slice(previous.length);
       const items=block.breadcrumb?.itemListElement;
       if(items?.length){const last=items.at(-1);last.item=page.canonical;last.name=page.heading??last.name;}
@@ -32,11 +42,8 @@ export function structuredData(page,options={}) {
     }
   }
   if(page.path==='/events')for(const event of options.upcoming??[]){
-    if(typeof event.location!=='string'||!event.location.trim())continue;
-    const canonical=event.id?origin+'/events/'+event.id:null;
-    blocks.push({'@context':context,'@type':'Event',...(canonical?{'@id':canonical+'#event',url:canonical}:{}),name:event.title,startDate:event.start,
-      ...(Date.parse(event.end)>Date.parse(event.start)?{endDate:event.end}:{}),location:{'@type':'Place',name:event.location},
-      ...(typeof event.description==='string'&&event.description?{description:event.description.replace(/\*\*|__/g,'')}:{}),...(/^https:\/\/portal\.themoralcoalition\.org\/tmc-event-photo\/\d+(?:\?v=\d+)?$/.test(event.photo??'')?{image:event.photo}:{})});
+    const block=eventStructuredData(event);
+    if(block)blocks.push(block);
   }
   if(!page.article&&!blocks.length&&page.indexable)blocks.push({'@context':context,'@type':'WebPage','@id':page.canonical+'#webpage',url:page.canonical,name:options.articleHeadline||page.heading,publisher:organization});
   if(page.article||page.path?.startsWith('/blog/category/')){

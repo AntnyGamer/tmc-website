@@ -18,6 +18,8 @@ export function eventDateRange(event, style = {dateStyle:'full',timeStyle:'short
   return end > start ? format.formatRange(start,end) : format.format(start);
 }
 
+export const eventPhoto=value=>/^https:\/\/portal\.themoralcoalition\.org\/tmc-event(?:-recap)?-photo\/\d+(?:\?v=\d+)?$/.test(value??'')?value:null;
+
 const portal = 'https://portal.themoralcoalition.org';
 export function publicEvents(fetcher = fetch) {
   let current = [];

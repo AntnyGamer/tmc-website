@@ -1,11 +1,12 @@
-import {escape as e} from './html.mjs';
+import {escape as e,siteIcon} from './html.mjs';
 import {socialHost,socialLinks} from './socials.mjs';
 import {livePage} from './pages.mjs';
-import {eventDateRange} from './events.mjs';
+import {eventDateRange,eventPhoto} from './events.mjs';
+import {eventStructuredData} from './seo.mjs';
 
 const origin='https://www.themoralcoalition.org';
 const portal='https://portal.themoralcoalition.org';
-const defaultImage=origin+'/media/341bf8_5da41766a9864e7c8802bc6522c5ac0f~mv2.png';
+const defaultImage=origin+siteIcon;
 const shareIcons={
   copy:'<path d="m9 15 6-6m-3-3 2-2a4.3 4.3 0 0 1 6 6l-3 3m-5 5-2 2a4.3 4.3 0 0 1-6-6l3-3"/>',
   native:'<path d="M12 16V3M7 8l5-5 5 5M5 13v7h14v-7"/>',
@@ -52,12 +53,9 @@ export function publicMetadata(page,doc={}){
 export function eventDiscovery(event){
   const canonical=origin+'/events/'+event.id;
   const description=(event.recap||event.description||'').replace(/\*\*|__/g,'').trim();
-  const validPhoto=value=>/^https:\/\/portal\.themoralcoalition\.org\/tmc-event(?:-recap)?-photo\/\d+(?:\?v=\d+)?$/.test(value??'');
-  const candidate=[event.recap?event.recapPhoto:null,event.photo].find(validPhoto);
+  const candidate=eventPhoto(event.recap?event.recapPhoto:null)||eventPhoto(event.photo);
   const image=candidate||defaultImage;
-  const schema=event.location?.trim()?{'@context':'https://schema.org','@type':'Event','@id':canonical+'#event',name:event.title,url:canonical,startDate:event.start,
-    ...(Date.parse(event.end)>Date.parse(event.start)?{endDate:event.end}:{}),location:{'@type':'Place',name:event.location},description,
-    organizer:{'@type':'Organization','@id':origin+'/#organization',name:'The Moral Coalition',url:origin+'/'},...(candidate?{image:candidate}:{})}:null;
+  const schema=eventStructuredData(event,{description,image:candidate});
   return {canonical,description,image,hasPhoto:Boolean(candidate),schema};
 }
 
@@ -77,6 +75,24 @@ export function discoveryText(pages,events){
   return lines.join('\n');
 }
 
+export function eventDetail(event,settings){
+  const title=event.title,{canonical,description,image,hasPhoto,schema}=eventDiscovery(event);
+  const date=eventDateRange(event);
+  const pending=Date.parse(event.start)>Date.now();
+  const signup=event.registration&&pending?'<div class="event-actions"><a class="event-registration-action" href="'+portal+'/event-registration/'+event.id+'">Register for this event</a></div>':'';
+  const requirement=event.registrationRequired&&pending?'<p>Registration is required to attend.</p>':'';
+  const content='<section class="event-page"><div class="event-page-inner">'+
+    '<a class="event-back" href="/events"><span aria-hidden="true">&larr;</span> All events</a>'+
+    '<h1>'+e(title)+'</h1><div class="event-page-grid">'+
+    '<div class="event-page-info"><div class="event-page-meta"><div><span class="event-meta-label">Date &amp; time</span><time datetime="'+e(event.start)+'">'+e(date)+'</time></div>'+
+    (event.location?'<div><span class="event-meta-label">Location</span><span>'+e(event.location)+'</span></div>':'')+'</div>'+
+    requirement+signup+'</div><div class="event-page-content">'+
+    (hasPhoto?'<div class="event-page-media"><img class="discovery-event-image" src="'+e(image)+'" alt="'+e(title)+'"></div>':'')+
+    '<h2>'+(event.recap?'Event recap':'Event details')+'</h2><p class="event-page-description">'+e(description)+'</p>'+
+    '</div></div><div class="event-page-share"><h2>Share this event</h2>'+sharing(canonical,title,settings)+'</div></div></section>';
+  return {title,canonical,image,description:description.replace(/\s+/g,' ').slice(0,250),schema,content};
+}
+
 export function registerPublicDiscovery(app,{published,getEvents,renderEvent}){
   app.get('/events/:id',async(req,res,next)=>{
     if(!/^[1-9]\d{0,17}$/.test(req.params.id))return next();
@@ -84,24 +100,12 @@ export function registerPublicDiscovery(app,{published,getEvents,renderEvent}){
     if(!getEvents.ready)return res.set('Retry-After','60').sendStatus(503);
     const event=events.find(item=>item.id===req.params.id);
     if(!event)return next();
-    const title=event.title,{canonical,description,image,hasPhoto,schema}=eventDiscovery(event);
-    if(req.path!==new URL(canonical).pathname)return res.redirect(301,new URL(canonical).pathname);
-    const date=eventDateRange(event);
     const snapshot=published();
-    const settings=snapshot.documents['@site-settings'];
-    const signup=event.registration&&Date.parse(event.start)>Date.now()?'<div class="event-actions"><a class="event-registration-action" href="'+portal+'/event-registration/'+event.id+'">Register for this event</a></div>':'';
-    const requirement=event.registrationRequired&&Date.parse(event.start)>Date.now()?'<p>Registration is required to attend.</p>':'';
-    const content='<section class="event-page"><div class="event-page-inner">'+
-      '<a class="event-back" href="/events"><span aria-hidden="true">&larr;</span> All events</a>'+
-      '<h1>'+e(title)+'</h1><div class="event-page-grid">'+
-      '<div class="event-page-info"><div class="event-page-meta"><div><span class="event-meta-label">Date &amp; time</span><time datetime="'+e(event.start)+'">'+e(date)+'</time></div>'+
-      (event.location?'<div><span class="event-meta-label">Location</span><span>'+e(event.location)+'</span></div>':'')+'</div>'+
-      requirement+signup+'</div><div class="event-page-content">'+
-      (hasPhoto?'<div class="event-page-media"><img class="discovery-event-image" src="'+e(image)+'" alt="'+e(title)+'"></div>':'')+
-      '<h2>'+(event.recap?'Event recap':'Event details')+'</h2><p class="event-page-description">'+e(description)+'</p>'+
-      '</div></div><div class="event-page-share"><h2>Share this event</h2>'+sharing(canonical,title,settings)+'</div></div></section>';
+    const detail=eventDetail(event,snapshot.documents['@site-settings']);
+    const path=new URL(detail.canonical).pathname;
+    if(req.path!==path)return res.redirect(301,path);
     const page=snapshot.catalogue.paths.get('/events');
     if(!page||!publicMetadata(page,snapshot.documents[page.id]).indexable)res.set('X-Robots-Tag','noindex, nofollow');
-    res.type('html').send(renderEvent(snapshot,{title,canonical,image,description:description.replace(/\s+/g,' ').slice(0,250),schema,content}));
+    res.type('html').send(renderEvent(snapshot,detail));
   });
 }

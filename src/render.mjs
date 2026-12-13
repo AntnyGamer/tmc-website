@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { load } from 'cheerio';
-import { address, escape as e, homeHero, json, picture, pictureAttributes } from './html.mjs';
+import { address, escape as e, homeHero, json, picture, pictureAttributes, siteIcon } from './html.mjs';
 import { eventCards, renderSlot, widgetCopyDefaults } from './widgets.mjs';
 import { structuredData } from './seo.mjs';
 import { applySiteSettings } from './site-settings.mjs';
@@ -19,7 +19,6 @@ export const seed = JSON.parse(read('site.json'));
 export const media = JSON.parse(read('media.json'));
 const imagePresentation = JSON.parse(read('image-presentation.json'));
 const interactionPresentation = JSON.parse(read('interaction-presentation.json'));
-const articleAvatar = '/media/341bf8_5da41766a9864e7c8802bc6522c5ac0f~mv2.png';
 const spotlightVideoPosters = new Set([
   '341bf8_134bfa5414c9453b8a8f6a2b6c73a80f',
   '341bf8_2f519b1160b4471da405962d46d844b8',
@@ -302,7 +301,7 @@ export function buildPage(page, options = {}) {
   if(page.custom&&!page.key)insertGenericPage($,page,variants);
   updateArticle($,page,variants);
   $('a[href="/home"]').attr('href', '/');
-  $('img[data-hook="post-metadata-avatar"]:not([src])').attr({ src: articleAvatar, 'data-size-hint': '40px' });
+  $('img[data-hook="post-metadata-avatar"]:not([src])').attr({ src: siteIcon, 'data-size-hint': '40px' });
   const registry = identify($);
   if(page.article&&page.key)articleSources($,registry,document,options.canvas);
   const imports=insertSections($,registry,document,variants,options,page);
@@ -391,12 +390,9 @@ export function buildPage(page, options = {}) {
   }
   const metadata = { ...page.meta };
   if(page.article&&page.managed){
-    metadata['article:published_time']=page.article.date;
     if(page.article.summary!==page.originalArticle?.summary)
       metadata['og:description']=metadata.description=page.article.summary;
     if(page.article.cover!==page.originalArticle?.cover){
-      delete metadata['og:image:width'];
-      delete metadata['og:image:height'];
       if(page.article.cover)metadata['og:image']='https://www.themoralcoalition.org'+page.article.cover;
       else delete metadata['og:image'];
     }
@@ -404,15 +400,21 @@ export function buildPage(page, options = {}) {
   if(page.article){
     metadata['og:title']??=page.title;
     metadata['og:description']??=metadata.description||page.article.summary;
-    metadata['og:image']??='https://www.themoralcoalition.org'+(page.article.cover||'/media/341bf8_5da41766a9864e7c8802bc6522c5ac0f~mv2.png');
+    metadata['og:image']??='https://www.themoralcoalition.org'+(page.article.cover||siteIcon);
     metadata['og:url']=page.canonical;
     metadata['og:type']='article';
   }
   const footerSocialUrls=$('footer nav[aria-label="Social Bar"] a[href],footer nav[aria-label="Social links"] a[href]').map((_,node)=>$(node).attr('href')).get();
   const schema=structuredData(page,{...options,footerSocialUrls,articleHeadline:$('main h1').first().text().trim()});
+  if(page.article){
+    const article=schema.find(block=>['Article','BlogPosting','NewsArticle'].includes(block['@type']));
+    metadata['article:author']=page.article.author;
+    metadata['article:published_time']=article.datePublished;
+    if(article.dateModified)metadata['article:modified_time']=article.dateModified;
+    else delete metadata['article:modified_time'];
+  }
   if(metadata['og:url'])metadata['og:url']=page.canonical;
-  if (document.seo.description !== undefined) metadata.description = document.seo.description;
-  if (document.seo.description !== undefined) metadata['og:description'] = document.seo.description;
+  if (document.seo.description !== undefined) metadata['og:description']=metadata.description=document.seo.description;
   if(page.managed&&page.heading!==page.defaultHeading)metadata['og:title']=page.heading;
   if (document.seo.title) metadata['og:title'] = document.seo.title;
   if(page.indexable){
@@ -421,6 +423,10 @@ export function buildPage(page, options = {}) {
     metadata['og:type']??='website';
     if(metadata.description!==undefined)metadata['og:description']??=metadata.description;
   }
+  const socialImage=metadata['og:image']?.match(/^https:\/\/www\.themoralcoalition\.org\/(?:media|uploads)\/([^/]+)$/)?.[1];
+  const dimensions=socialImage&&variants[socialImage];
+  if(dimensions){metadata['og:image:width']=dimensions.width;metadata['og:image:height']=dimensions.height;}
+  else {delete metadata['og:image:width'];delete metadata['og:image:height'];}
   if(metadata['og:title']){
     metadata['og:site_name']??='The Moral Coalition';
     metadata['twitter:card']=metadata['og:image']?'summary_large_image':'summary';
@@ -431,6 +437,7 @@ export function buildPage(page, options = {}) {
     else delete metadata['twitter:image'];
   }
   if (options.noindex || document.seo.indexable === false || !page.indexable) metadata.robots = 'noindex, nofollow';
+  else if(!metadata.robots)metadata.robots='max-image-preview:large';
   const title = document.seo.title || page.title;
   const canvasBase = options.canvas ? options.canvasBase ?? '' : '';
   if (canvasBase) {
@@ -448,7 +455,7 @@ export function buildPage(page, options = {}) {
     }
     for (const node of $('[srcset]')) {
       const element = $(node);
-      element.attr('srcset', element.attr('srcset').replaceAll('/media/', canvasBase + '/media/'));
+      element.attr('srcset', element.attr('srcset').replace(/\/(media|crops)\//g,(_,folder)=>canvasBase+'/'+folder+'/'));
     }
   }
   if(options.canvas){
@@ -496,7 +503,7 @@ export function buildPage(page, options = {}) {
   const head = Object.entries(metadata).map(([name, value]) =>
     '<meta ' + (/^(og|article):/.test(name) ? 'property' : 'name') + '="' + e(name) + '" content="' + e(value) + '">').join('');
   return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
-    preload + '<title>' + e(title) + '</title><link rel="canonical" href="' + e(page.canonical) + '">' + head + (options.canvas?'':'<link rel="alternate" type="application/rss+xml" title="The Moral Coalition" href="/rss.xml">') +
+    preload + '<title>' + e(title) + '</title><link rel="canonical" href="' + e(page.canonical) + '">' + head + (options.canvas?'':'<link rel="icon" type="image/png" href="'+siteIcon+'"><link rel="alternate" type="application/rss+xml" title="The Moral Coalition" href="/rss.xml">') +
     '<link rel="stylesheet" href="' + versioned('/layout/'+(layoutKeys.get(page.key??'home')??page.key??'home')+'.css',canvasBase) + '"><link rel="stylesheet" href="' + versioned('/site.css',canvasBase) + '">' + '<link rel="stylesheet" href="'+versioned(canvasBase?'/layout/footer.css':'/footer.css',canvasBase)+'">' + blockStyles + style +
     (options.canvas || !schema.length ? '' : schema.map(block => '<script type="application/ld+json">' + json(block) + '</script>').join('')) +
     '</head><body class="responsive"' + (options.canvas ? ' data-canvas="true"' : '') + '><a class="site-skip" href="#' + e($('main').first().attr('id')) + '">Skip to content</a>' +
