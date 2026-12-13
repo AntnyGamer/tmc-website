@@ -1,7 +1,7 @@
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
-import { Router,raw,static as serveStatic } from 'express';
+import { Router,json,raw,static as serveStatic } from 'express';
 import { z } from 'zod';
 import { cropRequest, documentSchema, emptyDocument, templateSchema } from './document.mjs';
 import { pageEvents } from './events.mjs';
@@ -66,6 +66,7 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
     res.set('Content-Security-Policy', "default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self'; style-src 'self'; frame-ancestors 'self'; form-action 'none'; img-src 'self' data:; frame-src 'self'");
     next();
   });
+  router.use(json({limit:'512kb',strict:true}));
   const parse = (schema, data) => {
     const result = schema.safeParse(data);
     if (!result.success) throw bad(result.error.issues[0]?.message ?? 'Invalid data.');

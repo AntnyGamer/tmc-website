@@ -103,7 +103,6 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     }
     next();
   });
-  app.use(express.json({ limit: '512kb', strict: true }));
   const analyticsAvailable=registerAnalyticsPreferences(app,{enabled:gaEnabled,receiptKey:editorKey,store,countryLookup});
   const links=linkChecker({store,published,getEvents,external:mode==='production',
     knownAsset:path=>['/rss.xml','/sitemap.xml','/llms.txt','/robots.txt','/favicon.ico','/health'].includes(path)||

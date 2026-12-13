@@ -1,5 +1,5 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
-import { Router, urlencoded } from 'express';
+import { Router, json, urlencoded } from 'express';
 import { z } from 'zod';
 
 const enabledCookie='__Host-tmc-ga4-choice';
@@ -57,16 +57,15 @@ export function registerAnalyticsPreferences(app,{enabled,receiptKey,store,count
     next();
   });
   router.get('/consent',(req,res)=>res.json(preference(req)));
-  router.post('/consent',(req,res)=>{
-    if(req.get('origin')!==origin)return res.sendStatus(403);
+  const requireOrigin=expected=>(req,res,next)=>req.get('origin')===expected?next():res.sendStatus(403);
+  router.post('/consent',requireOrigin(origin),json({limit:'1kb',strict:true}),(req,res)=>{
     const change=decision.safeParse(req.body);
     if(!req.is('application/json')||!change.success)return res.sendStatus(400);
     const choice=req.get('sec-gpc')==='1'?'blocked':change.data.choice;
     res.cookie(enabledCookie,choice==='allow'?'allow':'decline',{...cookie,maxAge:age});
     return res.json({choice,explicit:choice!=='blocked'});
   });
-  router.post('/verification',urlencoded({extended:false,limit:'1kb',parameterLimit:1}),(req,res)=>{
-    if(req.get('origin')!==portal)return res.sendStatus(403);
+  router.post('/verification',requireOrigin(portal),urlencoded({extended:false,limit:'1kb',parameterLimit:1}),(req,res)=>{
     const result=verification(req.body?.receipt,receiptKey);
     if(!result)return res.sendStatus(400);
     const setting=preference(req);

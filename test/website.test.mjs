@@ -106,6 +106,7 @@ test('production management requires server credentials and includes no preview 
   try {
     const url='http://127.0.0.1:'+productionServer.address().port;
     assert.equal((await fetch(url+'/_manage/draft?path=%2F')).status,404);
+    assert.equal((await fetch(url+'/_manage/draft',{method:'POST',headers:{'Content-Type':'application/json'},body:'{invalid'})).status,404);
     assert.equal((await fetch(url+'/_manage/draft?path=%2F',{headers:{Authorization:'Bearer incorrect','X-TMC-Actor':'11'}})).status,404);
     assert.equal((await fetch(url+'/_manage/draft?path=%2F',{headers:{Authorization:'Bearer integration-secret-for-testing-0123456789','X-TMC-Actor':'11'}})).status,200);
     assert.equal((await fetch(url+'/')).headers.get('x-robots-tag'),null);
@@ -121,9 +122,10 @@ test('synthetic forms reject invalid values and never use a live delivery servic
   assert.equal((await post('/submit/contact',{...body,email:'bad'})).status,400);
   assert.equal((await post('/submit/contact',{...body,website:'spam'})).status,400);
   assert.equal((await post('/submit/contact',body,'https://example.test')).status,403);
+  assert.equal((await fetch(host+'/submit/contact',{method:'POST',headers:{'Content-Type':'application/json',Origin:'https://example.test'},body:'{invalid'})).status,403);
   assert.equal((await post('/submit/contact',body)).status,202);
   assert.equal((await post('/submit/contact',body)).status,202);
-  const termsVersion=(await (await get('/site.js')).text()).match(/const conditions\s*=\s*['" ]([^'" ]+)['"]/)[1];
+  const termsVersion=load(await (await get('/apply')).text())('form[data-application]').attr('data-terms-version');
   const application={key:body.key,firstName:'Sample',lastName:'Applicant',email:'sample@example.test',
     birthdate:'1999-01-01',phone:'',address:'',reason:'Synthetic application',subscribe:false,
     acceptTerms:termsVersion,parentalPermissionAttested:false,referral:null,captcha:''};
@@ -136,6 +138,14 @@ test('synthetic forms reject invalid values and never use a live delivery servic
     assert.equal(db.receive(body.key,'test',body),true);
     assert.equal(db.receive(body.key,'test',body),false);
   }finally{db.close();}
+  // Malformed same-origin JSON still consumes the submission quota.
+  let limited=false;
+  for(let attempt=0;attempt<13;attempt++){
+    const response=await fetch(host+'/submit/contact',{method:'POST',headers:{'Content-Type':'application/json',Origin:host},body:'{invalid'});
+    if(response.status===429){limited=true;break;}
+    assert.equal(response.status,400);
+  }
+  assert.ok(limited,'Malformed submissions must not bypass the rate limit.');
 });
 
 test('public events display both portal recaps and historic events with their original timezone', async () => {

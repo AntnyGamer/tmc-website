@@ -304,7 +304,6 @@ function eventFromHash() {
 eventFromHash();
 window.addEventListener('hashchange', eventFromHash);
 
-const conditions = '2026-11-28-v8';
 const nyFormat = new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short', timeZone: 'America/New_York' });
 const now = nyFormat.format(new Date());
 function ageAt(date) {
@@ -538,7 +537,7 @@ for (const form of document.querySelectorAll('form[data-contact], form[data-appl
         showValidation(form.elements.phone, phoneError);
         return;
       }
-      fields.acceptTerms = conditions;
+      fields.acceptTerms = form.dataset.termsVersion || '2026-11-28-v8'; // Compatibility with pre-versioned markup.
       fields.parentalPermissionAttested = !form.querySelector('[data-minor]').hidden && form.elements.acceptTerms.checked;
       fields.subscribe = form.elements.subscribe.checked;
       fields.referral = /^[2-9A-HJ-NP-Z]{8}$/.test(referral || '') ? referral : null;
