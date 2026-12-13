@@ -7,7 +7,7 @@ import { structuredData } from './seo.mjs';
 import { applySiteSettings } from './site-settings.mjs';
 import { analyticsPath } from './analytics.mjs';
 import { emptyDocument } from './document.mjs';
-import {blockMarkup,canvasCopyEntries,textWidthRules,blogLayoutSelector,layoutMarker,expandedTextAt,proseMarkup} from '../editor/components.js';
+import {blockMarkup,canvasCopyEntries,textWidthRules,blogLayoutSelector,layoutMarker,expandedTextAt,proseMarkup,legacyHeadingLines} from '../editor/components.js';
 import {sharing} from './public-discovery.mjs';
 import {fontAlias,fontFace,fontPath} from './fonts.mjs';
 import {cloneImported,namespaceAnchors} from './imported-sections.mjs';
@@ -183,7 +183,7 @@ function richMarkup(runs) {
   }).join('');
 }
 
-function applyChanges($,doc,registry,{strict,library,variants,canvas,canvasBase}) {
+function applyChanges($,doc,registry,{strict,library,variants,canvas,canvasBase,article}) {
   const lookup = doc.order.length ? new Map($('main').first().children('[data-page-section]').toArray()
     .map(element => [$(element).attr('data-page-section'), element])) : null;
   const rules = [], fonts=new Set();
@@ -207,12 +207,13 @@ function applyChanges($,doc,registry,{strict,library,variants,canvas,canvasBase}
           element.attr({'data-motion':animation,'data-motion-trigger':trigger,'data-hover-effect':hover,
             'data-duration':String(duration),'data-delay':String(delay),style:(element.attr('style')??'')+';--motion-duration:'+duration+'ms'});
         }
-        if(change.prose){
-          const sectionHeading=item.tag==='section'&&item.target&&item.id.startsWith('new-');
+        const sectionHeading=item.tag==='section'&&item.target&&item.id.startsWith('new-');
+        const prose=change.prose??(article&&sectionHeading?legacyHeadingLines(change):null);
+        if(prose){
           if(!sectionHeading&&!item.articleSource&&!['paragraph','heading','list'].includes(item.type))throw Error('Choose article text to format.');
           const target=sectionHeading?item.target:element;
           target[0].name='div';
-          target.addClass('article-prose').html(proseMarkup(change.prose,fonts));
+          target.addClass('article-prose').html(proseMarkup(prose,fonts));
         }else if (item.editableText) {
           if(change.richText&&item.tag!=='a')(item.target??element).html(richMarkup(change.richText));
           else if(change.text!==undefined){
@@ -304,7 +305,7 @@ export function buildPage(page, options = {}) {
   const registry = identify($);
   if(page.article&&page.key)articleSources($,registry,document,options.canvas);
   const imports=insertSections($,registry,document,variants,options,page);
-  const {css:styles,enhanced:effects}=applyChanges($,document,registry,{...options,variants});
+  const {css:styles,enhanced:effects}=applyChanges($,document,registry,{...options,variants,article:Boolean(page.article)});
   if(options.canvas&&page.key)$('main').first().attr('data-import-source',page.key);
   if (options.strict) return;
   if (!options.canvas) for (const motion of interactionPresentation[page.key] ?? []) {
