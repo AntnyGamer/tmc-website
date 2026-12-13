@@ -103,7 +103,6 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     }
     next();
   });
-  app.use(express.json({ limit: '512kb', strict: true }));
   const analyticsAvailable=registerAnalyticsPreferences(app,{enabled:gaEnabled,receiptKey:editorKey,store,countryLookup});
   const links=linkChecker({store,published,getEvents,external:mode==='production',
     knownAsset:path=>['/rss.xml','/sitemap.xml','/llms.txt','/robots.txt','/favicon.ico','/health'].includes(path)||
@@ -162,7 +161,10 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
       snapshot.uploads=referencedUploads(publicDocuments);
     }
     if(!snapshot.uploads.has(owner))return res.sendStatus(404);
-    return res.sendFile(req.params.name,{root:library.directory,maxAge:'1h',dotfiles:'deny'});
+    // Published uploads can be revoked by unpublishing or rolling back a page.
+    // Cached copies must be revalidated before serving them again.
+    if(mode==='production')res.set('Cache-Control','public, no-cache');
+    return res.sendFile(req.params.name,{root:library.directory,dotfiles:'deny'});
   });
   app.get('/robots.txt', (_req, res) => res.type('text').send(mode === 'preview'
     ? 'User-agent: *\nDisallow: /\n'

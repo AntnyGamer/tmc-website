@@ -19,12 +19,19 @@ export function publicEvents(fetcher = fetch) {
         if (!response.ok) throw Error('HTTP ' + response.status);
         const { items } = await response.json();
         if (!Array.isArray(items) || items.length > 1000) throw Error('Unexpected public event feed');
-        current = items.filter(item => /^\d{1,18}$/.test(item.id) && typeof item.title === 'string' &&
-          Number.isFinite(Date.parse(item.starts_at)) && (!item.ends_at || Number.isFinite(Date.parse(item.ends_at))))
+        const string=value=>typeof value==='string'?value:'';
+        const timestamp=value=>typeof value==='string'&&Number.isFinite(Date.parse(value));
+        const photo=value=>{
+          const url=typeof value==='string'&&value&&URL.parse(value,portal);
+          return url&&url.origin===portal&&!url.username&&!url.password?url.href:null;
+        };
+        current = items.filter(item => item && typeof item==='object' &&
+          (typeof item.id==='string'||Number.isSafeInteger(item.id)) && /^[1-9]\d{0,17}$/.test(item.id) &&
+          typeof item.title === 'string' && timestamp(item.starts_at) && (!item.ends_at || timestamp(item.ends_at)))
           .map(item => ({
-            id: item.id, title: item.title, start: item.starts_at, end: item.ends_at || item.starts_at, timeZone:item.time_zone, description: item.description,
-            location: item.location, photo: item.photo_url ? new URL(item.photo_url, portal).href : null,
-            recap: item.recap_description, recapPhoto: item.recap_photo_url ? new URL(item.recap_photo_url, portal).href : null,
+            id: String(item.id), title: item.title, start: item.starts_at, end: item.ends_at || item.starts_at, timeZone:string(item.time_zone),
+            description: string(item.description), location: string(item.location), photo: photo(item.photo_url),
+            recap: string(item.recap_description), recapPhoto: photo(item.recap_photo_url),
             registration:item.registration_open===true,registrationRequired:item.registration_required===true
           }));
         refreshed.ready=true;

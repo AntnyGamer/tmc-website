@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { load } from 'cheerio';
 import { escape as e, picture } from './html.mjs';
+import { applicationTermsVersion } from './forms.mjs';
 import {stepButton, teamMarkup, teamPortraitSizes} from '../editor/components.js';
 
 const partial = name => readFileSync(new URL('../content/partials/' + name + '.html', import.meta.url), 'utf8');
@@ -52,7 +53,7 @@ function team(items, variants, labels) {
 }
 
 function galleries(rows, variants, copy = widgetCopyDefaults.galleries) {
-  const albums = group(rows.filter(photo=>photo.photo).toSorted((a, b) => b.galleryPosition - a.galleryPosition || a.position - b.position), 'gallery');
+  const albums = group(rows.filter(photo=>photo.photo).sort((a, b) => b.galleryPosition - a.galleryPosition || a.position - b.position), 'gallery');
   return '<div class="album-root"><div class="album-grid">' + albums.map(photos =>
     '<article class="album-album" data-gallery><div class="album-cover">' + photos.map((photo, i) =>
       '<div class="album-slideFrame" data-slide' + (i ? ' hidden' : '') + '><a class="album-photoButton" data-gallery-photo href="' + e(photo.photo) +
@@ -84,7 +85,7 @@ function contact(contactKey) {
 
 function application(mode, portal) {
   const required = '<span aria-hidden="true">*</span>';
-  return '<form class="signup-card" method="post" data-application="' + e(mode) + '" data-portal="' + e(portal) + '">' +
+  return '<form class="signup-card" method="post" data-application="' + e(mode) + '" data-portal="' + e(portal) + '" data-terms-version="' + e(applicationTermsVersion) + '">' +
     '<fieldset class="signup-fields"><legend class="signup-srOnly">Application details</legend>' +
     '<label>Email ' + required + '<input type="email" name="email" autocomplete="email" required maxlength="254"></label>' +
     '<div class="signup-names">' +

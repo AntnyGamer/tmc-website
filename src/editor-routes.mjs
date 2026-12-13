@@ -1,7 +1,7 @@
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
-import { Router,raw,static as serveStatic } from 'express';
+import { Router,json,raw,static as serveStatic } from 'express';
 import { z } from 'zod';
 import { cropRequest, documentSchema, emptyDocument, templateSchema } from './document.mjs';
 import { pageEvents } from './events.mjs';
@@ -33,7 +33,7 @@ const sourcePath=z.string().max(180).regex(/^\/[a-z0-9_-]+(?:\/[a-z0-9_-]+)*$/i)
 const unsafeSource=/^\/(?:_|api(?:\/|$)|analytics(?:\/|$)|assets(?:\/|$)|submit(?:\/|$)|search(?:\/|$)|events\/\d+(?:\/|$)|media(?:\/|$)|uploads(?:\/|$)|layout(?:\/|$)|fonts(?:\/|$)|health(?:\/|$)|error404(?:\/|$))/i;
 const inboxQuery=z.strictObject({before:z.string().max(90).optional(),q:z.string().trim().max(120).optional(),
   read:z.enum(['','read','unread']).optional(),kind:z.enum(['','contact','contact-preview','custom-inbox','custom-notify','custom-preview']).optional()});
-const csv=value=>'"'+String(value??'').replace(/^([\s\uFEFF]*[=+@-]|[\r\n\t])/u,"'$1").replaceAll('"','""')+'"';
+const csv=value=>'"'+String(value??'').replace(/^([\s\uFEFF]*[=+@\-＝＋＠－]|[\r\n\t])/u,"'$1").replaceAll('"','""')+'"';
 
 export function commitScheduledArticle(path,draft,documents){
   const page=pageRecord(seed,path,draft);
@@ -55,8 +55,9 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
     if (authenticated) {
       req.siteActor = actor;
       req.portal = true;
-    } else if (allowLocal && ['127.0.0.1', '[::1]', 'localhost'].includes(req.hostname) &&
-      req.socket.remoteAddress === '127.0.0.1' && !req.get('x-forwarded-for')) {
+    } else if (allowLocal && /^(?:127\.0\.0\.1|\[::1\]|localhost)(?::\d+)?$/i.test(req.get('host')??'') &&
+      req.socket.remoteAddress === '127.0.0.1' &&
+      !['forwarded','x-forwarded-for','x-forwarded-host','x-forwarded-proto','x-real-ip','cf-connecting-ip'].some(header=>req.get(header)!==undefined)) {
       req.siteActor = 'local-preview';
     } else return res.sendStatus(404);
     if (req.method === 'POST' && ((req.path==='/upload'?!req.is(['image/png','image/jpeg','image/webp','image/avif','video/mp4','font/woff2']):!req.is('application/json')) || req.get('sec-fetch-site') === 'cross-site' ||
@@ -65,6 +66,7 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
     res.set('Content-Security-Policy', "default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self'; style-src 'self'; frame-ancestors 'self'; form-action 'none'; img-src 'self' data:; frame-src 'self'");
     next();
   });
+  router.use(json({limit:'512kb',strict:true}));
   const parse = (schema, data) => {
     const result = schema.safeParse(data);
     if (!result.success) throw bad(result.error.issues[0]?.message ?? 'Invalid data.');
@@ -258,8 +260,8 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
   router.post('/page', (req,res)=>{
     const {page:fields,from}=parse(create,req.body);
     const id=newPageId();
-    const doc=from?store.draft(findPage(from).id).document:null;
-    const template=from?findPage(from).key:undefined;
+    const doc=from?store.draft(from).document:null;
+    const template=from?findPage(from,doc??emptyDocument()).key:undefined;
     const created={...(doc??emptyDocument()),page:fields};
     if(!from&&fields.article)appendArticleBody(created);
     if(template)created.template=template;

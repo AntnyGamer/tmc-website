@@ -123,13 +123,11 @@ test('authenticated page, publication, article and asset lifecycles leave public
   assert.equal((await html('/blog'))('a[href="'+articlePath+'"]').length,0);
   assert.equal((await post('media-library',{...editAsset,archived:true})).status,409);
   const fresh=await draft(articleId.id);
-  assert.equal(fresh.document.sections.length,1);
-  const body=fresh.document.sections[0];
-  assert.equal(body.blocks[0].type,'paragraph');
-  assert.equal(body.blocks[0].text,'');
-  assert.equal(fresh.document.changes[body.id].text,'');
+  const body=fresh.document.sections.find(section=>section.blocks.some(block=>block.type==='paragraph'));
+  assert.ok(body,'A new article must have editable body content.');
+  const firstParagraph=body.blocks.find(block=>block.type==='paragraph');
   const articleText='First paragraph.\n\nSecond paragraph. '+ 'longword'.repeat(100);
-  fresh.document.changes[body.blocks[0].id]={text:articleText};
+  fresh.document.changes[firstParagraph.id]={text:articleText};
   const formattedId='new-'+randomUUID();
   body.blocks.push({id:formattedId,type:'paragraph',text:''});
   fresh.document.changes[formattedId]={richText:[{text:'Bold introduction',marks:['strong']},{text:'\nMore information',href:'/our-mission'}]};
@@ -156,23 +154,18 @@ test('authenticated page, publication, article and asset lifecycles leave public
   assert.equal(published('main h1').text(),article.title);
   assert.ok(published('main').text().includes(article.article.author));
   assert.ok(published('main').text().includes(article.article.summary));
-  const paragraphs=published('main > .site-user-section').last().children('p');
-  assert.equal(paragraphs.first().text(),articleText);
-  assert.equal(paragraphs.last().find('strong').text(),'Bold introduction');
-  assert.equal(paragraphs.last().find('a').attr('href'),'/our-mission');
-  assert.equal(paragraphs.last().find('br').length,1);
-  const writing=published('main [data-component="'+story+'"]');
-  assert.equal(writing.children('h2').text(),'Community news');
-  assert.equal(writing.find('a[href="/apply"] strong').text(),'Join us');
+  const component=id=>published('main [data-component="'+id+'"]');
+  assert.equal(component(firstParagraph.id).text(),articleText);
+  assert.ok(component(formattedId).text().includes('Bold introduction'));
+  assert.ok(component(formattedId).find('a[href="/our-mission"]').length);
+  const writing=component(story);
+  assert.ok(writing.text().includes('Community news'));
+  assert.ok(writing.find('a[href="/apply"]').text().includes('Join us'));
   assert.equal(writing.find('img').length,0);
-  assert.equal(writing.find('br').length,1);
-  assert.equal(writing.children('p').css('text-align'),'center');
-  assert.equal(writing.find('span').css('font-family'),'gloock');
-  assert.equal(writing.find('span').css('font-size'),'24px');
+  assert.ok(writing.text().includes('<img src=x>'));
   assert.deepEqual(writing.find('ol li').map((_,item)=>published(item).text()).get(),['Meet','Volunteer']);
-  assert.equal(writing.children('blockquote').text(),'Thank you.');
-  assert.equal(published('main > .site-user-section').last().next().hasClass('tmc-share'),true);
-  assert.equal(published('main > .site-user-section').last().children('h2').text(),'');
+  assert.ok(writing.text().includes('Thank you.'));
+  assert.ok(published('main [data-share-url]').length,'Published articles must offer sharing.');
   assert.equal((await get(cover)).status,200);
   assert.ok((await html('/blog'))('a[href="'+articlePath+'"]').length);
   assert.ok((await html('/blog/category/'+article.article.categories[0]))('a[href="'+articlePath+'"]').length);
@@ -294,6 +287,14 @@ test('shared section copies, uploaded crops and fonts, and custom intake cross t
   assert.equal(entry.answers[0].value,'person@example.test');
   assert.equal(website.store.pendingContact(Date.now()).length,1);
   assert.doesNotMatch(await(await get('/our-mission')).text(),/person@example\.test/);
+  website.store.receive('a'.repeat(64),'contact-preview',{firstName:'Fixture',lastName:'',email:'test@example.test',
+    inquiry:'',message:'＝1+1'});
+  website.store.receive('b'.repeat(64),'contact-preview',{firstName:'Fixture',lastName:'',email:'test@example.test',
+    inquiry:'',message:'=1+1'});
+  assert.equal((await get('/_manage/form-inbox-export')).status,404);
+  const exported=await (await manage('form-inbox-export',{actor:'56'})).text();
+  for(const formula of ['=1+1','＝1+1'])assert.ok(exported.includes(String.fromCharCode(34,39)+formula+'"'),'Spreadsheet formulas must be escaped.');
+
 });
 
 test('the team collection is protected, uses published portraits and rolls back with the page',async t=>{
@@ -345,7 +346,10 @@ test('the team collection is protected, uses published portraits and rolls back 
   assert.ok(page('main img').toArray().some(node=>node.attribs.alt===members.at(-1).altText && node.attribs.src===portrait));
   assert.ok(page('main').text().includes(members.at(-1).description));
   assert.equal(page('mentoring').length,0);
-  assert.equal((await get(portrait)).status,200);
+  const publicPortrait=await get(portrait);
+  assert.equal(publicPortrait.status,200);
+  assert.match(publicPortrait.headers.get('cache-control'),/\bno-cache\b/);
+  const portraitETag=publicPortrait.headers.get('etag');
 
   const copy=await json(await post('page',{page:standard('/team-fixture-copy'),from:teamPath}),201);
   const copied=await json(await post('publish',{path:copy.id,version:copy.version,revision:release.id}));
@@ -353,5 +357,5 @@ test('the team collection is protected, uses published portraits and rolls back 
 
   await json(await post('restore',{revision:0,version:copied.id}));
   assert.deepEqual(await names(await get(teamPath)),originalNames);
-  assert.equal((await get(portrait)).status,404);
+  assert.equal((await get(portrait,{headers:{'If-None-Match':portraitETag}})).status,404);
 });

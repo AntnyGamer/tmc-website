@@ -9,12 +9,13 @@ export function updateNavigation($,catalogue,settings) {
   const original=anchors($,'header nav[aria-label="Site"] a');
   if(!original.length)return;
   const paths=new Map(original.map(link=>[link.attr('href'),link.text().trim()]));
-  const pages=[...catalogue.byId.values()].filter(page=>page.navigation&&page.visibility==='public').sort((left,right)=>left.navOrder-right.navOrder||left.heading.localeCompare(right.heading));
-  const changed=[...catalogue.byId.values()].some(page=>page.managed&&
-    (paths.has(page.id)||page.navigation));
-  if(!changed&&!settings?.navigation)return;
-  const items=settings?.navigation??pages.map(page=>({href:page.path,label:page.managed&&page.heading!==page.defaultHeading?
-    page.heading:paths.get(page.id)??navLabel(page)??page.heading,children:[]}));
+  if(!settings?.navigation&&!catalogue.byId.values().some(page=>page.managed&&
+    (paths.has(page.id)||page.navigation)))return;
+  const items=settings?.navigation??[...catalogue.byId.values()]
+    .filter(page=>page.navigation&&page.visibility==='public')
+    .sort((left,right)=>left.navOrder-right.navOrder||left.heading.localeCompare(right.heading))
+    .map(page=>({href:page.path,label:page.managed&&page.heading!==page.defaultHeading?
+      page.heading:paths.get(page.id)??navLabel(page)??page.heading,children:[]}));
   for(const menu of anchors($,'header nav[aria-label="Site"],header nav[aria-label="Mobile navigation"]')){
     const list=menu.find('ul').first();
     const frame=list.find('li').first().clone();
@@ -89,8 +90,9 @@ export function updateBlog($,page,catalogue,variants,template){
   }
   const posts=[...catalogue.byId.values()].filter(item=>item.article&&item.visibility==='public'&&
     (!category||item.article.categories.includes(category))).sort((a,b)=>b.article.date.localeCompare(a.article.date));
+  const visiblePaths=new Set(posts.flatMap(post=>[post.id,post.path]));
   for(const [path,card] of existing){
-    if(!posts.some(item=>item.id===path||item.path===path))card.remove();
+    if(!visiblePaths.has(path))card.remove();
   }
   function updateCover(card,post){
     const cover=card.find('[data-hook="cover-media-link"]');
