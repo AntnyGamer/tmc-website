@@ -660,7 +660,7 @@ body{margin:0;font:10px Arial,Helvetica,sans-serif}
 .event-registration-action:hover{background:#514277}
 .event-secondary-action{background:transparent;color:#5e4d8b}
 .event-secondary-action:hover{background:#edeaf4}
-#main_MF .event-page{grid-area:2/1/3/2;box-sizing:border-box;min-width:0;width:100%;background:var(--wst-base-1-color,#f8f7fa);color:var(--wst-base-2-color,#2d2d3d);font:400 1rem/1.65 instrument-sans,Arial,sans-serif;overflow-wrap:anywhere}
+#main_MF .event-page{pointer-events:auto;grid-area:2/1/3/2;box-sizing:border-box;min-width:0;width:100%;background:var(--wst-base-1-color,#f8f7fa);color:var(--wst-base-2-color,#2d2d3d);font:400 1rem/1.65 instrument-sans,Arial,sans-serif;overflow-wrap:anywhere}
 .event-page-inner{max-width:1160px;margin-inline:auto;padding:clamp(1.5rem,4vw,4rem) clamp(1rem,4vw,3rem);box-sizing:border-box}
 .event-back{display:inline-flex;align-items:center;gap:.5rem;min-height:44px;color:var(--wst-accent-1-color,#5e4d8b);font-weight:500;text-decoration:none}
 .event-back:hover{text-decoration:underline}
