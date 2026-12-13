@@ -162,7 +162,7 @@ body{margin:0;font:10px Arial,Helvetica,sans-serif}
 #main_MF #comp-mu4d4bsj{font:400 clamp(30px,4.2vw,64px)/1.15 gloock,serif;width:56%;margin-top:clamp(2rem,5vw,4.5rem);margin-bottom:clamp(.75rem,1.5vw,1.5rem);text-shadow:0 1px 5px #0009}
 #main_MF #comp-mu4d4bsj h1{text-wrap:balance}
 #main_MF #comp-mu4d6qn3{margin-bottom:clamp(2rem,9vw,7rem)}
-#main_MF #comp-mu4d53rr{font:400 clamp(17px,2vw,23px)/1.6 instrument-sans,sans-serif;text-align:start;max-width:52rem;justify-self:center;margin-inline:auto;text-shadow:0 1px 5px #000b}
+#main_MF #comp-mu4d53rr{font:400 clamp(17px,2vw,23px)/1.6 instrument-sans,sans-serif;text-align:center;max-width:52rem;justify-self:center;margin-inline:auto;text-shadow:0 1px 5px #000b}
 #main_MF #comp-mu4d53ri{text-shadow:0 1px 5px #000b}
 @media(max-width:1023px){
   #main_MF #comp-mu4d4bsj{width:87.69%;font-size:clamp(30px,5.2vw,54px);margin-top:clamp(2.5rem,8vw,4rem);margin-bottom:1.25rem}
