@@ -33,7 +33,7 @@ test('authenticated page, publication, article and asset lifecycles leave public
   const manage=(route,options={})=>get('/_manage/'+route,{...options,headers:{...headers,...options.headers}});
   const post=(route,body,origin=publicOrigin)=>manage(route,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json',...(origin!==publicOrigin?{'Sec-Fetch-Site':'cross-site'}:{})},body:JSON.stringify(body)});
   const read=async (response,status=200)=>{
-    assert.equal(response.status,status,response.status===status?'':await response.clone().text());
+    assert.equal(response.status,status,response.status===status?'':await response.text());
     return response.json();
   };
   const draft=id=>manage('draft?'+new URLSearchParams({path:id})).then(response=>read(response));
@@ -207,7 +207,7 @@ test('shared section copies, uploaded crops and fonts, and custom intake cross t
     headers:{Authorization:'Bearer '+editorKey,'X-TMC-Actor':actor,...options.headers}});
   const post=(route,body)=>manage(route,{method:'POST',body:JSON.stringify(body),headers:{'Content-Type':'application/json'}});
   const withJson=async(response,status=200)=>{
-    assert.equal(response.status,status,response.status===status?'':await response.clone().text());
+    assert.equal(response.status,status,response.status===status?'':await response.text());
     return response.json();
   };
   const key=()=> 'new-'+randomUUID();
@@ -310,7 +310,7 @@ test('the team collection is protected, uses published portraits and rolls back 
   const manage=(path,options={})=>get('/_manage/'+path,{...options,headers:{...admin,...options.headers}});
   const post=(path,data)=>manage(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
   const json=async(response,status=200)=>{
-    assert.equal(response.status,status,response.status===status?'':await response.clone().text());
+    assert.equal(response.status,status,response.status===status?'':await response.text());
     return response.json();
   };
   const teamPath='/our-team';
