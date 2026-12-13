@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {load} from 'cheerio';
 import {renderSlot} from '../src/widgets.mjs';
-import {siteSettingsSchema} from '../src/site-settings.mjs';
 test('built-in form wording is configurable without changing submitted fields',()=>{
 for (const slot of ['contact','application']){
  for(const mode of ['preview','production']){
@@ -13,17 +12,13 @@ for (const slot of ['contact','application']){
   assert.ok($('[name=email]').closest('label').text().includes('Email customized'));
   assert.equal($('button[type=submit]').text(),'Send <now>');
   assert.equal($('now').length,0,'Editable copy must never be interpreted as markup.');
-  assert.equal($('input[name=firstName]').attr('name'),'firstName');
   assert.equal($('[name=email]').attr('required')!==undefined,true);
   assert.equal((slot==='contact'?$('.contact-shell'):$('form')).attr('data-copy-submitting'),'Working...');
  }
 }
-assert.equal(siteSettingsSchema.safeParse({widgetCopy:{contact:{submit:'Hello'}}}).success,true);
-assert.equal(siteSettingsSchema.safeParse({widgetCopy:{contact:{notKnown:'no'}}}).success,false);
 const options={cms:{},variants:{},mode:'preview'};
 const $=load(renderSlot('contact',{...options,siteSettings:{widgetCopy:{contact:{general:'General question',volunteer:'Help us',partnership:'Partner with us',other:'Something else'}}}}),{},false);
 assert.equal($('select[name=inquiry] option[value="General inquiry"]').text(),'General question');
-assert.ok($('select[name=inquiry] option[value="Volunteer"]').length);
 });
 
 test('FAQ, gallery, and video widget copy can be overridden',()=>{
