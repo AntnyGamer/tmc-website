@@ -1,8 +1,12 @@
 export function pageEvents(rows, now = Date.now()) {
   const upcoming = [], past = [];
-  for (const event of rows) (Date.parse(event.end) >= now ? upcoming : past).push(event);
-  upcoming.sort((a, b) => a.start.localeCompare(b.start));
-  past.sort((a, b) => b.start.localeCompare(a.start));
+  for (const event of rows) {
+    const started=Date.parse(event.start)<=now;
+    const visible=started&&(event.registration||event.registrationRequired)?{...event,registration:false,registrationRequired:false}:event;
+    (Date.parse(event.end)>=now?upcoming:past).push(visible);
+  }
+  upcoming.sort((a,b)=>Date.parse(a.start)-Date.parse(b.start)||a.id.localeCompare(b.id));
+  past.sort((a,b)=>Date.parse(b.start)-Date.parse(a.start)||a.id.localeCompare(b.id));
   return { upcoming, past };
 }
 

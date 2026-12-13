@@ -417,10 +417,12 @@ export function buildPage(page, options = {}) {
   }
   if(metadata['og:title']){
     metadata['og:site_name']??='The Moral Coalition';
-    metadata['twitter:card']??=metadata['og:image']?'summary_large_image':'summary';
+    metadata['twitter:card']=metadata['og:image']?'summary_large_image':'summary';
     metadata['twitter:title']=metadata['og:title'];
     if(metadata['og:description']!==undefined)metadata['twitter:description']=metadata['og:description'];
+    else delete metadata['twitter:description'];
     if(metadata['og:image'])metadata['twitter:image']=metadata['og:image'];
+    else delete metadata['twitter:image'];
   }
   if (options.noindex || document.seo.indexable === false || !page.indexable) metadata.robots = 'noindex, nofollow';
   const title = document.seo.title || page.title;

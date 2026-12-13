@@ -33,8 +33,9 @@ export function structuredData(page,options={}) {
   }
   if(page.path==='/events')for(const event of options.upcoming??[]){
     if(typeof event.location!=='string'||!event.location.trim())continue;
-    blocks.push({'@context':context,'@type':'Event',name:event.title,startDate:event.start,
-      ...(event.end!==event.start?{endDate:event.end}:{}),location:{'@type':'Place',name:event.location},
+    const canonical=event.id?origin+'/events/'+event.id:null;
+    blocks.push({'@context':context,'@type':'Event',...(canonical?{'@id':canonical+'#event',url:canonical}:{}),name:event.title,startDate:event.start,
+      ...(Date.parse(event.end)>Date.parse(event.start)?{endDate:event.end}:{}),location:{'@type':'Place',name:event.location},
       ...(typeof event.description==='string'&&event.description?{description:event.description.replace(/\*\*|__/g,'')}:{}),...(/^https:\/\/portal\.themoralcoalition\.org\/tmc-event-photo\/\d+(?:\?v=\d+)?$/.test(event.photo??'')?{image:event.photo}:{})});
   }
   if(!page.article&&!blocks.length&&page.indexable)blocks.push({'@context':context,'@type':'WebPage','@id':page.canonical+'#webpage',url:page.canonical,name:options.articleHeadline||page.heading,publisher:organization});

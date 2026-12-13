@@ -44,7 +44,7 @@ export function sharing(url,title,settings){
 export function publicMetadata(page,doc={}){
   const seo=doc.seo??{};
   return {id:page.id,path:page.path,canonical:page.canonical,title:seo.title||page.title,
-    description:seo.description??(page.managed&&page.article?page.article.summary:page.meta.description??''),
+    description:seo.description??(page.managed&&page.article&&page.article.summary!==page.originalArticle?.summary?page.article.summary:page.meta.description??page.article?.summary??''),
     indexable:livePage(page)&&page.indexable&&seo.indexable!==false,visibility:page.visibility,
     titleOverride:Boolean(seo.title),descriptionOverride:seo.description!==undefined};
 }
