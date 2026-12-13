@@ -171,12 +171,14 @@ test('external link checks pin a public DNS answer and revalidate destinations a
   assert.equal(definitive.state,'broken');
   assert.equal((await checkExternal('https://public.example.test/',{resolver,fetchHeaders:async()=>({status:403})})).state,'unverified');
   assert.equal((await checkExternal('https://public.example.test/',{resolver,fetchHeaders:async()=>({status:503})})).state,'temporary');
+  const probes=[];
   const parametric=await checkExternal('https://public.example.test/form?id=42',{resolver,fetchHeaders:async (url,_target,method)=>{
-    assert.notEqual(method,'GET','Do not activate parameterized URLs during link checks.');
-    assert.equal(url.search,'?id=42');
+    probes.push({method,query:url.search});
     return {status:405};
   }});
   assert.equal(parametric.state,'unverified');
+  assert.ok(probes.length&&probes.every(({method,query})=>method!=='GET'&&query==='?id=42'),
+    'Link checks must preserve the query without activating parameterized URLs.');
 });
 
 test('an unavailable feed drops previously cached public events on refresh',async()=>{
