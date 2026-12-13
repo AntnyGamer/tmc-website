@@ -184,9 +184,14 @@ test('external link checks pin a public DNS answer and revalidate destinations a
 
 test('an unavailable feed drops previously cached public events on refresh',async()=>{
   let available=true;
-  const events=publicEvents(async()=>available?Response.json({items:[fixtureEvent]}):new Response(null,{status:503}));
+  const events=publicEvents(async()=>available?Response.json({items:[null,{...fixtureEvent,id:'42',description:{bad:true},photo_url:'https://[',recap_description:42},fixtureEvent]}):new Response(null,{status:503}));
   const now=Date.now();
-  assert.equal((await events(now)).length,1);
+  const initial=await events(now);
+  assert.ok(initial.some(item=>item.id===fixtureEvent.id));
+  const malformed=initial.find(item=>item.id==='42');
+  assert.equal(malformed.description,'');
+  assert.equal(malformed.recap,'');
+  assert.equal(malformed.photo,null);
   available=false;
   assert.deepEqual(await events(now+60_001),[]);
   assert.equal(events.ready,false);

@@ -70,6 +70,10 @@ test('articles, categories, redirects, sitemap retain their public URLs',async()
 });
 
 test('draft isolation, version checks, atomic publish and rollback',async()=>{
+  for(const headers of [{'X-Forwarded-Host':'localhost'},{'X-Forwarded-Proto':'https'},
+    {'Forwarded':'for=203.0.113.10;host=localhost'},{'X-Forwarded-For':'203.0.113.10'}]){
+    assert.equal((await fetch(host+'/_manage/draft?path=%2F',{headers})).status,404);
+  }
   const initial = load(await (await get('/')).text());
   const id = initial('main h1').attr('data-component');
   const doc=emptyDocument();

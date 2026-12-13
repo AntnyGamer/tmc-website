@@ -102,7 +102,7 @@ export function mediaLibrary(directory,store,manifest,generated){
           temporary=join(directory,'.'+randomUUID()+'.mp4');
           await writeFile(temporary,bytes,{mode:0o600,flag:'wx'});
           try{
-            const probe=await exec('ffprobe',['-v','error','-protocol_whitelist','file,pipe','-select_streams','v:0','-show_entries',
+            const probe=await exec('ffprobe',['-v','error','-protocol_whitelist','file','-f','mov','-enable_drefs','0','-use_absolute_path','0','-select_streams','v:0','-show_entries',
               'stream=codec_name,width,height:format=format_name,duration','-of','json',temporary],{timeout:10000,maxBuffer:128*1024,windowsHide:true});
             const videoInfo=JSON.parse(probe.stdout).streams?.[0];
             if(!videoInfo||videoInfo.codec_name!=='h264'||!videoInfo.width||!videoInfo.height||
