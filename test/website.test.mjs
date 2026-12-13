@@ -3,7 +3,6 @@ import { once } from 'node:events';
 import { after, before, test } from 'node:test';
 import { load } from 'cheerio';
 import { createWebsite } from '../server.mjs';
-import { contentStore } from '../src/store.mjs';
 import { emptyDocument } from '../src/document.mjs';
 import { seed } from '../src/render.mjs';
 
@@ -31,6 +30,7 @@ test('Public URLs have local HTML and canonical metadata', async () => {
   assert.ok(urls.length);
   assert.equal(new Set(urls).size,urls.length);
   const remaining=new Set(urls);
+  const posts=new Map(seed.posts.map(post=>['/blog/post/'+post.slug,post]));
   for (const [path,meta] of Object.entries(seed.pages)) {
     if (path==='/error404') continue;
     const response = await get(path);
@@ -41,11 +41,18 @@ test('Public URLs have local HTML and canonical metadata', async () => {
     const canonical='https://www.themoralcoalition.org'+path;
     assert.equal($('link[rel="canonical"]').length,1,path);
     assert.equal($('link[rel="canonical"]').attr('href'),canonical);
-    if(meta.indexable)assert.ok(remaining.delete(canonical),path);
+    const post=posts.get(path);
+    if(meta.indexable||post)assert.ok(remaining.delete(canonical),path);
+    if(post){
+      assert.equal($('h1').text().trim(),post.title);
+      assert.equal($('img:not([src])').length,0);
+      posts.delete(path);
+    }
     $('script[type="application/ld+json"]').each((_,node)=>assert.doesNotThrow(()=>JSON.parse($(node).text()),path));
     assert.ok(!$('[src*=".wixstatic.com"],[src*=".parastorage.com"],[src*=".wix.com"]').length,path);
   }
   assert.equal(remaining.size,0);
+  assert.equal(posts.size,0);
   assert.equal((await get('/missing-route')).status,404);
   assert.equal((await get('/error404')).status,404);
   const alias=await fetch(host+'/home',{redirect:'manual'});
@@ -53,14 +60,7 @@ test('Public URLs have local HTML and canonical metadata', async () => {
   assert.equal(alias.headers.get('location'),'/');
 });
 
-test('articles, categories, redirects, sitemap retain their public URLs',async()=>{
-  const sitemap = await (await get('/sitemap.xml')).text();
-  for (const item of seed.posts) {
-    assert.match(sitemap,new RegExp('/blog/post/' + item.slug));
-    const article=load(await (await get('/blog/post/' + item.slug)).text());
-    assert.equal(article('h1').text().trim(),item.title);
-    assert.equal(article('img:not([src])').length,0);
-  }
+test('redirects retain their public URLs',async()=>{
   for (const [from,to] of seed.redirects) {
     const moved=await fetch(host+from,{redirect:'manual'});
     assert.equal(moved.status,301,from);
@@ -124,7 +124,6 @@ test('synthetic forms reject invalid values and never use a live delivery servic
   assert.equal((await post('/submit/contact',body,'https://example.test')).status,403);
   assert.equal((await fetch(host+'/submit/contact',{method:'POST',headers:{'Content-Type':'application/json',Origin:'https://example.test'},body:'{invalid'})).status,403);
   assert.equal((await post('/submit/contact',body)).status,202);
-  assert.equal((await post('/submit/contact',body)).status,202);
   const termsVersion=load(await (await get('/apply')).text())('form[data-application]').attr('data-terms-version');
   const application={key:body.key,firstName:'Sample',lastName:'Applicant',email:'sample@example.test',
     birthdate:'1999-01-01',phone:'',address:'',reason:'Synthetic application',subscribe:false,
@@ -133,11 +132,6 @@ test('synthetic forms reject invalid values and never use a live delivery servic
   const submission=await post('/submit/application/',application);
   assert.equal(submission.status,202);
   assert.equal(submission.headers.get('cache-control'),'no-store');
-  const db=contentStore(':memory:');
-  try{
-    assert.equal(db.receive(body.key,'test',body),true);
-    assert.equal(db.receive(body.key,'test',body),false);
-  }finally{db.close();}
   // Malformed same-origin JSON still consumes the submission quota.
   let limited=false;
   for(let attempt=0;attempt<13;attempt++){

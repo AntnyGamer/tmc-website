@@ -651,7 +651,6 @@ body{margin:0;font:10px Arial,Helvetica,sans-serif}
 [data-writing] .article-document .article-prose:last-child{min-height:3em}
 [data-writing] .article-document .article-prose p:only-child:has(>br:only-child)::before{content:"Write your article here…";color:#726f7c;pointer-events:none;float:left;height:0}
 [data-writing] .article-document .article-empty-source{max-width:680px;margin:1rem auto;padding-inline:clamp(12px,4vw,3rem);min-height:9rem}
-[data-writing] .article-document .legacy-body-heading>h2{font:inherit;line-height:1.65}
 [data-writing] .article-document :is(.article-embed,[contenteditable=false]){white-space:normal;cursor:default}
 [data-writing] .article-document img.ProseMirror-separator{display:inline!important;border:0!important;margin:0!important}
 [data-writing] .ProseMirror-hideselection *::selection{background:transparent}

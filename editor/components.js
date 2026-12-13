@@ -27,6 +27,43 @@ export const inlineStyles={
   letterSpacing:value=>'letter-spacing:'+value+'px'
 };
 
+export function legacyLines(type,runs){
+  const lines=[{type,runs:[]}];
+  let pending;
+  const append=run=>{
+    const target=lines.at(-1).runs;
+    const previous=target.at(-1);
+    if(previous&&Object.keys(run).every(key=>key==='text'||run[key]===previous[key])&&
+      Object.keys(previous).length===Object.keys(run).length)previous.text+=run.text;
+    else target.push(run);
+  };
+  for(const run of runs){
+    for(const text of run.text.replaceAll('\r\n','\n').match(/[^\n]+|\n/g)??[]){
+      const part={...run,text};
+      if(text==='\n'){
+        if(pending){lines.push({type,runs:[]});pending=null;}
+        else pending=part;
+      }else{
+        if(pending){append(pending);pending=null;}
+        append(part);
+      }
+    }
+  }
+  if(pending)append(pending);
+  return lines;
+}
+
+// Older article drafts may contain body paragraphs in a section's heading field.
+// Keep the editor's long/multiline-heading recovery consistent in published
+// snapshots. Explicit prose (including intentional headings) takes precedence.
+export function legacyHeadingLines(patch){
+  if(!patch||patch.prose)return null;
+  const runs=patch.richText??(patch.text==null?[]:[{text:patch.text}]);
+  const text=runs.map(run=>run.text).join('');
+  if(text.length<=220&&(text.match(/\n/g)?.length??0)<=2)return null;
+  return legacyLines('p',runs);
+}
+
 // Build semantic HTML from validated data. Raw clipboard markup is never stored.
 export function proseMarkup(lines,fonts){
   let list='',html='';

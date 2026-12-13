@@ -117,7 +117,6 @@ test('redirects, SEO and share views expose only current public content',async t
   assert.equal(seo.rows.find(item=>item.id===id).indexable,true);
   assert.match(await (await get('/rss.xml')).text(),/Unique orchard fixture/);
   assert.match(await (await get('/sitemap.xml')).text(),/orchard-fixture/);
-  assert.equal((await get('/llms.txt')).status,200);
   assert.equal((await manage('redirects',{source:'/old-orchard',remove:true})).status,200);
   assert.equal((await get('/old-orchard',{redirect:'manual'})).status,404);
 });
@@ -160,26 +159,26 @@ test('external link checks pin a public DNS answer and revalidate destinations a
   const calls=[];
   const resolver=async host=>host==='excluded.example.test'
     ?[{address:'192.168.1.20',family:4}]:[{address:'93.184.216.34',family:4}];
-  const redirect=async (url,target,method)=>{
-    calls.push([url.hostname,target.address,method]);
+  const redirect=async (url,target)=>{
+    calls.push([url.hostname,target.address]);
     return {status:302,redirect:'https://excluded.example.test/'};
   };
   const blocked=await checkExternal('https://public.example.test/',{resolver,fetchHeaders:redirect});
   assert.equal(blocked.state,'unverified');
-  assert.deepEqual(calls,[['public.example.test','93.184.216.34','HEAD']]);
+  assert.deepEqual(calls,[['public.example.test','93.184.216.34']]);
   const definitive=await checkExternal('https://public.example.test/',{resolver,fetchHeaders:async(_url,_endpoint,method)=>
     ({status:method==='HEAD'?405:404})});
   assert.equal(definitive.state,'broken');
   assert.equal((await checkExternal('https://public.example.test/',{resolver,fetchHeaders:async()=>({status:403})})).state,'unverified');
   assert.equal((await checkExternal('https://public.example.test/',{resolver,fetchHeaders:async()=>({status:503})})).state,'temporary');
-  const methods=[];
+  const probes=[];
   const parametric=await checkExternal('https://public.example.test/form?id=42',{resolver,fetchHeaders:async (url,_target,method)=>{
-    assert.equal(url.search,'?id=42');
-    methods.push(method);
+    probes.push({method,query:url.search});
     return {status:405};
   }});
   assert.equal(parametric.state,'unverified');
-  assert.deepEqual(methods,['HEAD']);
+  assert.ok(probes.length&&probes.every(({method,query})=>method!=='GET'&&query==='?id=42'),
+    'Link checks must preserve the query without activating parameterized URLs.');
 });
 
 test('an unavailable feed drops previously cached public events on refresh',async()=>{

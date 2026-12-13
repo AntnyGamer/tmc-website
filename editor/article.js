@@ -4,7 +4,7 @@ import {EditorView} from 'prosemirror-view';
 import {baseKeymap,chainCommands,splitBlockKeepMarks} from 'prosemirror-commands';
 import {keymap} from 'prosemirror-keymap';
 import {splitListItemKeepMarks,liftListItem} from 'prosemirror-schema-list';
-import {safeLink,fontAlias,articleFonts,inlineStyles,lineStyle,proseMarkup} from './components.js';
+import {safeLink,fontAlias,articleFonts,inlineStyles,lineStyle,proseMarkup,legacyLines,legacyHeadingLines} from './components.js';
 
 const $=id=>document.getElementById(id);
 const kinds=['p','h2','h3','h4','blockquote'];
@@ -119,31 +119,6 @@ function readLines(lines){
   if(list)nodes.push(schema.node(list,null,items));
   return Fragment.fromArray(nodes.length?nodes:[emptyLine()]);
 }
-function legacyLines(type,runs){
-  const lines=[{type,runs:[]}];
-  let pending;
-  const append=run=>{
-    const target=lines.at(-1).runs;
-    const previous=target.at(-1);
-    if(previous&&Object.keys(run).every(key=>key==='text'||run[key]===previous[key])&&
-      Object.keys(previous).length===Object.keys(run).length)previous.text+=run.text;
-    else target.push(run);
-  };
-  for(const run of runs){
-    for(const text of run.text.replaceAll('\r\n','\n').match(/[^\n]+|\n/g)??[]){
-      const part={...run,text};
-      if(text==='\n'){
-        if(pending){lines.push({type,runs:[]});pending=null;}
-        else pending=part;
-      }else{
-        if(pending){append(pending);pending=null;}
-        append(part);
-      }
-    }
-  }
-  if(pending)append(pending);
-  return lines;
-}
 function initialContent(node,patch){
   if(patch?.prose)return readLines(patch.prose);
   const copy=node.cloneNode(true);
@@ -155,7 +130,7 @@ function initialContent(node,patch){
     return parser.parse(copy,{topNode:region.create()}).content;
   }
   const legacy=node.hasAttribute('data-article-section-heading');
-  if(legacy&&(patch?.richText||patch?.text))return readLines(legacyLines(node.localName,patch.richText??[{text:patch.text}]));
+  if(legacy&&(patch?.richText||patch?.text))return readLines(legacyHeadingLines(patch)??legacyLines(node.localName,patch.richText??[{text:patch.text}]));
   if(patch?.richText)return readLines([{type:node.localName,runs:patch.richText}]);
   if(patch?.text?.includes('\n'))return readLines(
     node.textContent.split('\n').map(text=>({type:node.localName,runs:[{text}]}))
@@ -622,11 +597,13 @@ export function createComposer({state,select,locked,hidden,write,undo,redo,setSt
   function renderReadOnly(main,editable=new Set()){
     for(const source of main.querySelectorAll(sources)){
       const patch=state.doc.changes[source.dataset.articleSectionHeading??source.dataset.component];
-      if(editable.has(source)||!patch?.prose||source.closest('[hidden],[data-import-instance]'))continue;
+      if(editable.has(source)||source.closest('[hidden],[data-import-instance]'))continue;
+      const lines=patch?.prose??(source.hasAttribute('data-article-section-heading')?legacyHeadingLines(patch):null);
+      if(!lines)continue;
       const replacement=source.ownerDocument.createElement('div');
       Object.assign(replacement.dataset,source.dataset);
       replacement.className='article-prose';
-      replacement.innerHTML=proseMarkup(patch.prose);
+      replacement.innerHTML=proseMarkup(lines);
       const marker=source.ownerDocument.createComment('');
       source.replaceWith(marker);
       marker.after(replacement);
@@ -680,8 +657,6 @@ export function createComposer({state,select,locked,hidden,write,undo,redo,setSt
             dom.classList.add('article-empty-source');
             dom.dataset.component=node.attrs.id;
           }
-          if(source?.hasAttribute('data-article-section-heading')&&!state.doc.changes[node.attrs.id]?.prose&&
-            (source.textContent.length>220||source.querySelectorAll('br').length>2))dom.classList.add('legacy-body-heading');
           return {dom,contentDOM:dom};
         },
         embedded:node=>{
