@@ -298,6 +298,7 @@ export function buildPage(page, options = {}) {
   const $ = load(sources.get(page.key??'home'));
   $('footer').remove();
   $('main').first().after(sharedFooter);
+  if(options.eventDetail)$('main').first().html(options.eventDetail);
   if(page.custom&&!page.key)insertGenericPage($,page,variants);
   updateArticle($,page,variants);
   $('a[href="/home"]').attr('href', '/');

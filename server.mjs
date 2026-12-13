@@ -198,7 +198,14 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     return {xml:imageXml,entries:imageEntries};
   }
   app.get('/sitemap.xml',(_req,res)=>res.type('application/xml').send(refreshSitemap().xml));
-  registerPublicDiscovery(app,{published,getEvents});
+  registerPublicDiscovery(app,{published,getEvents,renderEvent:({documents,catalogue},event)=>{
+    const template=catalogue.byId.get('/events');
+    const page={...template,id:event.canonical.slice(contentOrigin.length),path:event.canonical.slice(contentOrigin.length),
+      title:event.title+' | The Moral Coalition',heading:event.title,canonical:event.canonical,indexable:true,
+      meta:{description:event.description,'og:title':event.title,'og:description':event.description,'og:image':event.image,'og:url':event.canonical,'og:type':'website'},schema:event.schema?[event.schema]:[]};
+    return buildPage(page,{siteSettings:documents[siteSettingsId],catalogue,library,mode,portal,eventDetail:event.content,
+      noindex:mode==='preview'});
+  }});
   app.get(/.*/, async (req, res) => {
     const path = req.path === '/' ? '/' : req.path.replace(/\/+$/, '');
     const {id,documents,catalogue}=published();

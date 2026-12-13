@@ -148,8 +148,8 @@ export function eventCards(rows, past = false, copy = widgetCopyDefaults.events)
     return $.html() + '<dialog class="event-details" id="' + id + '" aria-label="' + e(item.title) + '">' +
       '<form method="dialog"><button aria-label="' + e(copy.close) + '">×</button></form><h2>' + e(item.title) + '</h2>' +
       '<p class="event-meta">' + e([date,item.location].filter(Boolean).join(' • ')) + '</p><p class="event-description">' +
-      e(description) + '</p>' + (item.registration && +start>Date.now()?'<p><a class="event-registration-action" href="https://portal.themoralcoalition.org/event-registration/'+e(item.id)+'">Register for this event</a></p>':'') +
-      '<p><a href="/events/'+e(item.id)+'">' + e(copy.view) + '</a></p></dialog>';
+      e(description) + '</p><div class="event-actions">' + (item.registration && +start>Date.now()?'<a class="event-registration-action" href="https://portal.themoralcoalition.org/event-registration/'+e(item.id)+'">Register for this event</a>':'') +
+      '<a class="event-secondary-action" href="/events/'+e(item.id)+'">' + e(copy.view) + '</a></div></dialog>';
   }).join('');
 }
 

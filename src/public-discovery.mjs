@@ -1,4 +1,4 @@
-import {escape as e,json} from './html.mjs';
+import {escape as e} from './html.mjs';
 import {socialHost,socialLinks} from './socials.mjs';
 import {livePage} from './pages.mjs';
 import {eventDateRange} from './events.mjs';
@@ -49,35 +49,32 @@ export function publicMetadata(page,doc={}){
     titleOverride:Boolean(seo.title),descriptionOverride:seo.description!==undefined};
 }
 
-function shell(title,main,{description='',canonical='',image='',schema}={}){
-  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
-    '<title>'+e(title)+' | The Moral Coalition</title><link rel="stylesheet" href="/site.css">'+
-    (canonical?'<link rel="canonical" href="'+e(canonical)+'"><meta property="og:url" content="'+e(canonical)+'">'+
-      '<meta name="description" content="'+e(description)+'"><meta property="og:title" content="'+e(title)+'">'+
-      '<meta property="og:description" content="'+e(description)+'"><meta property="og:image" content="'+e(image)+'">':
-      '<meta name="robots" content="noindex, follow">')+
-    (schema?'<script type="application/ld+json">'+json(schema)+'</script>':'')+
-    '<script src="/site.js" defer></script></head><body><header class="discovery-nav"><a href="/">The Moral Coalition</a>'+
-    '<nav aria-label="Site navigation"><a href="/blog">Blog</a><a href="/events">Events</a></nav></header>'+
-    '<main class="discovery-main">'+main+'</main></body></html>';
-}
-export function registerPublicDiscovery(app,{published,getEvents}){
+export function registerPublicDiscovery(app,{published,getEvents,renderEvent}){
   app.get('/events/:id',async(req,res,next)=>{
     if(!/^[1-9]\d{0,17}$/.test(req.params.id))return next();
     const event=(await getEvents()).find(item=>item.id===req.params.id);
     if(!event)return next();
     const title=event.title,canonical=origin+'/events/'+event.id;
     const description=(event.recap||event.description||'').replace(/\*\*|__/g,'').trim().slice(0,3000);
-    const photo=/^https:\/\/portal\.themoralcoalition\.org\/tmc-event(?:-recap)?-photo\/\d+(?:\?v=\d+)?$/.test(event.photo??'')?event.photo:defaultImage;
+    const candidate=event.recap?event.recapPhoto||event.photo:event.photo;
+    const hasPhoto=/^https:\/\/portal\.themoralcoalition\.org\/tmc-event(?:-recap)?-photo\/\d+(?:\?v=\d+)?$/.test(candidate??'');
+    const photo=hasPhoto?candidate:defaultImage;
     const date=eventDateRange(event);
-    const settings=published().documents['@site-settings'];
-    const signup=event.registration&&Date.parse(event.start)>Date.now()?'<p><a class="event-registration-action" href="'+portal+'/event-registration/'+event.id+'">Register for this event</a></p>':'';
+    const snapshot=published();
+    const settings=snapshot.documents['@site-settings'];
+    const signup=event.registration&&Date.parse(event.start)>Date.now()?'<div class="event-actions"><a class="event-registration-action" href="'+portal+'/event-registration/'+event.id+'">Register for this event</a></div>':'';
     const requirement=event.registrationRequired&&Date.parse(event.start)>Date.now()?'<p>Registration is required to attend.</p>':'';
     const schema=event.location?{'@context':'https://schema.org','@type':'Event',name:title,url:canonical,startDate:event.start,
       ...(event.end!==event.start?{endDate:event.end}:{}),location:{'@type':'Place',name:event.location},description,image:photo}:null;
-    res.type('html').send(shell(title,'<p><a href="/events">All events</a></p><h1>'+e(title)+'</h1><p><time datetime="'+e(event.start)+
-      '">'+e(date)+'</time></p>'+(event.location?'<p>'+e(event.location)+'</p>':'')+
-      '<img class="discovery-event-image" src="'+e(photo)+'" alt=""><p class="event-page-description">'+e(description)+'</p>'+requirement+signup+sharing(canonical,title,settings),
-    {canonical,image:photo,description:description.slice(0,250),schema}));
+    const content='<section class="event-page"><div class="event-page-inner">'+
+      '<a class="event-back" href="/events"><span aria-hidden="true">&larr;</span> All events</a>'+
+      '<h1>'+e(title)+'</h1><div class="event-page-grid">'+
+      '<div class="event-page-info"><div class="event-page-meta"><div><span class="event-meta-label">Date &amp; time</span><time datetime="'+e(event.start)+'">'+e(date)+'</time></div>'+
+      (event.location?'<div><span class="event-meta-label">Location</span><span>'+e(event.location)+'</span></div>':'')+'</div>'+
+      requirement+signup+'</div><div class="event-page-content">'+
+      (hasPhoto?'<div class="event-page-media"><img class="discovery-event-image" src="'+e(photo)+'" alt="'+e(title)+'"></div>':'')+
+      '<h2>'+(event.recap?'Event recap':'Event details')+'</h2><p class="event-page-description">'+e(description)+'</p>'+
+      '</div></div><div class="event-page-share"><h2>Share this event</h2>'+sharing(canonical,title,settings)+'</div></div></section>';
+    res.type('html').send(renderEvent(snapshot,{title,canonical,image:photo,description:description.slice(0,250),schema,content}));
   });
 }
