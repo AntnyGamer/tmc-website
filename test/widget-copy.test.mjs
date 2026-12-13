@@ -13,7 +13,7 @@ for (const slot of ['contact','application']){
   assert.ok($('[name=email]').closest('label').text().includes('Email customized'));
   assert.equal($('button[type=submit]').text(),'Send <now>');
   assert.equal($('now').length,0,'Editable copy must never be interpreted as markup.');
-  assert.equal($('[name=email]').attr('required')!==undefined,true);
+  assert.ok($('[name=email]').is('[required]'));
   assert.equal($('[data-copy-submitting]').attr('data-copy-submitting'),'Working...');
  }
 }

@@ -33,7 +33,7 @@ test('authenticated page, publication, article and asset lifecycles leave public
   const manage=(route,options={})=>get('/_manage/'+route,{...options,headers:{...headers,...options.headers}});
   const post=(route,body,origin=publicOrigin)=>manage(route,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json',...(origin!==publicOrigin?{'Sec-Fetch-Site':'cross-site'}:{})},body:JSON.stringify(body)});
   const read=async (response,status=200)=>{
-    assert.equal(response.status,status,response.status===status?'':await response.clone().text());
+    assert.equal(response.status,status,response.status===status?'':await response.text());
     return response.json();
   };
   const draft=id=>manage('draft?'+new URLSearchParams({path:id})).then(response=>read(response));
@@ -83,8 +83,9 @@ test('authenticated page, publication, article and asset lifecycles leave public
   const staged=await save(page.id,pending,standard(path),{sections:[section]});
   const revision=await publish(page.id,staged.version,0);
   assert.equal((await get(path)).status,200);
-  assert.match((await html(path))('main').text(),/Useful local reference/);
-  assert.ok((await html(path))('main a[href="/our-mission"]').toArray().some(node=>load(node).text().trim()==='Read our mission'));
+  const resources=await html(path);
+  assert.match(resources('main').text(),/Useful local reference/);
+  assert.ok(resources('main a[href="/our-mission"]').toArray().some(node=>resources(node).text().trim()==='Read our mission'));
   assert.ok((await html('/'))('header nav a[href="'+path+'"]').length);
   assert.equal(await hasPage(path),true);
   assert.equal((await get(cover)).status,404);
@@ -114,7 +115,7 @@ test('authenticated page, publication, article and asset lifecycles leave public
 
   const articlePath='/blog/post/community-update';
   const article={...standard(articlePath,'Community update'),navigation:false,article:{author:'TMC communications',
-    date:'2026-12-06',summary:'News for the community.',cover:responsiveCover,categories:['members-news'],tags:['outreach']}};
+    date:'2026-12-06',summary:'News for the community.',cover:responsiveCover,categories:[],tags:['outreach']}};
   const index=await read(await manage('index'));
   article.article.categories=[index.categories[0].slug];
   assert.equal((await post('page',{page:{...article,article:{...article.article,cover:'/uploads/'+'a'.repeat(64)+'.webp'}}})).status,400);
@@ -206,7 +207,7 @@ test('shared section copies, uploaded crops and fonts, and custom intake cross t
     headers:{Authorization:'Bearer '+editorKey,'X-TMC-Actor':actor,...options.headers}});
   const post=(route,body)=>manage(route,{method:'POST',body:JSON.stringify(body),headers:{'Content-Type':'application/json'}});
   const withJson=async(response,status=200)=>{
-    assert.equal(response.status,status,response.status===status?'':await response.clone().text());
+    assert.equal(response.status,status,response.status===status?'':await response.text());
     return response.json();
   };
   const key=()=> 'new-'+randomUUID();
@@ -283,13 +284,12 @@ test('shared section copies, uploaded crops and fonts, and custom intake cross t
   assert.equal(entry.answers[0].value,'person@example.test');
   assert.equal(website.store.pendingContact(Date.now()).length,1);
   assert.doesNotMatch(await(await get('/our-mission')).text(),/person@example\.test/);
-  website.store.receive('a'.repeat(64),'contact-preview',{firstName:'Fixture',lastName:'',email:'test@example.test',
-    inquiry:'',message:'＝1+1'});
-  website.store.receive('b'.repeat(64),'contact-preview',{firstName:'Fixture',lastName:'',email:'test@example.test',
-    inquiry:'',message:'=1+1'});
+  const formulas=['=1+1','\uFF1D1+1'];
+  for(const [index,message] of formulas.entries())website.store.receive(String(index+1).repeat(64),'contact-preview',{
+    firstName:'Fixture',lastName:'',email:'test@example.test',inquiry:'',message});
   assert.equal((await get('/_manage/form-inbox-export')).status,404);
   const exported=await (await manage('form-inbox-export',{actor:'56'})).text();
-  for(const formula of ['=1+1','＝1+1'])assert.ok(exported.includes(String.fromCharCode(34,39)+formula+'"'),'Spreadsheet formulas must be escaped.');
+  for(const formula of formulas)assert.ok(exported.includes(String.fromCharCode(34,39)+formula+'"'),'Spreadsheet formulas must be escaped.');
 
 });
 
@@ -310,7 +310,7 @@ test('the team collection is protected, uses published portraits and rolls back 
   const manage=(path,options={})=>get('/_manage/'+path,{...options,headers:{...admin,...options.headers}});
   const post=(path,data)=>manage(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
   const json=async(response,status=200)=>{
-    assert.equal(response.status,status,response.status===status?'':await response.clone().text());
+    assert.equal(response.status,status,response.status===status?'':await response.text());
     return response.json();
   };
   const teamPath='/our-team';

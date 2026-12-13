@@ -31,7 +31,7 @@ async function start(t,options={}){
   await once(server,'listening');
   const host='http://127.0.0.1:'+server.address().port;
   t.after(async()=>{website.links.stop();await new Promise(resolve=>server.close(resolve));website.store.close();});
-  return {website,get:(path,options)=>fetch(host+path,options),manage:(path,data,actor='7')=>fetch(host+'/_manage/'+path,{
+  return {host,get:(path,options)=>fetch(host+path,options),manage:(path,data,actor='7')=>fetch(host+'/_manage/'+path,{
     ...(data===undefined?{}:{method:'POST',body:JSON.stringify(data)}),
     headers:{Origin:host,'Content-Type':'application/json',...(options.editorKey?{Authorization:'Bearer '+editorKey,'X-TMC-Actor':actor}:{})}
   })};
@@ -39,19 +39,20 @@ async function start(t,options={}){
 
 test('scheduled articles survive a reopen, publish only their saved version, and cancel on edits',async t=>{
   const directory=await mkdtemp(join(tmpdir(),'tmc-article-schedule-'));
-  let reopened;
+  let first,reopened;
   t.after(async()=>{
+    first?.close();
     reopened?.close();
     await rm(directory,{recursive:true,force:true});
   });
   const filename=join(directory,'site.sqlite');
-  const first=contentStore(filename);
+  first=contentStore(filename);
   const slug='new-page-'+randomUUID(),other='new-page-'+randomUUID();
   const content={...emptyDocument(),page:articles('scheduled-fixture','Schedule fixture')};
   first.save(slug,0,content,'1');
   first.save(other,0,{...emptyDocument(),page:articles('draft-fixture','Private draft fixture')},'1');
-  const due=new Date(Date.now()+60_000).toISOString();
-  const later=new Date(Date.now()+90_000).toISOString();
+  const due=new Date(Date.now()+86400_000).toISOString();
+  const later=new Date(Date.now()+2*86400_000).toISOString();
   const validate=(draft,docs)=>commitScheduledArticle(slug,draft,docs);
   first.scheduleArticle(slug,1,due,'1',validate,null);
   assert.throws(()=>first.scheduleArticle(slug,1,later,'1',validate,null),{status:409});
@@ -69,6 +70,7 @@ test('scheduled articles survive a reopen, publish only their saved version, and
   }finally{restored.close();}
   assert.equal(first.publishScheduled(new Date().toISOString(),commitScheduledArticle),0);
   first.close();
+  first=undefined;
   reopened=contentStore(filename);
   assert.equal(reopened.publishScheduled(later,commitScheduledArticle),1);
   assert.equal(reopened.publishScheduled(later,commitScheduledArticle),0);
@@ -84,10 +86,10 @@ test('scheduled articles survive a reopen, publish only their saved version, and
 test('redirects, SEO and share views expose only current public content',async t=>{
   const {get,manage}=await start(t);
   const saved=await manage('page',{page:articles('orchard-fixture','Unique orchard fixture')});
-  assert.equal(saved.status,201,await saved.clone().text());
+  assert.equal(saved.status,201,saved.status===201?'':await saved.text());
   const {id,version}=await saved.json();
-  const due=new Date(Date.now()+60_000).toISOString();
-  const later=new Date(Date.now()+90_000).toISOString();
+  const due=new Date(Date.now()+86400_000).toISOString();
+  const later=new Date(Date.now()+2*86400_000).toISOString();
   const schedule={path:id,version};
   assert.equal((await manage('article-schedule',{...schedule,due,previousDue:null})).status,200);
   assert.equal((await manage('article-schedule',{...schedule,due:later,previousDue:due})).status,200);
@@ -133,11 +135,11 @@ test('published newsletter blocks forward only validated consent and preview nev
   const form={key:randomUUID(),route:'/',id:homepage.sections[0].blocks[0].id,email:'Sample@Example.test',consent:true,captcha:'fixture',website:''};
   async function install({manage}){
     const draft=await manage('draft',{path:'/',version:0,document:homepage});
-    assert.equal(draft.status,200,await draft.clone().text());
+    assert.equal(draft.status,200,draft.status===200?'':await draft.text());
     assert.equal((await manage('publish',{path:'/',version:1,revision:0})).status,200);
   }
   async function post(site,body){
-    const origin=site===production?'https://www.themoralcoalition.org':new URL((await site.get('/health')).url).origin;
+    const origin=site===production?'https://www.themoralcoalition.org':site.host;
     return site.get('/submit/newsletter',{
       method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(body)
     });
