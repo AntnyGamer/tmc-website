@@ -59,14 +59,18 @@ body :focus-visible{outline:2px solid var(--tmc-focus);outline-offset:3px}
 .contact-fields [aria-invalid="true"]{outline:2px solid #9c2235;outline-offset:2px}
 .form-validation{color:#8d1e30;font-weight:600}
 .site-honeypot{position:absolute!important;left:-9999px}
-/* Keep the legacy header donation notice compact at every width. */
-#main_MF #comp-mb7ogqrp_r_comp-mu4obu5s{min-height:0;width:100%;margin:0}
-#main_MF #comp-mb7ogqrp_r_comp-mu4obu65{height:auto;min-height:0;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.2rem 1rem;padding:.35rem 1rem;box-sizing:border-box}
-#main_MF #comp-mb7ogqrp_r_comp-mu4obuao{width:auto;min-height:0;height:auto;margin:0;max-width:100%}
-#main_MF #comp-mb7ogqrp_r_comp-mu4obuao p{margin:0;font:400 .875rem/1.45 instrument-sans,Arial,sans-serif;text-align:center}
-#main_MF #comp-mb7ogqrp_r_comp-mu4obubs{width:auto;height:auto;min-height:44px;margin:0;padding:.3rem .65rem;background:transparent;border:0;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}
-#main_MF #comp-mb7ogqrp_r_comp-mu4obubs .label{font:600 .875rem/1.4 instrument-sans,Arial,sans-serif;text-transform:none;color:#fff;text-decoration:underline}
-@media(max-width:600px){#main_MF #comp-mb7ogqrp_r_comp-mu4obuao{display:none}}
+/* The imported shared header has a different ID prefix on each page. */
+#main_MF header [id$="_r_comp-mu4obu5s"]{min-height:0;width:100%;margin:0}
+#main_MF header [id$="_r_comp-mu4obu65"]{height:auto;min-height:0;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.15rem 1rem;padding:.35rem 1rem;box-sizing:border-box}
+#main_MF header [id$="_r_comp-mu4obuao"]{width:auto;min-height:0;height:auto;margin:0;max-width:100%;align-self:center;justify-self:center}
+#main_MF header [id$="_r_comp-mu4obuao"] p{margin:0;font:400 1rem/1.4 instrument-sans,Arial,sans-serif;text-align:center}
+#main_MF header [id$="_r_comp-mu4obubs"]{width:auto;height:auto;min-height:44px;margin:0;padding:.3rem .65rem;background:transparent;border:0;display:inline-flex;align-items:center;justify-content:center;align-self:center;justify-self:center;box-sizing:border-box}
+#main_MF header [id$="_r_comp-mu4obubs"] .label{font:600 1rem/1.4 instrument-sans,Arial,sans-serif;text-transform:none;color:#fff;text-decoration:underline;text-underline-offset:2px}
+@media(max-width:640px){
+  #main_MF header [id$="_r_comp-mu4obu65"]{flex-direction:column;gap:0;padding:.5rem .75rem .125rem}
+  #main_MF header [id$="_r_comp-mu4obuao"] p{font-size:.875rem}
+  #main_MF header [id$="_r_comp-mu4obubs"] .label{font-size:.875rem}
+}
 .site-user-section{padding:clamp(1rem,4vw,3.5rem);box-sizing:border-box}
 img[data-home-hero]{filter:brightness(.9)}
 @media(min-width:1024px){img[data-home-hero]{filter:brightness(.82)}}
