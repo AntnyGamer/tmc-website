@@ -91,6 +91,7 @@ test('redirects, SEO and share views expose only current public content',async t
   const schedule={path:id,version};
   assert.equal((await manage('article-schedule',{...schedule,due,previousDue:null})).status,200);
   assert.equal((await manage('article-schedule',{...schedule,due:later,previousDue:due})).status,200);
+  assert.equal((await manage('article-schedule',{...schedule,due,cancel:true})).status,409);
   assert.equal((await manage('article-schedule',{...schedule,due:later,cancel:true})).status,200);
   assert.equal((await manage('publish',{path:id,version,revision:0})).status,200);
   const article=await manage('article-campaign?path='+encodeURIComponent(id));
@@ -170,7 +171,8 @@ test('external link checks pin a public DNS answer and revalidate destinations a
   assert.equal(definitive.state,'broken');
   assert.equal((await checkExternal('https://public.example.test/',{resolver,fetchHeaders:async()=>({status:403})})).state,'unverified');
   assert.equal((await checkExternal('https://public.example.test/',{resolver,fetchHeaders:async()=>({status:503})})).state,'temporary');
-  const parametric=await checkExternal('https://public.example.test/form?id=42',{resolver,fetchHeaders:async url=>{
+  const parametric=await checkExternal('https://public.example.test/form?id=42',{resolver,fetchHeaders:async (url,_target,method)=>{
+    assert.notEqual(method,'GET','Do not activate parameterized URLs during link checks.');
     assert.equal(url.search,'?id=42');
     return {status:405};
   }});
