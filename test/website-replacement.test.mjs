@@ -50,8 +50,8 @@ test('scheduled articles survive a reopen, publish only their saved version, and
   const content={...emptyDocument(),page:articles('scheduled-fixture','Schedule fixture')};
   first.save(slug,0,content,'1');
   first.save(other,0,{...emptyDocument(),page:articles('draft-fixture','Private draft fixture')},'1');
-  const due=new Date(Date.now()+60_000).toISOString();
-  const later=new Date(Date.now()+90_000).toISOString();
+  const due=new Date(Date.now()+86400_000).toISOString();
+  const later=new Date(Date.now()+2*86400_000).toISOString();
   const validate=(draft,docs)=>commitScheduledArticle(slug,draft,docs);
   first.scheduleArticle(slug,1,due,'1',validate,null);
   assert.throws(()=>first.scheduleArticle(slug,1,later,'1',validate,null),{status:409});
@@ -84,10 +84,10 @@ test('scheduled articles survive a reopen, publish only their saved version, and
 test('redirects, SEO and share views expose only current public content',async t=>{
   const {get,manage}=await start(t);
   const saved=await manage('page',{page:articles('orchard-fixture','Unique orchard fixture')});
-  assert.equal(saved.status,201,await saved.clone().text());
+  assert.equal(saved.status,201,saved.status===201?'':await saved.clone().text());
   const {id,version}=await saved.json();
-  const due=new Date(Date.now()+60_000).toISOString();
-  const later=new Date(Date.now()+90_000).toISOString();
+  const due=new Date(Date.now()+86400_000).toISOString();
+  const later=new Date(Date.now()+2*86400_000).toISOString();
   const schedule={path:id,version};
   assert.equal((await manage('article-schedule',{...schedule,due,previousDue:null})).status,200);
   assert.equal((await manage('article-schedule',{...schedule,due:later,previousDue:due})).status,200);
@@ -133,7 +133,7 @@ test('published newsletter blocks forward only validated consent and preview nev
   const form={key:randomUUID(),route:'/',id:homepage.sections[0].blocks[0].id,email:'Sample@Example.test',consent:true,captcha:'fixture',website:''};
   async function install({manage}){
     const draft=await manage('draft',{path:'/',version:0,document:homepage});
-    assert.equal(draft.status,200,await draft.clone().text());
+    assert.equal(draft.status,200,draft.status===200?'':await draft.clone().text());
     assert.equal((await manage('publish',{path:'/',version:1,revision:0})).status,200);
   }
   async function post(site,body){

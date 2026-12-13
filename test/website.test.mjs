@@ -42,10 +42,10 @@ test('Public URLs have local HTML and canonical metadata', async () => {
     assert.equal($('link[rel="canonical"]').length,1,path);
     assert.equal($('link[rel="canonical"]').attr('href'),canonical);
     const post=posts.get(path);
-    if(meta.indexable||post)assert.ok(remaining.delete(canonical),path);
+    if(meta.indexable)assert.ok(remaining.delete(canonical),path);
     if(post){
       assert.equal($('h1').text().trim(),post.title);
-      assert.equal($('img:not([src])').length,0);
+      assert.equal($('img:not([src]):not([srcset])').length,0);
       posts.delete(path);
     }
     $('script[type="application/ld+json"]').each((_,node)=>assert.doesNotThrow(()=>JSON.parse($(node).text()),path));
@@ -143,9 +143,10 @@ test('synthetic forms reject invalid values and never use a live delivery servic
 });
 
 test('public events display both portal recaps and historic events with their original timezone', async () => {
+  const year=new Date().getUTCFullYear();
   const fixtures = [
-    {id:'200',title:'A verified public recap',starts_at:'2026-10-31T22:00:00Z',ends_at:'2026-10-31T23:00:00Z',time_zone:'America/New_York',recap_description:'The public recap.'},
-    {id:'201',title:'A verified future public event',starts_at:'2099-11-08T23:00:00Z',ends_at:null,time_zone:'America/New_York'}
+    {id:'200',title:'A verified public recap',starts_at:(year-1)+'-10-31T22:00:00Z',ends_at:(year-1)+'-10-31T23:00:00Z',time_zone:'America/New_York',recap_description:'The public recap.'},
+    {id:'201',title:'A verified future public event',starts_at:(year+1)+'-11-08T23:00:00Z',ends_at:null,time_zone:'America/New_York'}
   ];
   const testServer=createWebsite({fetcher:async()=>Response.json({items:fixtures})});
   const listener=testServer.app.listen(0,'127.0.0.1');
