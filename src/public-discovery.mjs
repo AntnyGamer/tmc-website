@@ -1,12 +1,11 @@
-import {load} from 'cheerio';
 import {escape as e,json} from './html.mjs';
 import {socialHost,socialLinks} from './socials.mjs';
 import {livePage} from './pages.mjs';
+import {eventDateRange} from './events.mjs';
 
 const origin='https://www.themoralcoalition.org';
 const portal='https://portal.themoralcoalition.org';
 const defaultImage=origin+'/media/341bf8_5da41766a9864e7c8802bc6522c5ac0f~mv2.png';
-const text=markup=>load(String(markup??''),{},false).text().replace(/\s+/g,' ').trim();
 const shareIcons={
   copy:'<path d="m9 15 6-6m-3-3 2-2a4.3 4.3 0 0 1 6 6l-3 3m-5 5-2 2a4.3 4.3 0 0 1-6-6l3-3"/>',
   native:'<path d="M12 16V3M7 8l5-5 5 5M5 13v7h14v-7"/>',
@@ -68,20 +67,17 @@ export function registerPublicDiscovery(app,{published,getEvents}){
     const event=(await getEvents()).find(item=>item.id===req.params.id);
     if(!event)return next();
     const title=event.title,canonical=origin+'/events/'+event.id;
-    const description=text(event.recap||event.description||'').slice(0,3000);
+    const description=(event.recap||event.description||'').replace(/\*\*|__/g,'').trim().slice(0,3000);
     const photo=/^https:\/\/portal\.themoralcoalition\.org\/tmc-event(?:-recap)?-photo\/\d+(?:\?v=\d+)?$/.test(event.photo??'')?event.photo:defaultImage;
-    const options={dateStyle:'full',timeStyle:'short',timeZone:event.timeZone||'America/New_York'};
-    let date;
-    try{date=new Intl.DateTimeFormat('en-US',options).format(new Date(event.start));}
-    catch{date=new Date(event.start).toISOString();}
+    const date=eventDateRange(event);
     const settings=published().documents['@site-settings'];
-    const signup=event.registration&&Date.parse(event.start)>Date.now()?'<p><a class="button" href="'+portal+'/event-registration/'+event.id+'">Register for this event</a></p>':'';
+    const signup=event.registration&&Date.parse(event.start)>Date.now()?'<p><a class="event-registration-action" href="'+portal+'/event-registration/'+event.id+'">Register for this event</a></p>':'';
     const requirement=event.registrationRequired&&Date.parse(event.start)>Date.now()?'<p>Registration is required to attend.</p>':'';
     const schema=event.location?{'@context':'https://schema.org','@type':'Event',name:title,url:canonical,startDate:event.start,
       ...(event.end!==event.start?{endDate:event.end}:{}),location:{'@type':'Place',name:event.location},description,image:photo}:null;
     res.type('html').send(shell(title,'<p><a href="/events">All events</a></p><h1>'+e(title)+'</h1><p><time datetime="'+e(event.start)+
       '">'+e(date)+'</time></p>'+(event.location?'<p>'+e(event.location)+'</p>':'')+
-      '<img class="discovery-event-image" src="'+e(photo)+'" alt=""><p>'+e(description)+'</p>'+requirement+signup+sharing(canonical,title,settings),
+      '<img class="discovery-event-image" src="'+e(photo)+'" alt=""><p class="event-page-description">'+e(description)+'</p>'+requirement+signup+sharing(canonical,title,settings),
     {canonical,image:photo,description:description.slice(0,250),schema}));
   });
 }

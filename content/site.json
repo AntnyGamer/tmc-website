@@ -2532,7 +2532,7 @@
       {
         "categoryPosition": 2,
         "categoryId": "b939c000-30ca-4399-b6af-d40c0ab79f97",
-        "answer": "You are able to contact the owner of The Moral Coalition through any of our social media. However, we strongly encourage you to ask any questions and inquiries through only our email (themoralcoalition@gmail.com) or our X/Twitter account (@MoralCoalition). Responses will likely be from the owner rather than any volunteers. Any business, donation, or partnership inquiries should be sent to our email. Please ensure that you specify the nature of your inquiry in the subject of your email.",
+        "answer": "Use the General Contact form on the Events page for general questions, volunteering, or partnerships. You can also email themoralcoalition@gmail.com. For business or donation inquiries, please use email and include the nature of your inquiry in the subject. Do not include sensitive personal information in a general inquiry.",
         "category": "Contact",
         "title": "How can I contact The Moral Coalition?"
       },
@@ -2598,6 +2598,27 @@
         "answer": "The Moral Coalition is based in South Jersey, primarily serving communities in Gloucester and Camden counties. We also welcome members who participate remotely from outside the area.",
         "category": "Goals",
         "title": "Where is The Moral Coalition based?"
+      },
+      {
+        "categoryPosition": 1,
+        "categoryId": "a23119c8-6823-4185-b351-217dada96897",
+        "answer": "Public events do not require TMC membership. Peaceful disagreement and lawful criticism are permitted under our Terms & Conditions. Event-specific registration and attendance rules may apply. Membership applications are reviewed separately.",
+        "category": "Membership",
+        "title": "Can I attend an event without joining or agreeing with every position?"
+      },
+      {
+        "categoryPosition": 1,
+        "categoryId": "a23119c8-6823-4185-b351-217dada96897",
+        "answer": "Applicants ages 13 to 17 must have parent or legal guardian permission as described in our Terms & Conditions. Individual events may have separate permission, registration, supervision, and safety requirements. Membership does not automatically include transportation, childcare, or individual supervision. Contact TMC about the arrangements for a specific activity before attending.",
+        "category": "Membership",
+        "title": "What should parents or guardians know about participation?"
+      },
+      {
+        "categoryPosition": 2,
+        "categoryId": "b939c000-30ca-4399-b6af-d40c0ab79f97",
+        "answer": "Email themoralcoalition@gmail.com for privacy questions or requests. TMC may verify your identity before responding. Please see our Privacy Policy for details, including media permission and your choices.",
+        "category": "Contact",
+        "title": "How do I ask a privacy question or request a change to my information?"
       }
     ],
     "TmcFeaturedVideos": [
