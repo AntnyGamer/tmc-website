@@ -33,9 +33,11 @@ export function publicEvents(fetcher = fetch) {
           const url=typeof value==='string'&&value&&URL.parse(value,portal);
           return url&&url.origin===portal&&!url.username&&!url.password?url.href:null;
         };
+        const ids=new Set();
         current = items.filter(item => item && typeof item==='object' &&
           (typeof item.id==='string'||Number.isSafeInteger(item.id)) && /^[1-9]\d{0,17}$/.test(item.id) &&
-          typeof item.title === 'string' && timestamp(item.starts_at) && (!item.ends_at || timestamp(item.ends_at)))
+          typeof item.title === 'string' && timestamp(item.starts_at) && (!item.ends_at || timestamp(item.ends_at)) &&
+          !ids.has(String(item.id)) && ids.add(String(item.id)))
           .map(item => ({
             id: String(item.id), title: item.title, start: item.starts_at, end: item.ends_at || item.starts_at, timeZone:string(item.time_zone),
             description: string(item.description), location: string(item.location), photo: photo(item.photo_url),

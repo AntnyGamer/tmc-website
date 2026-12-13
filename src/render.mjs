@@ -386,10 +386,14 @@ export function buildPage(page, options = {}) {
   const metadata = { ...page.meta };
   if(page.article&&page.managed){
     metadata['article:published_time']=page.article.date;
-    if(page.article.summary&&page.article.summary!==page.originalArticle?.summary)
+    if(page.article.summary!==page.originalArticle?.summary)
       metadata['og:description']=metadata.description=page.article.summary;
-    if(page.heading!==page.defaultHeading)metadata['og:title']=page.heading;
-    if(page.article.cover)metadata['og:image']='https://www.themoralcoalition.org'+page.article.cover;
+    if(page.article.cover!==page.originalArticle?.cover){
+      delete metadata['og:image:width'];
+      delete metadata['og:image:height'];
+      if(page.article.cover)metadata['og:image']='https://www.themoralcoalition.org'+page.article.cover;
+      else delete metadata['og:image'];
+    }
   }
   if(page.article){
     metadata['og:title']??=page.title;
@@ -402,8 +406,22 @@ export function buildPage(page, options = {}) {
   const schema=structuredData(page,{...options,footerSocialUrls,articleHeadline:$('main h1').first().text().trim()});
   if(metadata['og:url'])metadata['og:url']=page.canonical;
   if (document.seo.description !== undefined) metadata.description = document.seo.description;
-  if (page.article&&document.seo.description !== undefined) metadata['og:description'] = document.seo.description;
+  if (document.seo.description !== undefined) metadata['og:description'] = document.seo.description;
+  if(page.managed&&page.heading!==page.defaultHeading)metadata['og:title']=page.heading;
   if (document.seo.title) metadata['og:title'] = document.seo.title;
+  if(page.indexable){
+    metadata['og:title']??=page.title;
+    metadata['og:url']??=page.canonical;
+    metadata['og:type']??='website';
+    if(metadata.description!==undefined)metadata['og:description']??=metadata.description;
+  }
+  if(metadata['og:title']){
+    metadata['og:site_name']??='The Moral Coalition';
+    metadata['twitter:card']??=metadata['og:image']?'summary_large_image':'summary';
+    metadata['twitter:title']=metadata['og:title'];
+    if(metadata['og:description']!==undefined)metadata['twitter:description']=metadata['og:description'];
+    if(metadata['og:image'])metadata['twitter:image']=metadata['og:image'];
+  }
   if (options.noindex || document.seo.indexable === false || !page.indexable) metadata.robots = 'noindex, nofollow';
   const title = document.seo.title || page.title;
   const canvasBase = options.canvas ? options.canvasBase ?? '' : '';

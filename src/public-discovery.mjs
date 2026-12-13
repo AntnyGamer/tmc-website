@@ -44,37 +44,64 @@ export function sharing(url,title,settings){
 export function publicMetadata(page,doc={}){
   const seo=doc.seo??{};
   return {id:page.id,path:page.path,canonical:page.canonical,title:seo.title||page.title,
-    description:seo.description??(page.managed&&page.article?.summary||page.meta.description||''),
+    description:seo.description??(page.managed&&page.article?page.article.summary:page.meta.description??''),
     indexable:livePage(page)&&page.indexable&&seo.indexable!==false,visibility:page.visibility,
     titleOverride:Boolean(seo.title),descriptionOverride:seo.description!==undefined};
+}
+
+export function eventDiscovery(event){
+  const canonical=origin+'/events/'+event.id;
+  const description=(event.recap||event.description||'').replace(/\*\*|__/g,'').trim();
+  const validPhoto=value=>/^https:\/\/portal\.themoralcoalition\.org\/tmc-event(?:-recap)?-photo\/\d+(?:\?v=\d+)?$/.test(value??'');
+  const candidate=[event.recap?event.recapPhoto:null,event.photo].find(validPhoto);
+  const image=candidate||defaultImage;
+  const schema=event.location?.trim()?{'@context':'https://schema.org','@type':'Event','@id':canonical+'#event',name:event.title,url:canonical,startDate:event.start,
+    ...(Date.parse(event.end)>Date.parse(event.start)?{endDate:event.end}:{}),location:{'@type':'Place',name:event.location},description,
+    organizer:{'@type':'Organization','@id':origin+'/#organization',name:'The Moral Coalition',url:origin+'/'},...(candidate?{image:candidate}:{})}:null;
+  return {canonical,description,image,hasPhoto:Boolean(candidate),schema};
+}
+
+export function discoveryText(pages,events){
+  const plain=value=>String(value??'').replace(/\s+/g,' ').trim().replace(/[\\[\]]/g,'\\$&');
+  const link=(title,url,description)=>'- ['+plain(title)+']('+url+')'+(description?': '+plain(description):'');
+  const main=pages.find(page=>page.path==='/');
+  const others=pages.filter(page=>page!==main);
+  const lines=['# The Moral Coalition',''];
+  if(main?.description)lines.push('> '+plain(main.description),'');
+  for(const [heading,rows] of [['Public pages',others.filter(page=>!page.article)],['Published articles',others.filter(page=>page.article)]]){
+    if(heading==='Public pages'&&main)rows.unshift(main);
+    if(rows.length)lines.push('## '+heading,'',...rows.map(page=>link(page.title,page.canonical,page.description)),'');
+  }
+  if(events.length)lines.push('## Public event pages','',...events.map(event=>{const {canonical,description}=eventDiscovery(event);return link(event.title,canonical,description.replace(/\s+/g,' ').slice(0,250));}),'');
+  lines.push('## Discovery feeds','',link('Sitemap',origin+'/sitemap.xml',''),link('RSS feed',origin+'/rss.xml',''),'');
+  return lines.join('\n');
 }
 
 export function registerPublicDiscovery(app,{published,getEvents,renderEvent}){
   app.get('/events/:id',async(req,res,next)=>{
     if(!/^[1-9]\d{0,17}$/.test(req.params.id))return next();
-    const event=(await getEvents()).find(item=>item.id===req.params.id);
+    const events=await getEvents();
+    if(!getEvents.ready)return res.set('Retry-After','60').sendStatus(503);
+    const event=events.find(item=>item.id===req.params.id);
     if(!event)return next();
-    const title=event.title,canonical=origin+'/events/'+event.id;
-    const description=(event.recap||event.description||'').replace(/\*\*|__/g,'').trim().slice(0,3000);
-    const candidate=event.recap?event.recapPhoto||event.photo:event.photo;
-    const hasPhoto=/^https:\/\/portal\.themoralcoalition\.org\/tmc-event(?:-recap)?-photo\/\d+(?:\?v=\d+)?$/.test(candidate??'');
-    const photo=hasPhoto?candidate:defaultImage;
+    const title=event.title,{canonical,description,image,hasPhoto,schema}=eventDiscovery(event);
+    if(req.path!==new URL(canonical).pathname)return res.redirect(301,new URL(canonical).pathname);
     const date=eventDateRange(event);
     const snapshot=published();
     const settings=snapshot.documents['@site-settings'];
     const signup=event.registration&&Date.parse(event.start)>Date.now()?'<div class="event-actions"><a class="event-registration-action" href="'+portal+'/event-registration/'+event.id+'">Register for this event</a></div>':'';
     const requirement=event.registrationRequired&&Date.parse(event.start)>Date.now()?'<p>Registration is required to attend.</p>':'';
-    const schema=event.location?{'@context':'https://schema.org','@type':'Event',name:title,url:canonical,startDate:event.start,
-      ...(event.end!==event.start?{endDate:event.end}:{}),location:{'@type':'Place',name:event.location},description,image:photo}:null;
     const content='<section class="event-page"><div class="event-page-inner">'+
       '<a class="event-back" href="/events"><span aria-hidden="true">&larr;</span> All events</a>'+
       '<h1>'+e(title)+'</h1><div class="event-page-grid">'+
       '<div class="event-page-info"><div class="event-page-meta"><div><span class="event-meta-label">Date &amp; time</span><time datetime="'+e(event.start)+'">'+e(date)+'</time></div>'+
       (event.location?'<div><span class="event-meta-label">Location</span><span>'+e(event.location)+'</span></div>':'')+'</div>'+
       requirement+signup+'</div><div class="event-page-content">'+
-      (hasPhoto?'<div class="event-page-media"><img class="discovery-event-image" src="'+e(photo)+'" alt="'+e(title)+'"></div>':'')+
+      (hasPhoto?'<div class="event-page-media"><img class="discovery-event-image" src="'+e(image)+'" alt="'+e(title)+'"></div>':'')+
       '<h2>'+(event.recap?'Event recap':'Event details')+'</h2><p class="event-page-description">'+e(description)+'</p>'+
       '</div></div><div class="event-page-share"><h2>Share this event</h2>'+sharing(canonical,title,settings)+'</div></div></section>';
-    res.type('html').send(renderEvent(snapshot,{title,canonical,image:photo,description:description.slice(0,250),schema,content}));
+    const page=snapshot.catalogue.paths.get('/events');
+    if(!page||!publicMetadata(page,snapshot.documents[page.id]).indexable)res.set('X-Robots-Tag','noindex, nofollow');
+    res.type('html').send(renderEvent(snapshot,{title,canonical,image,description:description.replace(/\s+/g,' ').slice(0,250),schema,content}));
   });
 }

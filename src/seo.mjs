@@ -12,6 +12,7 @@ export function structuredData(page,options={}) {
       publisher:organization,url:page.canonical,mainEntityOfPage:page.canonical};
     if(page.lastmod&&page.lastmod.slice(0,10)>=page.article.date)article.dateModified=page.lastmod;else delete article.dateModified;
     if(page.article.summary)article.description=page.article.summary;
+    else if(page.managed)delete article.description;
     if(page.article.cover)article.image=origin+page.article.cover;
     else if(page.managed)delete article.image;
     if(old)blocks.splice(blocks.indexOf(old),1,article);else blocks.push(article);

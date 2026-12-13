@@ -20,7 +20,7 @@ import { digest, indexNowWorker } from './src/indexnow.mjs';
 import { publicEvents, pageEvents } from './src/events.mjs';
 import { commitScheduledArticle, registerEditor } from './src/editor-routes.mjs';
 import { escape } from './src/html.mjs';
-import { registerPublicDiscovery } from './src/public-discovery.mjs';
+import { registerPublicDiscovery, eventDiscovery, publicMetadata, discoveryText } from './src/public-discovery.mjs';
 import { linkChecker } from './src/link-checker.mjs';
 
 const home = new URL('./', import.meta.url);
@@ -61,13 +61,16 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
   }
   const indexKey=mode==='production'?"8fbca5723eb02fd1222a3e3a313e137a21c2ca52f8239260":null;
   let indexInput,indexSnapshot;
-  let sitemapEvents;
-  const indexNow=indexKey&&file!==':memory:'?indexNowWorker({origin:contentOrigin,key:indexKey,stateFile:file+'.indexnow.json',snapshot:async()=>{
+  let sitemapEvents,eventVersion;
+  async function refreshDiscoveryEvents(){
     const rows=await getEvents();
-    if(!getEvents.ready)throw Error('Event feed not ready; indexing deferred');
-    const events=pageEvents(rows);
-    const eventVersion=JSON.stringify(events);
-    if(eventVersion!==JSON.stringify(sitemapEvents)){sitemapEvents=events;imageXml=undefined;}
+    if(!getEvents.ready)return false;
+    const events=pageEvents(rows),version=JSON.stringify(events);
+    if(version!==eventVersion){sitemapEvents=events;eventVersion=version;imageXml=undefined;}
+    return true;
+  }
+  const indexNow=indexKey&&file!==':memory:'?indexNowWorker({origin:contentOrigin,key:indexKey,stateFile:file+'.indexnow.json',snapshot:async()=>{
+    if(!await refreshDiscoveryEvents())throw Error('Event feed not ready; indexing deferred');
     const input=digest(JSON.stringify([published().id,eventVersion,store.mediaList()]));
     if(input===indexInput)return indexSnapshot;
     const entries=refreshSitemap().entries;
@@ -144,6 +147,12 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
   app.get('/favicon.ico', (_req, res) => res.redirect(302, '/media/341bf8_5da41766a9864e7c8802bc6522c5ac0f~mv2.png'));
   app.get('/apply/phone.js', (_req, res) => res.type('js').sendFile(
     'libphonenumber-js/bundle/libphonenumber-min.js', {root:localPath('node_modules/'),maxAge:'1d'}));
+  app.get('/llms.txt',async(_req,res)=>{
+    if(!await refreshDiscoveryEvents())return res.set('Retry-After','60').sendStatus(503);
+    const {catalogue,documents}=published();
+    const pages=[...catalogue.paths.values()].map(page=>({...publicMetadata(page,documents[page.id]),article:page.article})).filter(page=>page.indexable);
+    res.type('text/plain').send(discoveryText(pages,discoverableEvents(catalogue,documents)));
+  });
   app.use(express.static(localPath('public/'), { index: false, redirect: false, maxAge: mode === 'production' ? '5m' : 0,setHeaders:versionCache }));
   app.get('/uploads/:name',(req,res)=>{
     const owner=ownerFile(req.params.name);
@@ -179,6 +188,11 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     res.type('application/rss+xml').send(snapshot.rss);
   });
   let imageRevision,imageXml,imageEntries,imageMedia;
+  function discoverableEvents(catalogue,documents){
+    const page=catalogue.paths.get('/events');
+    if(!page||!publicMetadata(page,documents[page.id]).indexable)return [];
+    return [...(sitemapEvents?.upcoming??[]),...(sitemapEvents?.past??[])];
+  }
   function refreshSitemap(){
     const {id,documents,catalogue}=published();
     const mediaVersion=digest(JSON.stringify(store.mediaList()));
@@ -191,18 +205,25 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
       $('main img[src]').each((_,node)=>{const src=$(node).attr('src');if(/^\/(?:media|uploads)\/[a-z0-9_~.-]+\.(?:avif|webp|png|jpe?g|gif|svg)$/i.test(src))images.add(contentOrigin+src);});
       entries.push({url:page.canonical,lastmod:page.lastmod,digest:digest(JSON.stringify([$('title').text(),$('meta[name="description"],meta[property^="og:"],script[type="application/ld+json"]').toArray().map(node=>$(node).toString()),$('main').html(),$('header').html(),$('footer').html()])),images:[...images].slice(0,1000)});
     }
-    const dates=store.sitemapDates(entries,sitemapEvents===undefined?new Set([...catalogue.paths.values()].filter(page=>page.id==='/events'||documents[page.id]?.sections.some(section=>section.imported?.source==='events')).map(page=>page.canonical)):new Set());
+    for(const event of discoverableEvents(catalogue,documents)){
+      const info=eventDiscovery(event);
+      entries.push({url:info.canonical,digest:digest(JSON.stringify([event,info.schema])),images:info.hasPhoto?[info.image]:[]});
+    }
+    const dates=store.sitemapDates(entries);
     imageRevision=id;imageMedia=mediaVersion;
     imageXml='<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">'+entries.map(({url,images})=>'<url><loc>'+escape(url)+'</loc>'+(dates.get(url)?'<lastmod>'+escape(dates.get(url))+'</lastmod>':'')+images.map(image=>'<image:image><image:loc>'+escape(image)+'</image:loc></image:image>').join('')+'</url>').join('')+'</urlset>';
     imageEntries=Object.fromEntries(entries.map(entry=>[entry.url,entry.digest]));
     return {xml:imageXml,entries:imageEntries};
   }
-  app.get('/sitemap.xml',(_req,res)=>res.type('application/xml').send(refreshSitemap().xml));
+  app.get('/sitemap.xml',async(_req,res)=>{
+    if(!await refreshDiscoveryEvents())return res.set('Retry-After','60').sendStatus(503);
+    res.type('application/xml').send(refreshSitemap().xml);
+  });
   registerPublicDiscovery(app,{published,getEvents,renderEvent:({documents,catalogue},event)=>{
     const template=catalogue.byId.get('/events');
     const page={...template,id:event.canonical.slice(contentOrigin.length),path:event.canonical.slice(contentOrigin.length),
-      title:event.title+' | The Moral Coalition',heading:event.title,canonical:event.canonical,indexable:true,
-      meta:{description:event.description,'og:title':event.title,'og:description':event.description,'og:image':event.image,'og:url':event.canonical,'og:type':'website'},schema:event.schema?[event.schema]:[]};
+      title:event.title+' | The Moral Coalition',heading:event.title,canonical:event.canonical,indexable:publicMetadata(template,documents[template.id]).indexable,
+      meta:{description:event.description,'og:title':event.title,'og:description':event.description,'og:image':event.image,'og:url':event.canonical,'og:type':'website'},schema:[...(event.schema?[event.schema]:[]),{'@context':'https://schema.org','@type':'BreadcrumbList',itemListElement:[{name:'Home',item:contentOrigin+'/'},{name:template.heading,item:template.canonical},{name:event.title,item:event.canonical}].map((item,index)=>({'@type':'ListItem',position:index+1,...item}))}]};
     return buildPage(page,{siteSettings:documents[siteSettingsId],catalogue,library,mode,portal,eventDetail:event.content,
       noindex:mode==='preview'});
   }});
