@@ -50,7 +50,10 @@ export function pageRecord(seed,id,document) {
   const base=Object.hasOwn(seed.pages,id)?seed.pages[id]:undefined;
   const page=document?.page;
   if(!base&&!page)return null;
-  const article=page?.article??articleDefaults(seed,base??{path:''});
+  const originalArticle=articleDefaults(seed,base??{path:''});
+  const article=page?.article??(originalArticle&&{
+    ...originalArticle,categories:[...originalArticle.categories],tags:[...originalArticle.tags]
+  });
   const original=base?.title.split(' | The Moral Coalition')[0];
   const title=page?.title??original;
   const slug=page?.slug??base.path;
@@ -61,7 +64,7 @@ export function pageRecord(seed,id,document) {
     visibility:page?.visibility??(base.indexable?'public':'unlisted'),
     navigation:page?.navigation??defaultNav.includes(id),
     navOrder:page?.navOrder??(defaultNav.includes(id)?defaultNav.indexOf(id):100),
-    article, originalArticle:articleDefaults(seed,base??{path:''}),
+    article, originalArticle,
     canonical:origin+slug,
     indexable:(page?.visibility??'public')==='public'&&(base?.indexable??true),
     lastmod:document?.publishedDate??base?.schema?.find(block=>block.dateModified)?.dateModified??base?.lastmod??'',

@@ -21,12 +21,12 @@ async function driveConnection(){
 }
 const objectGroup='tmc_website_object';
 const chunkSize=8*1024*1024;
-const uploadFile=/^[a-f0-9]{64}(?:\.(?:360|720|1440))?\.(?:webp|mp4)$/;
+const uploadFile=/^[a-f0-9]{64}(?:(?:\.(?:360|720|1440))?\.(?:webp|mp4)|\.woff2)$/;
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
 const releasePattern=/^[a-f0-9]{7,40}$/;
 const driveId=/^[A-Za-z0-9_-]{10,120}$/;
 const checksumPattern=/^[a-f0-9]{64}$/;
-const manifestPath=/^(?:website\.sqlite|site-service\.conf|site-env\.conf|bundled-media\.tar|uploads\/[a-f0-9]{64}(?:\.(?:360|720|1440))?\.(?:webp|mp4))$/;
+const manifestPath=/^(?:website\.sqlite|site-service\.conf|site-env\.conf|bundled-media\.tar|uploads\/[a-f0-9]{64}(?:(?:\.(?:360|720|1440))?\.(?:webp|mp4)|\.woff2))$/;
 
 function gpg(home,args,input){
   const result=spawnSync('gpg',['--no-options','--batch','--homedir',home,...args],{

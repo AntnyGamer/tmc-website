@@ -55,7 +55,8 @@ export function mediaLibrary(directory,store,manifest,generated){
     alt:'',bundled:true,path:'/media/'+file
   }));
   function record(file){
-    return directory&&ownerFile(file)?store.mediaItem(ownerFile(file)):null;
+    const owner=directory&&ownerFile(file);
+    return owner?store.mediaItem(owner):null;
   }
   return {
     directory,

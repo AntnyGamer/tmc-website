@@ -53,8 +53,8 @@ export function contentStore(file) {
     db.prepare('DELETE FROM automation_signal WHERE occurred<?').run(new Date(Date.now()-14*86400_000).toISOString());
     db.prepare('INSERT OR IGNORE INTO automation_signal(id,event,occurred) VALUES(?,?,?)').run(id,event,iso());
   }
-  function publishDocument(path,documents,record,actor,prepare){
-    const next={...documents,[path]:prepare(JSON.parse(record.data),documents)};
+  function publishDocument(path,documents,document,actor,prepare=doc=>doc){
+    const next={...documents,[path]:prepare(document,documents)};
     const {id}=insert.get(actor,iso(),null,JSON.stringify(next));
     pointTo.run(id);
     removeSchedule.run(path);
@@ -159,7 +159,10 @@ export function contentStore(file) {
           if(old?.digest!==digest)upsert.run(url,digest,modified);
           dates.set(url,modified);previous.delete(url);
         }
-        for(const url of previous.keys())db.prepare('DELETE FROM sitemap_state WHERE url=?').run(url);
+        if(previous.size){
+          const remove=db.prepare('DELETE FROM sitemap_state WHERE url=?');
+          for(const url of previous.keys())remove.run(url);
+        }
         return dates;
       });
     },
@@ -192,8 +195,9 @@ export function contentStore(file) {
       return transactional(() => {
         const published = this.published();
         if (draft.get(path) || Object.hasOwn(published.documents,path)) throw conflict();
-        writeDraft.run(path,1,JSON.stringify(document),actor,iso());
-        return publishDocument(path,published.documents,{data:JSON.stringify(document)},actor,prepare);
+        const data=JSON.stringify(document);
+        writeDraft.run(path,1,data,actor,iso());
+        return publishDocument(path,published.documents,JSON.parse(data),actor,prepare);
       });
     },
     publish(path, expectedRevision, expectedDraft, actor, prepare = draft => draft) {
@@ -202,7 +206,7 @@ export function contentStore(file) {
         const record = draft.get(path);
         if (published.id !== expectedRevision || (record?.version ?? 0) !== expectedDraft) throw conflict();
         if (!record) throw Object.assign(Error('Save the draft before publishing.'), { status: 409 });
-        return publishDocument(path,published.documents,record,actor,prepare);
+        return publishDocument(path,published.documents,JSON.parse(record.data),actor,prepare);
       });
     },
     articleSchedules() { return db.prepare('SELECT * FROM article_schedule ORDER BY due,path').all(); },
@@ -245,7 +249,7 @@ export function contentStore(file) {
             if(![400,404,409].includes(error.status))throw error;
             return failed(error.message);
           }
-          publishDocument(path,documents,record,schedule.actor,()=>document);
+          publishDocument(path,documents,document,schedule.actor);
           return 1;
         });
       }

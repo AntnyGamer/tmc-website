@@ -258,8 +258,8 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
   router.post('/page', (req,res)=>{
     const {page:fields,from}=parse(create,req.body);
     const id=newPageId();
-    const doc=from?store.draft(findPage(from).id).document:null;
-    const template=from?findPage(from).key:undefined;
+    const doc=from?store.draft(from).document:null;
+    const template=from?findPage(from,doc??emptyDocument()).key:undefined;
     const created={...(doc??emptyDocument()),page:fields};
     if(!from&&fields.article)appendArticleBody(created);
     if(template)created.template=template;

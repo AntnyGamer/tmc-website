@@ -178,6 +178,7 @@ export const templateSchema = z.strictObject({section:z.literal(true),value:sect
   canvasText:z.array(z.strictObject({path:z.string().max(1500),source:z.string().max(50000),text:z.string().max(10000)})).max(1500).optional()})
   .refine(({value,changes})=>{
     const ids=sectionIds(value);
-    return ids && ids.every(key=>key.startsWith('new-')) && new Set(ids).size===ids.length &&
-      Object.keys(changes).every(key=>ids.includes(key));
+    if(!ids||!ids.every(key=>key.startsWith('new-')))return false;
+    const keys=new Set(ids);
+    return keys.size===ids.length && Object.keys(changes).every(key=>keys.has(key));
   },'The template contains an invalid layer reference.');

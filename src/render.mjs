@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { load } from 'cheerio';
-import { address, escape as e, homeHero, json, picture } from './html.mjs';
+import { address, escape as e, homeHero, json, picture, pictureAttributes } from './html.mjs';
 import { eventCards, renderSlot, widgetCopyDefaults } from './widgets.mjs';
 import { structuredData } from './seo.mjs';
 import { applySiteSettings } from './site-settings.mjs';
@@ -184,8 +184,8 @@ function richMarkup(runs) {
 }
 
 function applyChanges($,doc,registry,{strict,library,variants,canvas,canvasBase}) {
-  const order = $('main').first().children('[data-page-section]').toArray();
-  const lookup = new Map(order.map(element => [$(element).attr('data-page-section'), element]));
+  const lookup = doc.order.length ? new Map($('main').first().children('[data-page-section]').toArray()
+    .map(element => [$(element).attr('data-page-section'), element])) : null;
   const rules = [], fonts=new Set();
   let enhanced=false;
   const changes=Object.entries(doc.changes).flatMap(([id,change])=>{
@@ -254,14 +254,13 @@ function applyChanges($,doc,registry,{strict,library,variants,canvas,canvasBase}
   $('img[src^="/media/"],img[src^="/uploads/"]').each((_, element) => {
     const node = $(element);
     const src = node.attr('src');
-    const modified = picture(src, node.attr('alt'), variants, {
+    const props = pictureAttributes(src, variants, {
       lazy: !node.closest('main > section:first-child,header').length,
       sizes: node.attr('data-size-hint') ?? (node.closest('header').length ? '220px' : node.closest('footer').length ? '320px' : '(max-width: 1023px) 96vw, 75vw')
     });
-    if (modified) {
-      const props = $(modified).attr();
-      if (props?.srcset) node.attr({ srcset: props.srcset, sizes: props.sizes });
-      if (props?.width && !node.attr('width')) node.attr({ width: props.width, height: props.height });
+    if (props) {
+      if (props.srcset) node.attr({ srcset: props.srcset, sizes: props.sizes });
+      if (props.width && !node.attr('width')) node.attr({ width: props.width, height: props.height });
       if (!node.attr('alt')) node.attr('alt', '');
       node.attr('loading', props.loading);
     }

@@ -52,7 +52,7 @@ function team(items, variants, labels) {
 }
 
 function galleries(rows, variants, copy = widgetCopyDefaults.galleries) {
-  const albums = group(rows.filter(photo=>photo.photo).toSorted((a, b) => b.galleryPosition - a.galleryPosition || a.position - b.position), 'gallery');
+  const albums = group(rows.filter(photo=>photo.photo).sort((a, b) => b.galleryPosition - a.galleryPosition || a.position - b.position), 'gallery');
   return '<div class="album-root"><div class="album-grid">' + albums.map(photos =>
     '<article class="album-album" data-gallery><div class="album-cover">' + photos.map((photo, i) =>
       '<div class="album-slideFrame" data-slide' + (i ? ' hidden' : '') + '><a class="album-photoButton" data-gallery-photo href="' + e(photo.photo) +
