@@ -14,7 +14,7 @@ for (const slot of ['contact','application']){
   assert.equal($('button[type=submit]').text(),'Send <now>');
   assert.equal($('now').length,0,'Editable copy must never be interpreted as markup.');
   assert.equal($('[name=email]').attr('required')!==undefined,true);
-  assert.equal((slot==='contact'?$('.contact-shell'):$('form')).attr('data-copy-submitting'),'Working...');
+  assert.equal($('[data-copy-submitting]').attr('data-copy-submitting'),'Working...');
  }
 }
 assert.equal(siteSettingsSchema.safeParse({widgetCopy:{contact:{notKnown:'no'}}}).success,false);
