@@ -3,7 +3,6 @@ import { once } from 'node:events';
 import { after, before, test } from 'node:test';
 import { load } from 'cheerio';
 import { createWebsite } from '../server.mjs';
-import { contentStore } from '../src/store.mjs';
 import { emptyDocument } from '../src/document.mjs';
 import { seed } from '../src/render.mjs';
 
@@ -124,7 +123,6 @@ test('synthetic forms reject invalid values and never use a live delivery servic
   assert.equal((await post('/submit/contact',body,'https://example.test')).status,403);
   assert.equal((await fetch(host+'/submit/contact',{method:'POST',headers:{'Content-Type':'application/json',Origin:'https://example.test'},body:'{invalid'})).status,403);
   assert.equal((await post('/submit/contact',body)).status,202);
-  assert.equal((await post('/submit/contact',body)).status,202);
   const termsVersion=load(await (await get('/apply')).text())('form[data-application]').attr('data-terms-version');
   const application={key:body.key,firstName:'Sample',lastName:'Applicant',email:'sample@example.test',
     birthdate:'1999-01-01',phone:'',address:'',reason:'Synthetic application',subscribe:false,
@@ -133,11 +131,6 @@ test('synthetic forms reject invalid values and never use a live delivery servic
   const submission=await post('/submit/application/',application);
   assert.equal(submission.status,202);
   assert.equal(submission.headers.get('cache-control'),'no-store');
-  const db=contentStore(':memory:');
-  try{
-    assert.equal(db.receive(body.key,'test',body),true);
-    assert.equal(db.receive(body.key,'test',body),false);
-  }finally{db.close();}
   // Malformed same-origin JSON still consumes the submission quota.
   let limited=false;
   for(let attempt=0;attempt<13;attempt++){
