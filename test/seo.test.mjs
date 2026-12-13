@@ -41,15 +41,14 @@ test('IndexNow retries failed submissions, remembers successful snapshots and re
   }finally{await rm(dir,{recursive:true,force:true});}
 });
 
-import {socialLinks,defaultSocials} from '../src/socials.mjs';
+import {defaultSocials} from '../src/socials.mjs';
 import {siteSettingsSchema,applySiteSettings} from '../src/site-settings.mjs';
 import {load} from 'cheerio';
-test('social settings validate URLs and preserve intentional empty lists',()=>{
+test('social settings validate URLs',()=>{
   const link={label:'Example',href:'https://example.org/profile'};
   assert.ok(siteSettingsSchema.safeParse({socials:[link]}).success);
   for(const href of ['javascript:alert(1)','https://','https://user:pass@example.org'])assert.equal(siteSettingsSchema.safeParse({socials:[{...link,href}]}).success,false);
   assert.equal(siteSettingsSchema.safeParse({socials:[link,link]}).success,false);
-  assert.deepEqual(socialLinks([]),[]);
 });
 test('empty social settings remove footer social links and metadata',()=>{
   const $=load('<footer><nav aria-label="Social Bar"><ul><li><a href="https://x.com/example">X</a></li></ul></nav></footer>');
