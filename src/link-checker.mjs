@@ -6,6 +6,7 @@ import {randomUUID} from 'node:crypto';
 import {setTimeout as sleep} from 'node:timers/promises';
 import {load} from 'cheerio';
 import {livePage} from './pages.mjs';
+import {pageEvents} from './events.mjs';
 
 const origin='https://www.themoralcoalition.org';
 const internal=new Set([origin,'https://themoralcoalition.org']);
@@ -81,11 +82,11 @@ export async function checkExternal(value,{resolver=lookup,fetchHeaders=probe}={
   return {state:'unverified',detail:'Excluded destination or redirect limit'};
 }
 
-function collect({catalogue,documents},render){
+function collect({catalogue,documents},render,events){
   const links=new Map(),anchors=new Map();
   for(const page of catalogue.paths.values()){
     if(!page.indexable||documents[page.id]?.seo?.indexable===false)continue;
-    const $=load(render(page,documents));
+    const $=load(render(page,documents,events,catalogue));
     anchors.set(page.path,new Set($('[id],a[name]').map((_,node)=>$(node).attr('id')??$(node).attr('name')).get()));
     $('main a[href],header a[href],footer a[href]').each((_,node)=>{
       if($(node).closest('[data-share-url]').length)return;
@@ -103,7 +104,7 @@ function collect({catalogue,documents},render){
 function checkInternal(url,catalogue,anchors,store,knownAsset,eventIds){
   const path=url.pathname.replace(/\/+$/,'')||'/';
   const alias=catalogue.aliases.get(path);
-  const redirect=store.redirect(path);
+  const redirect=!alias&&!catalogue.paths.has(path)?store.redirect(path):null;
   const target=alias??(redirect?catalogue.byId.get(redirect.target)?.path:null)??path;
   const page=catalogue.paths.get(target);
   if(!page||!livePage(page)||page.id==='/error404'){
@@ -129,7 +130,7 @@ export function linkChecker({store,published,render,knownAsset,getEvents,externa
     const events=await getEvents();
     if(stopped)return;
     const eventIds=getEvents.ready?new Set(events.map(item=>item.id)):null;
-    const {links,anchors}=collect(snapshot,render);
+    const {links,anchors}=collect(snapshot,render,pageEvents(events));
     const results=[],outgoing=[];
     for(const [href,sources] of links){
       const url=new URL(href);

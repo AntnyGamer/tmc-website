@@ -463,7 +463,7 @@ function prepareCaptcha(form, challenge, application, status) {
     setMessage(incomplete);
     state.widget = window.turnstile.render(challenge, {
       sitekey: siteKey, action: application ? 'membership_apply' : 'contact_submit',
-      size: 'flexible', 'response-field': false,
+      size: !application && challenge.clientWidth < 300 ? 'compact' : 'flexible', 'response-field': false,
       callback: token => { state.token = token; setMessage(''); },
       'expired-callback': () => { state.token = ''; setMessage(incomplete); },
       'error-callback': () => { state.token = ''; setMessage(failed); }

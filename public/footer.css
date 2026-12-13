@@ -25,3 +25,10 @@
 @media (min-width:1024px){
   #comp-kbgakxmn #comp-kbgakxmn_r_comp-mu4d6v9t nav[aria-label="Social Bar"] > ul{justify-content:flex-end;}
 }
+
+/* Compact the shared legacy footer without changing its existing content or alignment. */
+#main_MF #comp-kbgakxmn #comp-kbgakxmn_r_comp-mu4d6v5f,#main_MF #comp-kbgakxmn #comp-kbgakxmn_r_comp-mu4d6v9d{margin-top:clamp(1.5rem,2.5vw,2.5rem)}
+@media(max-width:1023px){
+ #main_MF #comp-kbgakxmn #comp-kbgakxmn_r_comp-mu4d6v9d{margin-top:clamp(1rem,2.5vw,1.5rem)}
+ #main_MF #comp-kbgakxmn :is(#comp-kbgakxmn_r_comp-mu4d6vd9,#comp-kbgakxmn_r_comp-mu4d6vfm,#comp-kbgakxmn_r_comp-mu4d6v9t){margin-top:clamp(1rem,3vw,1.75rem)}
+}
