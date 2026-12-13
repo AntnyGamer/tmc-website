@@ -75,13 +75,13 @@ export function registerPublicDiscovery(app,{published,getEvents}){
     try{date=new Intl.DateTimeFormat('en-US',options).format(new Date(event.start));}
     catch{date=new Date(event.start).toISOString();}
     const settings=published().documents['@site-settings'];
-    const signup=event.registration&&Date.parse(event.start)>Date.now()?'<p><a class="button" href="'+portal+'/event-registration/'+event.id+'">Register for this event</a></p>':'';
+    const signup=event.registration&&Date.parse(event.start)>Date.now()?'<p><a class="event-registration-action" href="'+portal+'/event-registration/'+event.id+'">Register for this event</a></p>':'';
     const requirement=event.registrationRequired&&Date.parse(event.start)>Date.now()?'<p>Registration is required to attend.</p>':'';
     const schema=event.location?{'@context':'https://schema.org','@type':'Event',name:title,url:canonical,startDate:event.start,
       ...(event.end!==event.start?{endDate:event.end}:{}),location:{'@type':'Place',name:event.location},description,image:photo}:null;
     res.type('html').send(shell(title,'<p><a href="/events">All events</a></p><h1>'+e(title)+'</h1><p><time datetime="'+e(event.start)+
       '">'+e(date)+'</time></p>'+(event.location?'<p>'+e(event.location)+'</p>':'')+
-      '<img class="discovery-event-image" src="'+e(photo)+'" alt=""><p>'+e(description)+'</p>'+requirement+signup+sharing(canonical,title,settings),
+      '<img class="discovery-event-image" src="'+e(photo)+'" alt=""><p class="event-page-description">'+e(description)+'</p>'+requirement+signup+sharing(canonical,title,settings),
     {canonical,image:photo,description:description.slice(0,250),schema}));
   });
 }

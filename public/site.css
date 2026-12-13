@@ -49,7 +49,7 @@ body :focus-visible{outline:2px solid var(--tmc-focus);outline-offset:3px}
   .tmc-mobile-drawer nav a{color:inherit;text-decoration:none}
   .tmc-mobile-drawer nav a:is(:hover,[aria-current=page]){text-decoration:underline}
   .tmc-menu-close{position:absolute;inset:0 0 auto auto;inline-size:clamp(44px,14.84vw,110px);block-size:clamp(44px,14.84vw,110px);
-    font:300 clamp(14px,3.2vw,32px)/1 instrument-sans,sans-serif}
+    font:600 clamp(24px,3.2vw,32px)/1 instrument-sans,sans-serif}
   header nav[aria-label="Site"]{display:none}
 }
 [data-site-slot]{min-width:0;max-width:100%;box-sizing:border-box}
@@ -59,6 +59,14 @@ body :focus-visible{outline:2px solid var(--tmc-focus);outline-offset:3px}
 .contact-fields [aria-invalid="true"]{outline:2px solid #9c2235;outline-offset:2px}
 .form-validation{color:#8d1e30;font-weight:600}
 .site-honeypot{position:absolute!important;left:-9999px}
+/* Keep the legacy header donation notice compact at every width. */
+#main_MF #comp-mb7ogqrp_r_comp-mu4obu5s{min-height:0;width:100%;margin:0}
+#main_MF #comp-mb7ogqrp_r_comp-mu4obu65{height:auto;min-height:0;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.2rem 1rem;padding:.35rem 1rem;box-sizing:border-box}
+#main_MF #comp-mb7ogqrp_r_comp-mu4obuao{width:auto;min-height:0;height:auto;margin:0;max-width:100%}
+#main_MF #comp-mb7ogqrp_r_comp-mu4obuao p{margin:0;font:400 .875rem/1.45 instrument-sans,Arial,sans-serif;text-align:center}
+#main_MF #comp-mb7ogqrp_r_comp-mu4obubs{width:auto;height:auto;min-height:44px;margin:0;padding:.3rem .65rem;background:transparent;border:0;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}
+#main_MF #comp-mb7ogqrp_r_comp-mu4obubs .label{font:600 .875rem/1.4 instrument-sans,Arial,sans-serif;text-transform:none;color:#fff;text-decoration:underline}
+@media(max-width:600px){#main_MF #comp-mb7ogqrp_r_comp-mu4obuao{display:none}}
 .site-user-section{padding:clamp(1rem,4vw,3.5rem);box-sizing:border-box}
 img[data-home-hero]{filter:brightness(.9)}
 @media(min-width:1024px){img[data-home-hero]{filter:brightness(.82)}}
@@ -622,7 +630,13 @@ body{margin:0;font:10px Arial,Helvetica,sans-serif}
 .discovery-nav,.discovery-main{padding:1rem max(1rem,calc((100vw - 55rem)/2))}
 .discovery-nav{display:flex;justify-content:space-between;flex-wrap:wrap;gap:1rem;border-bottom:1px solid #e7dfea}
 .discovery-nav nav{display:flex;gap:1rem;flex-wrap:wrap}
-.discovery-main{line-height:1.55}
+.discovery-main{font:400 1rem/1.55 instrument-sans,Arial,sans-serif;color:#2d2d3d;overflow-wrap:anywhere}
+.discovery-nav{font:400 1rem/1.5 instrument-sans,Arial,sans-serif}
+.discovery-main h1{font:400 clamp(1.75rem,4vw,2.6rem)/1.2 gloock,serif;margin-block:1rem}
+.discovery-main .event-registration-action{display:inline-flex;align-items:center;min-height:44px;box-sizing:border-box;padding:.65rem 1rem;border-radius:.35rem;background:#5e4d8b;color:white;font:600 1rem/1.4 instrument-sans,Arial,sans-serif;text-decoration:none}
+.discovery-main .event-registration-action:hover{background:#514277}
+.discovery-main .event-page-description{white-space:pre-line}
+.discovery-main .discovery-event-image{display:block;height:auto;max-width:100%}
 .discovery-event-image{max-width:min(100%,40rem);max-height:26rem;object-fit:contain}
 
 /* The canvas and public page share the article measure and type scale. */
