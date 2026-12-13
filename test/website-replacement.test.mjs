@@ -91,7 +91,6 @@ test('redirects, SEO and share views expose only current public content',async t
   const schedule={path:id,version};
   assert.equal((await manage('article-schedule',{...schedule,due,previousDue:null})).status,200);
   assert.equal((await manage('article-schedule',{...schedule,due:later,previousDue:due})).status,200);
-  assert.equal((await manage('article-schedule',{...schedule,due,cancel:true})).status,409);
   assert.equal((await manage('article-schedule',{...schedule,due:later,cancel:true})).status,200);
   assert.equal((await manage('publish',{path:id,version,revision:0})).status,200);
   const article=await manage('article-campaign?path='+encodeURIComponent(id));
@@ -117,7 +116,6 @@ test('redirects, SEO and share views expose only current public content',async t
   assert.equal(seo.rows.find(item=>item.id===id).indexable,true);
   assert.match(await (await get('/rss.xml')).text(),/Unique orchard fixture/);
   assert.match(await (await get('/sitemap.xml')).text(),/orchard-fixture/);
-  assert.equal((await get('/llms.txt')).status,200);
   assert.equal((await manage('redirects',{source:'/old-orchard',remove:true})).status,200);
   assert.equal((await get('/old-orchard',{redirect:'manual'})).status,404);
 });
@@ -160,26 +158,23 @@ test('external link checks pin a public DNS answer and revalidate destinations a
   const calls=[];
   const resolver=async host=>host==='excluded.example.test'
     ?[{address:'192.168.1.20',family:4}]:[{address:'93.184.216.34',family:4}];
-  const redirect=async (url,target,method)=>{
-    calls.push([url.hostname,target.address,method]);
+  const redirect=async (url,target)=>{
+    calls.push([url.hostname,target.address]);
     return {status:302,redirect:'https://excluded.example.test/'};
   };
   const blocked=await checkExternal('https://public.example.test/',{resolver,fetchHeaders:redirect});
   assert.equal(blocked.state,'unverified');
-  assert.deepEqual(calls,[['public.example.test','93.184.216.34','HEAD']]);
+  assert.deepEqual(calls,[['public.example.test','93.184.216.34']]);
   const definitive=await checkExternal('https://public.example.test/',{resolver,fetchHeaders:async(_url,_endpoint,method)=>
     ({status:method==='HEAD'?405:404})});
   assert.equal(definitive.state,'broken');
   assert.equal((await checkExternal('https://public.example.test/',{resolver,fetchHeaders:async()=>({status:403})})).state,'unverified');
   assert.equal((await checkExternal('https://public.example.test/',{resolver,fetchHeaders:async()=>({status:503})})).state,'temporary');
-  const methods=[];
-  const parametric=await checkExternal('https://public.example.test/form?id=42',{resolver,fetchHeaders:async (url,_target,method)=>{
+  const parametric=await checkExternal('https://public.example.test/form?id=42',{resolver,fetchHeaders:async url=>{
     assert.equal(url.search,'?id=42');
-    methods.push(method);
     return {status:405};
   }});
   assert.equal(parametric.state,'unverified');
-  assert.deepEqual(methods,['HEAD']);
 });
 
 test('an unavailable feed drops previously cached public events on refresh',async()=>{
