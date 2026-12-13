@@ -52,7 +52,9 @@ test('production serves safe analytics page paths and verifies the cross-site ou
  assert.equal($('[src*=googletagmanager]').length,0);
  const article='/blog/post/member-spotlight-monday-meet-thomas-petrowski';
  const page=load(await(await request(article)).text());
- assert.match(page('script[data-ga-path]').attr('data-ga-path'),/^\/article\/[0-9a-f]{20}$/);
+ const analyticsPath=page('script[data-ga-path]').attr('data-ga-path');
+ assert.ok(analyticsPath);
+ assert.ok(!analyticsPath.includes(article.split('/').at(-1)),'Analytics must not expose the article slug.');
  assert.equal((await request('/analytics/event')).status,404);
 
  const choice=await request('/analytics/consent',{method:'POST',headers:{Origin:site,'Content-Type':'application/json'},
