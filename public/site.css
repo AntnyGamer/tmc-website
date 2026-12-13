@@ -658,7 +658,12 @@ body{margin:0;font:10px Arial,Helvetica,sans-serif}
 [data-writing] .ProseMirror-hideselection{caret-color:transparent}
 [data-writing] [data-title-editor]{cursor:text;pointer-events:auto;overflow-wrap:anywhere}
 [data-writing] [data-title-editor]:focus-visible{outline:1px solid #aa8db3;outline-offset:5px}
+/* Match the imported blog's body typography and divider on new articles. */
+.managed-content:has(.managed-byline) .site-user-section:not(.managed-intro),
+.managed-content:has(.managed-byline) .managed-intro > p:not(.managed-byline),
+.managed-content:has(.managed-byline) .article-prose{font:var(--wst-paragraph-2-font,400 18px/1.7 instrument-sans,sans-serif)}
 .managed-content:has(.managed-byline)>.tmc-share{max-width:calc(680px + 2 * var(--managed-spacing,clamp(1rem,4vw,3.5rem)));font:400 14px/1.5 instrument-sans,sans-serif}
+.managed-content:has(.managed-byline)>.tmc-share::before{content:"";flex:0 0 100%;border-top:1px solid var(--wst-shade-2-color,#c4c0d5);margin-bottom:.5rem}
 .managed-content .managed-intro>img{max-width:100%;height:auto}
 [data-writing] main.managed-content{display:flex!important;flex-direction:column;min-height:100vh}
 [data-writing] main.managed-content>.site-user-section,[data-writing] main.managed-content>.tmc-share,[data-writing] main.managed-content .article-document>.site-user-section{width:100%}
