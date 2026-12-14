@@ -62,11 +62,12 @@ export function createCanvasTools({
     if(event.key==='Escape'){
       event.preventDefault();
       const owner=anchor;
-      editing?.(true);
+      if(editing?.(true))return;
       hide();
       owner?.focus({preventScroll:true});
     }
   });
+  dialog.addEventListener('cancel',event=>{if(form.inert)event.preventDefault();});
   dialog.addEventListener('close',()=>{
     sorter?.destroy();
     sorter=null;
@@ -86,20 +87,24 @@ export function createCanvasTools({
     form.onsubmit=event=>{
       event.preventDefault();
       task(async()=>{
-        apply.disabled=true;
+        const cancel=dialog.querySelector('[data-close-dialog]');
+        form.inert=cancel.disabled=apply.disabled=true;
         try{await read();dialog.close();}
         catch(error){$('quick-error').textContent=error.message;}
-        finally{apply.disabled=false;}
+        finally{form.inert=cancel.disabled=apply.disabled=false;}
       });
     };
+    dialog.removeAttribute('style');
     dialog.showModal();
     if(node.isConnected&&!matchMedia('(max-width:760px), (pointer:coarse)').matches){
       const {left,top,bottom}=bounds(node);
       const y=bottom+8+dialog.offsetHeight<innerHeight?bottom+8:top-dialog.offsetHeight-8;
       dialog.style.margin='0';
       dialog.style.left=Math.max(8,Math.min(left,innerWidth-dialog.offsetWidth-8))+'px';
-      dialog.style.top=Math.max(8,Math.min(y,innerHeight-dialog.offsetHeight-8))+'px';
-    }else dialog.removeAttribute('style');
+      const offset=Math.max(8,Math.min(y,innerHeight-dialog.offsetHeight-8));
+      dialog.style.top=offset+'px';
+      dialog.style.maxHeight='calc(100dvh - '+(offset+8)+'px)';
+    }
     fields.querySelector('input,textarea,select')?.focus();
   }
 
@@ -108,8 +113,8 @@ export function createCanvasTools({
       const draft=await request('site-settings'+(media?'?media='+media:''));
       if(!node.isConnected||node.ownerDocument!==getDocument())return;
       if(draft.version!==Number(getDocument().body.dataset.designVersion)){
-        editing?.(true);
-        reloadDesign('Another edit changed the shared draft. Review it and try again.');
+        if(editing)editing.conflict();
+        else reloadDesign('Another edit changed the shared draft. Review it and try again.');
         return;
       }
       const settings=structuredClone(draft.settings);
@@ -152,8 +157,11 @@ export function createCanvasTools({
       input.style.height=Math.min(view.innerHeight*.55,Math.max(box.height,input.scrollHeight+2))+'px';
       position();
     }
+    const saveButton=button('Save draft',()=>finish()),cancelButton=button('Cancel',()=>finish(true));
+    let conflict=false;
     function finish(cancel=false){
       if(!input.isConnected)return false;
+      if(cancelButton.disabled||conflict&&!cancel)return true;
       const text=input.value.trim();
       if(cancel||text===original){
         editing=null;
@@ -161,20 +169,39 @@ export function createCanvasTools({
         parent.style.opacity=opacity;
         input.remove();
         hide();
+        if(conflict)reloadDesign('Loaded the latest shared draft.');
         return false;
       }
       if(!text){setStatus(label+' needs text.',true);input.focus();return true;}
       if(!state.busy){
-        input.readOnly=true;
+        input.readOnly=saveButton.disabled=cancelButton.disabled=true;
         shared(node,async(settings,save)=>{
           write(settings,text);
-          await save();
+          try{await save();}
+          catch(error){
+            if(error.status===409)return finish.conflict();
+            throw error;
+          }
+          cancelButton.disabled=false;
           finish(true);
-        }).finally(()=>{input.readOnly=false;});
+        }).finally(()=>{
+          cancelButton.disabled=false;
+          input.readOnly=saveButton.disabled=conflict;
+        });
       }
       return true;
     }
     editing=finish;
+    finish.conflict=()=>{
+      conflict=true;
+      bar.querySelector('span').textContent='Draft changed. Copy your text before reloading.';
+      cancelButton.textContent='Reload draft';
+      saveButton.hidden=true;
+      position();
+      input.focus();
+      input.select();
+      setStatus('Another edit changed the shared draft. Copy your text, then reload and review the changes.',true);
+    };
     finish.changed=()=>input.value.trim()!==original;
     finish.control=input;
     editText(finish);
@@ -186,7 +213,7 @@ export function createCanvasTools({
     };
     input.oninput=size;
     size();
-    toolbar(input,true,button('Save draft',()=>finish()),button('Cancel',()=>finish(true)));
+    toolbar(input,true,saveButton,cancelButton);
     input.focus({preventScroll:true});
     input.select();
   }
@@ -243,10 +270,12 @@ export function createCanvasTools({
 
   function faqValue(node,settings){
     const root=node.closest('[data-faq]');
-    const tab=root.querySelector('[data-faq-category][aria-pressed=true]');
+    if(!root.querySelector('[data-faq-category]'))return {questions:homepageQuestions(settings.faq),home:true};
+    const tab=node.matches('[data-faq-category]')?node:
+      root.querySelector('[aria-controls="'+CSS.escape(node.closest('.faq-questions').id)+'"]');
     const group=settings.faq.find(item=>item.id===tab?.dataset.faqCategory);
-    const questions=group?.questions??homepageQuestions(settings.faq);
-    return {group,questions,home:!tab};
+    if(!group)throw Error('Reload the FAQ to edit this category.');
+    return {group,questions:group.questions};
   }
   function faq(node,event){
     const tab=node.closest('[data-faq-category]');
@@ -284,12 +313,13 @@ export function createCanvasTools({
     }else openSiteDesign('faq');
   }
 
-  function linkFields(root,item){
+  function linkFields(root,item,list=false){
     const label=control(root,'Label',item.label,{length:100,required:true});
     const href=control(root,'Destination',item.href,{length:1800,required:true});
     return ()=>{
       const url=safeLink(href.value.trim());
       if(!label.value.trim()||!url)throw Error('Enter a label and a valid URL or page path.');
+      if(list&&label.value.includes('|'))throw Error('Remove the | character from the label. Site design uses it to separate labels and URLs.');
       item.label=label.value.trim();
       item.href=url;
     };
@@ -305,12 +335,13 @@ export function createCanvasTools({
         note.textContent='Saving creates a custom menu. Clear Custom menu in Site design to return to automatic page links.';
         root.append(note);
       }
-      const link=node.closest('a'),href=link?.getAttribute('href');
-      const matches=item=>item.href===href&&item.label===link.textContent.trim();
-      const group=settings.navigation.find(item=>matches(item)||item.children.some(matches))
-        ??settings.navigation.find(item=>item.href===href||item.children.some(child=>child.href===href));
-      if(!group)throw Error('Open Site design to edit this menu.');
-      const read=linkFields(root,group);
+      // Every menu renders the parent link followed by its dropdown links.
+      const link=node.closest('a');
+      const index=[...link.closest('nav').querySelectorAll('a[href]')].indexOf(link);
+      const entries=settings.navigation.flatMap(group=>[group,...group.children].map(item=>({group,item})));
+      const {group,item}=entries[index]??{};
+      if(!group||item.href!==link.getAttribute('href'))throw Error('Open Site design to edit this menu.');
+      const read=linkFields(root,group,true);
       const list=document.createElement('div');
       list.className='fields';
       const rows=[];
@@ -319,7 +350,7 @@ export function createCanvasTools({
         const legend=document.createElement('legend');
         legend.textContent='Dropdown item';
         row.append(legend);
-        const get=linkFields(row,item);
+        const get=linkFields(row,item,true);
         row.append(button('Remove item',()=>row.remove()));
         list.append(row);
         rows.push({row,get,item});
@@ -348,7 +379,7 @@ export function createCanvasTools({
       sharedPanel(link,'Social link',(root,settings)=>{
         const social=settings.socials.find(item=>item.href===link.getAttribute('href'));
         if(!social)throw Error('This social link was changed. Reopen Site design.');
-        return linkFields(root,social);
+        return linkFields(root,social,true);
       });
     }else if(node.closest('nav')&&link){
       navigation(node);

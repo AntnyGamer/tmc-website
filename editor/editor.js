@@ -412,9 +412,20 @@ function travel(from, to) {
       const entry=from.at(-1);
       const {before,after}=entry.shared;
       const current=await request('site-settings');
-      if(current.version!==globalVersion||canonicalDraft(current.settings)!==canonicalDraft(after))
-        throw Error('Site settings changed. Reopen Site design to review the latest draft.');
-      const saved=await request('site-settings',{version:current.version,settings:before});
+      function changed(){
+        // The shared snapshots are stale, but page history is still valid.
+        state.history=state.history.filter(item=>!item.shared);
+        state.redo=state.redo.filter(item=>!item.shared);
+        syncHistory();
+        reloadDesign('Shared draft changed. Shared undo history cleared. Page history retained.');
+      }
+      if(current.version!==globalVersion||canonicalDraft(current.settings)!==canonicalDraft(after))return changed();
+      let saved;
+      try{saved=await request('site-settings',{version:current.version,settings:before});}
+      catch(error){
+        if(error.status===409)return changed();
+        throw error;
+      }
       globalVersion=saved.version;
       from.pop();
       to.push({shared:{before:after,after:before}});
@@ -1512,7 +1523,11 @@ function bindCanvas() {
     if(event.target.isContentEditable){if(event.target.closest('a[href]'))event.preventDefault();return;}
     if(event.target.closest('.editor-option-menu')||event.target===activeTextEdit?.control||event.target===resizeHandle||event.target===widthHandle||event.target===moveHandle)return;
     closeCopyOptions();
-    if(activeTextEdit?.())return;
+    if(activeTextEdit?.()){
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     const element=event.target.isConnected?event.target:doc.elementFromPoint(event.clientX,event.clientY);
     if(!element)return;
     event.preventDefault();event.stopPropagation();
@@ -1704,7 +1719,7 @@ $('viewport-width').addEventListener('change',() => {
 });
 function changePage(path) {
   if(state.busy){$('page').value=state.path;return;}
-  activeTextEdit?.();
+  if(activeTextEdit?.()){$('page').value=state.path;return;}
   return task(async () => {
     if (state.dirty && !confirm('Discard unsaved changes on this page?')) { $('page').value=state.path; return; }
     await loadPage(path, true);
@@ -3611,17 +3626,19 @@ function reloadDesign(message='Shared draft saved. Publish from Site design.'){
   const scroll=canvasDoc.defaultView.scrollY;
   const active=canvasDoc.querySelector('[data-faq-category][aria-pressed=true]')?.dataset.faqCategory;
   const list=canvasDoc.querySelector('.faq-questions:not([hidden])');
-  const expanded=list&&[...list.querySelectorAll('[aria-expanded]')].findIndex(node=>node.ariaExpanded==='true');
+  const expanded=list?.querySelector('[aria-expanded=true]');
+  const index=list&&[...list.querySelectorAll('[aria-expanded]')].indexOf(expanded);
   const root=canvasDoc.querySelector('main');
   const albums=[...root.querySelectorAll('.album-album')].map(album=>[...album.querySelectorAll('[data-slide]')].findIndex(item=>!item.hidden));
   importSources.clear();
   $('canvas').addEventListener('load',()=>{
     const tab=active&&canvasDoc.querySelector('[data-faq-category="'+CSS.escape(active)+'"]');
     if(tab&&!state.preview)showFaqControl(tab);
-    const questions=canvasDoc.querySelector('.faq-questions:not([hidden])')?.querySelectorAll('[aria-expanded]');
-    if(!state.preview&&questions?.length&&expanded!==undefined&&expanded!==0){
-      const next=expanded===-1?questions[0]:questions[expanded];
-      if(next)showFaqControl(next);
+    const questions=canvasDoc.querySelector('.faq-questions:not([hidden])');
+    if(!state.preview&&list&&questions&&(!active||tab)){
+      const buttons=[...questions.querySelectorAll('[aria-expanded]')];
+      const next=expanded?buttons.find(button=>button.textContent===expanded.textContent)??buttons[index]:buttons[0];
+      if(next&&(!expanded||next.ariaExpanded!=='true'))showFaqControl(next);
     }
     canvasDoc.querySelectorAll('.album-album').forEach((album,i)=>{
       const slides=album.querySelectorAll('[data-slide]');
