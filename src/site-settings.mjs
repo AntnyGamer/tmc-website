@@ -44,6 +44,8 @@ export const siteSettingsSchema=z.strictObject({
   navigation:z.array(item).max(18).optional(),
   logo:imagePath.optional(),
   stickyHeader:z.boolean().optional(),
+  headerDesktopPadding:z.number().int().min(0).max(48).optional(),
+  headerMobilePadding:z.number().int().min(0).max(48).optional(),
   headerLayout:region.optional(),footerLayout:region.optional(),
   typography:z.strictObject({heading:typePreset.optional(),body:typePreset.optional(),button:typePreset.optional(),link:typePreset.optional()}).optional(),
   socials:socialList.optional()
@@ -153,6 +155,11 @@ export function applySiteSettings($,settings={},variants={},options={}){
     if(settings[input])roots.push(variable+':'+settings[input]+'!important');
   }
   if(settings.spacing!==undefined)roots.push('--managed-spacing:'+settings.spacing+'px');
+  if(settings.headerDesktopPadding!==undefined)roots.push('--managed-header-desktop-padding:'+settings.headerDesktopPadding+'px');
+  if(settings.headerMobilePadding!==undefined){
+    roots.push('--managed-header-mobile-padding:'+settings.headerMobilePadding+'px');
+    $('#main_MF header').first().attr('data-managed-header-mobile-padding','');
+  }
   const css=roots.length?'#main_MF,#main_MF .theme-vars{'+roots.join(';')+'}':'';
   const fonts=new Set();
   const family=value=>{

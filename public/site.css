@@ -71,6 +71,13 @@ body :focus-visible{outline:2px solid var(--tmc-focus);outline-offset:3px}
   #main_MF header [id$="_r_comp-mu4obuao"] p{font-size:.875rem}
   #main_MF header [id$="_r_comp-mu4obubs"] .label{font-size:.875rem}
 }
+@media(min-width:1024px){
+  #main_MF header :is([id$="_r_comp-mu4d6q7g"],[id$="_r_comp-mu4d6q8z"],[id$="_r_comp-mx8czv1rb5ed"]){align-self:center;margin-block:var(--managed-header-desktop-padding,12px)}
+  #main_MF header [id$="_r_comp-mu4d6q8z"] nav[aria-label="Site"]{padding-block:0}
+}
+@media(max-width:1023px){
+  #main_MF header[data-managed-header-mobile-padding] :is([id$="_r_comp-mu4d6q7g"],[id$="_r_comp-mu4d6q8z"],[id$="_r_comp-mx8czv1rb5ed"]){margin-block:var(--managed-header-mobile-padding)}
+}
 .site-user-section{padding:clamp(1rem,4vw,3.5rem);box-sizing:border-box}
 img[data-home-hero]{filter:brightness(.9)}
 @media(min-width:1024px){img[data-home-hero]{filter:brightness(.82)}}

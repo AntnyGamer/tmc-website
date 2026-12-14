@@ -248,6 +248,9 @@
         <label>Shared logo <select id="global-logo"></select></label>
         <label>Custom menu <textarea id="global-navigation" rows="4" placeholder="Home | /"></textarea></label>
         <p>Enter one label and URL per line, separated by |. Indent for a dropdown. Leave empty to use the page menu.</p>
+        <label>Desktop navigation vertical padding (px) <input id="global-headerDesktopPadding" type="number" min="0" max="48" placeholder="12"></label>
+        <label>Tablet and mobile navigation vertical padding (px) <input id="global-headerMobilePadding" type="number" min="0" max="48" placeholder="Automatic"></label>
+        <p>Controls the space above and below the logo, menu and Join us button in the standard header across all pages. Leave empty for the default spacing. Custom header layouts have their own padding.</p>
         <label class="inline"><input type="checkbox" id="global-sticky"> Keep the header visible while scrolling</label>
         <details><summary>Custom header layout</summary><div id="header-layout" class="fields"></div></details>
       </div></details>
