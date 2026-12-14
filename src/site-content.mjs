@@ -4,7 +4,7 @@ function anchors($,selector) { return $(selector).toArray().map(node=>$(node)); 
 const navLabel = page => ({'/':'Home','/our-mission':'Our Mission','/our-team':'Our Team','/10-moral-points':'10 Moral Points',
   '/events':'Events','/media':'Media','/blog':'Blog'})[page.id];
 
-export function updateNavigation($,catalogue,settings) {
+export function updateNavigation($,catalogue,settings,path) {
   if(!catalogue)return;
   const original=anchors($,'header nav[aria-label="Site"] a');
   if(!original.length)return;
@@ -26,7 +26,9 @@ export function updateNavigation($,catalogue,settings) {
         const item=frame.clone().removeAttr('id');
         item.find('[id]').removeAttr('id');
         const link=item.find('a').first();
+        item.find('[data-part="menu-item-content"]').toggleClass('menu__item--selected',entry.href===path);
         link.removeAttr('aria-current').attr('href',href).text(label);
+        if(entry.href===path)link.attr('aria-current','page');
         if(children.length){
           item.addClass('managed-menu-item');
           const sub=$('<ul class="managed-menu-sub">');
@@ -81,7 +83,7 @@ export function updateArticle($, page, variants) {
   if(article.tags.length)heading.parent().after('<ul class="managed-tags" aria-label="Article tags">'+article.tags.map(tag=>'<li>'+e(tag)+'</li>').join('')+'</ul>');
 }
 
-export function updateBlog($,page,catalogue,variants,template){
+export function updateBlog($,page,catalogue,variants,template,canvas){
   if(!catalogue||(page.id!=='/blog'&&!page.id?.startsWith('/blog/category/')))return;
   const category=page.id==='/blog'?null:page.id.slice('/blog/category/'.length);
   const list=$('main .repeater-items-container').first();
@@ -129,6 +131,7 @@ export function updateBlog($,page,catalogue,variants,template){
         updateCover(card,post);
       }
     }
+    if(canvas)card.attr('data-article-id',post.id);
     card.find('a[href^="/blog/post/"]').attr('href',post.path);
     list.append(card);
   }

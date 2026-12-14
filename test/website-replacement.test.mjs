@@ -60,6 +60,31 @@ test('shared FAQ edits publish together and restore the prior answers and struct
   assert.ok((await page('/'))('main').text().includes(original));
 });
 
+test('shared navigation, media and donation changes stay in draft until site settings are published',async t=>{
+  const {get,manage}=await start(t);
+  const page=async path=>load(await (await get(path)).text());
+  const {version,revision,settings,defaults}=await (await manage('site-settings?media=albums')).json();
+  const {featuredVideos}= (await (await manage('site-settings?media=featuredVideos')).json()).defaults;
+  settings.albums=defaults.albums;
+  settings.albums[0][0].altText='Updated event photo';
+  settings.featuredVideos=featuredVideos;
+  settings.featuredVideos[0]={title:'Shared video',videoUrl:'https://example.org/watch?v=abcdefghijk'};
+  settings.donation={label:'Support the work',href:'https://example.org/donate'};
+  settings.navigation=[{label:'Community',href:'/',children:[{label:'Join',href:'/apply'}]}];
+  assert.equal((await manage('site-settings',{version,settings})).status,400);
+  settings.featuredVideos[0].videoUrl='https://youtu.be/abcdefghijk';
+  const saved=await (await manage('site-settings',{version,settings})).json();
+  assert.equal((await page('/'))('header a[href="https://example.org/donate"]').length,0);
+  assert.ok((await manage('site-settings',{version:saved.version,revision})).ok);
+  for(const path of ['/','/media']){
+    const dom=await page(path);
+    assert.equal(dom('header a[href="https://example.org/donate"]').text(),'Support the work');
+    assert.ok(dom('header nav a[href="/apply"]').length);
+    assert.ok(dom('a[href="https://www.youtube.com/watch?v=abcdefghijk"]').text().includes('Shared video'));
+  }
+  assert.ok((await page('/event-galleries'))('img[alt="Updated event photo"]').length);
+});
+
 test('scheduled articles survive a reopen, publish only their saved version, and cancel on edits',async t=>{
   const directory=await mkdtemp(join(tmpdir(),'tmc-article-schedule-'));
   let first,reopened;

@@ -1,9 +1,9 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { load } from 'cheerio';
 import { escape as e, picture } from './html.mjs';
 import { applicationTermsVersion } from './forms.mjs';
 import {eventDateRange,eventPhoto} from './events.mjs';
-import {canvasCopyKey, faqDefaults, homepageQuestions, stepButton, teamMarkup, teamPortraitSizes} from '../editor/components.js';
+import {canvasCopyKey, youtubeId, faqDefaults, homepageQuestions, stepButton, teamMarkup, teamPortraitSizes} from '../editor/components.js';
 
 const partial = name => readFileSync(new URL('../content/partials/' + name + '.html', import.meta.url), 'utf8');
 const upcomingLayout = partial('events-upcoming');
@@ -56,15 +56,16 @@ function faq(categories, copy, full) {
   return '<section class="faq-root" data-faq aria-label="' + e(copy.region) + '">' + tabs + panels + more + '</section>';
 }
 
+const posters=new Set(readdirSync(new URL('../public/posters/',import.meta.url)));
 function youtubeVideo(item, promo = false, copy = widgetCopyDefaults.videos) {
-  const url = URL.parse(item.videoUrl);
-  const id = url?.hostname === 'youtu.be' ? url.pathname.slice(1) :
-    url?.searchParams.get('v') ?? url?.pathname.split('/')[2];
-  if (!id || !/^[-\w]{11}$/.test(id)) return '';
+  const id=youtubeId(item.videoUrl);
+  if(!id)return '';
+  const poster=posters.has(id+'.jpg')?
+    '<img src="/posters/'+id+'.jpg" alt="" loading="lazy">':'';
   const watch = 'https://www.youtube.com/watch?v=' + id;
   return '<article class="video-tile"><div class="video-player"><a class="video-play" data-youtube="' + id +
     '" data-video-title="' + e(item.title) + '" aria-label="' + e(copy.playPrefix + item.title) + '" href="' + watch + '">' +
-    '<img src="/posters/' + id + '.jpg" alt="" loading="lazy"><span class="video-playIcon" aria-hidden="true">▶</span>' +
+    poster + '<span class="video-playIcon" aria-hidden="true">▶</span>' +
     '<span class="video-videoTitle">' + e(item.title) + '</span></a></div>' +
     (promo ? '' : '<h2 class="video-caption"><a href="' + watch + '" target="_blank" rel="noopener noreferrer">' + e(item.title) + '</a></h2>') +
     '</article>';
@@ -74,8 +75,11 @@ function team(items, variants, labels) {
   return teamMarkup(items, (photo, alt) => picture(photo, alt, variants, { sizes: teamPortraitSizes }), 'team-pages', labels);
 }
 
-function galleries(rows, variants, copy = widgetCopyDefaults.galleries) {
-  const albums = group(rows.filter(photo=>photo.photo).sort((a, b) => b.galleryPosition - a.galleryPosition || a.position - b.position), 'gallery');
+export function eventAlbums(rows) {
+  return group(rows.filter(photo=>photo.photo).sort((a, b) => b.galleryPosition - a.galleryPosition || a.position - b.position), 'gallery');
+}
+
+function galleries(albums, variants, copy = widgetCopyDefaults.galleries) {
   return '<div class="album-root"><div class="album-grid">' + albums.map(photos =>
     '<article class="album-album" data-gallery><div class="album-cover">' + photos.map((photo, i) =>
       '<div class="album-slideFrame" data-slide' + (i ? ' hidden' : '') + '><a class="album-photoButton" data-gallery-photo href="' + e(photo.photo) +
@@ -247,15 +251,16 @@ function configureFormMarkup(markup,kind,settings){
 
 export function renderSlot(slot, { cms, variants, mode, portal, upcoming, past, contactKey, teamMembers, teamLabels, siteSettings }) {
   const labels = group => ({...widgetCopyDefaults[group],...siteSettings?.widgetCopy?.[group]});
+  const videos=siteSettings?.featuredVideos??cms.TmcFeaturedVideos;
   switch (slot) {
     case 'contact': return configureFormMarkup(contact(contactKey),'contact',siteSettings);
     case 'application': return configureFormMarkup(application(mode, portal),'application',siteSettings);
     case 'faq':
     case 'faq-page': return faq(siteSettings?.faq ?? defaultFaq(cms.TmcFaqQuestions), labels('faq'), slot === 'faq-page');
-    case 'promo': return '<div class="video-root video-promo" data-featured-video>' + youtubeVideo(cms.TmcFeaturedVideos[0], true,labels('videos')) + '</div>';
-    case 'videos': return '<div class="video-root"><div class="video-gallery">' + cms.TmcFeaturedVideos.map(item=>youtubeVideo(item,false,labels('videos'))).join('') + '</div></div>';
+    case 'promo': return '<div class="video-root video-promo" data-featured-video>' + youtubeVideo(videos[0], true,labels('videos')) + '</div>';
+    case 'videos': return '<div class="video-root"><div class="video-gallery">' + videos.map(item=>youtubeVideo(item,false,labels('videos'))).join('') + '</div></div>';
     case 'team': return team(teamMembers ?? cms.TmcTeamMembers, variants, teamLabels);
-    case 'galleries': return galleries(cms.TmcEventPhotos, variants,labels('galleries'));
+    case 'galleries': return galleries(siteSettings?.albums??eventAlbums(cms.TmcEventPhotos), variants,labels('galleries'));
     case 'upcoming': return upcomingEvents(upcoming,labels('events'));
     default: throw Error('Unknown site widget: ' + slot);
   }

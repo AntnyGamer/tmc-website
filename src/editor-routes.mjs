@@ -9,6 +9,7 @@ import { commitPage,descriptor,livePage,newPageId,pageCatalogue,pageRecord,pageS
 import {socialLinks} from './socials.mjs';
 import { siteSettingsId,siteSettingsSchema,validateSiteAssets } from './site-settings.mjs';
 import { uploadLimit } from './media-library.mjs';
+import {eventAlbums} from './widgets.mjs';
 import { buildPage, sharedSettings, importPreview, media, seed } from './render.mjs';
 import {teamPageId,appendArticleBody} from '../editor/components.js';
 import {publicMetadata} from './public-discovery.mjs';
@@ -95,6 +96,7 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
   // Reuse the portal's editor asset route. Only article editors load the writing tools.
   let articleBundle;
   router.get('/editor.js', async (req,res)=>{
+    if(req.query.canvas==='tools')return res.sendFile('canvas-tools.js',{root:file('editor/')});
     if(!Object.hasOwn(req.query,'article'))return res.sendFile('editor.js',{root:file('editor/')});
     articleBundle??=import('esbuild').then(({build})=>build({
       entryPoints:[file('editor/article.js')],bundle:true,format:'esm',minify:true,write:false
@@ -310,17 +312,24 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
     res.json(store.publish(page.id,payload.revision,payload.version,req.siteActor,
       (draft,documents)=>commitPage(seed,page.id,draft,documents)));
   });
-  router.get('/site-settings',(_req,res)=>{
+  router.get('/site-settings',(req,res)=>{
     const draft=store.draft(siteSettingsId);
     const {id,documents}=store.published();
     const settings=sharedSettings(draft.document,documents['/']);
-    res.json({version:draft.version,revision:id,settings:{...settings,socials:socialLinks(settings.socials)}});
+    const defaults={};
+    if(req.query.media==='albums'&&!settings.albums){
+      defaults.albums=eventAlbums(seed.cms.TmcEventPhotos).map(album=>album.map(({gallery,photo,altText,caption,description})=>
+        ({gallery,photo,altText,caption,description})));
+    }
+    if(req.query.media==='featuredVideos'&&!settings.featuredVideos)defaults.featuredVideos=seed.cms.TmcFeaturedVideos;
+    res.json({version:draft.version,revision:id,defaults,settings:{...settings,socials:socialLinks(settings.socials)}});
   });
   router.post('/site-settings',(req,res)=>{
     if(Object.hasOwn(req.body??{},'settings')){
       const payload=parse(settingsDraft,req.body);
       try{validateSiteAssets(payload.settings,library);}catch(error){throw bad(error.message);}
-      return res.json(store.save(siteSettingsId,payload.version,payload.settings,req.siteActor));
+      const saved=store.save(siteSettingsId,payload.version,payload.settings,req.siteActor);
+      return res.json({...saved,settings:payload.settings});
     }
     const payload=parse(settingsPublish,req.body);
     res.json(store.publish(siteSettingsId,payload.revision,payload.version,req.siteActor));
@@ -366,10 +375,12 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
     res.set('Content-Security-Policy', "default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'self'; form-action 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://portal.themoralcoalition.org; media-src 'self'; frame-src https://www.youtube-nocookie.com");
     const teamDocument=page.id===teamPageId?document:store.draft(teamPageId).document;
     const published=store.published().documents;
+    const design=store.draft(siteSettingsId);
     res.type('html').send(buildPage(page, {
+      designVersion:design.version,
       document, canvas: true, interactive: req.query.interactive === 'true',
       teamMembers:teamDocument?.teamMembers,teamLabels:teamDocument?.teamLabels,
-      catalogue:pageCatalogue(seed,published),siteSettings:sharedSettings(store.draft(siteSettingsId).document,published['/']),library,canvasBase: req.portal ? '/api/website/assets' : '', noindex: true, mode: 'preview', ...events
+      catalogue:pageCatalogue(seed,published),siteSettings:sharedSettings(design.document,published['/']),library,canvasBase: req.portal ? '/api/website/assets' : '', noindex: true, mode: 'preview', ...events
     }));
   });
   router.use((_req, res) => res.sendStatus(404));

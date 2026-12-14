@@ -91,7 +91,7 @@ img[data-home-hero]{filter:brightness(.9)}
 .managed-menu-item{position:relative}
 .managed-menu-sub{display:none;position:absolute;top:100%;inset-inline-start:0;z-index:5;min-width:12rem;background:#f8f7fa;border:1px solid #c4c0d5;padding:.4rem;list-style:none}
 .managed-menu-item:is(:hover,:focus-within)>.managed-menu-sub{display:block}
-.managed-menu-sub a{display:block;padding:.45rem .6rem;color:#2d2d3d}
+.managed-menu-sub a{display:block;padding:.55rem .7rem;color:#2d2d3d;font:400 16px/1.4 instrument-sans,sans-serif;overflow-wrap:anywhere}
 .managed-mobile-sub summary{padding:.4rem .8rem}
 .managed-intro h1{font:400 clamp(2rem,5vw,3.8rem)/1.08 gloock,serif;margin:0 0 .7rem}
 .managed-byline{color:#574f68}
