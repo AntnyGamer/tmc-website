@@ -11,7 +11,7 @@ for (const folder of ['src/','editor/','public/','scripts/']) {
   }
 }
 for (const [key, page] of Object.entries(seed.pages)) {
-  const html=await readFile(new URL('../content/pages/'+page.key+'.html',import.meta.url),'utf8');
+  const html=await readFile(new URL('../content/pages/'+(page.key??'home')+'.html',import.meta.url),'utf8');
   assert.match(html,/<main\b/,key);
   assert.doesNotMatch(html,/<script\b|<iframe\b|<(?:wow-image|wow-video|interact-element)\b/,key);
 }

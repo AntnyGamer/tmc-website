@@ -49,6 +49,8 @@ export function updateNavigation($,catalogue,settings) {
 export function insertGenericPage($, page, variants) {
   const main=$('main').first();
   main.empty().addClass('site-flow managed-content');
+  $('header .menu__item--selected').removeClass('menu__item--selected');
+  $('header a[aria-current]').removeAttr('aria-current');
   const article=page.article;
   let content='<section class="site-user-section managed-intro"><h1 data-page-name>' + e(page.heading) + '</h1>';
   if(article){
@@ -58,6 +60,7 @@ export function insertGenericPage($, page, variants) {
     if(article.summary)content+='<p>'+e(article.summary)+'</p>';
     if(article.tags.length)content+='<ul class="managed-tags" aria-label="Article tags">'+article.tags.map(tag=>'<li>'+e(tag)+'</li>').join('')+'</ul>';
   }
+  if(page.id==='/faq')content+='<div data-site-slot="faq-page"></div>';
   main.append(content+'</section>');
 }
 

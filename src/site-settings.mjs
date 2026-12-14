@@ -33,7 +33,18 @@ const socialUrl=z.string().trim().max(1800).refine(value=>{
   return value.startsWith('https://')&&url?.protocol==='https:'&&!url.username&&!url.password&&address(value,'https://www.themoralcoalition.org');
 });
 const socialList=z.array(z.strictObject({label:title.refine(value=>!/[|\r\n]/.test(value)),href:socialUrl})).max(20).refine(links=>new Set(links.map(link=>URL.parse(link.href)?.href)).size===links.length,'Duplicate social URLs');
+const faqQuestion=z.strictObject({
+  title:z.string().trim().min(1).max(1000),
+  answer:z.string().trim().min(1).max(10000),
+  homePosition:z.number().int().positive().optional()
+});
+const faqCategories=z.array(z.strictObject({
+  id:z.string().regex(/^[a-z0-9-]{1,80}$/i),
+  label:title,
+  questions:z.array(faqQuestion).min(1,'Add a question to each FAQ category.').max(200)
+})).min(1).max(50).refine(groups=>new Set(groups.map(group=>group.id)).size===groups.length,'Duplicate FAQ category ID');
 export const siteSettingsSchema=z.strictObject({
+  faq:faqCategories.optional(),
   widgetCopy:widgetCopySchema.optional(),
   header:z.string().trim().max(240).optional(),
   footer:z.string().trim().max(240).optional(),
@@ -180,7 +191,15 @@ export function applySiteSettings($,settings={},variants={},options={}){
     }).join(';');
     return '#main_MF :is('+selector+'){'+rules+'}';
   }).join('');
-  return {enhanced:renderRegions($,settings,variants,options.path),css:
+  const enhanced=renderRegions($,settings,variants,options.path);
+  const footer=$('footer').first();
+  if(!footer.find('a[href="/faq"]').length){
+    const link=$('<a href="/faq" data-faq-link>').text(settings.widgetCopy?.faq?.footerLink?.trim() || widgetCopyDefaults.faq.footerLink);
+    if(options.path==='/faq')link.attr('aria-current','page');
+    if(settings.footerLayout)footer.find('[data-region-inner]').append($('<div data-region-item="start">').append(link));
+    else footer.find('a[href="/terms-conditions"]').closest('p').append(' | ', $('<span style="text-decoration:underline">').append(link));
+  }
+  return {enhanced,css:
     [...fonts].map(path=>fontFace(path,options.assetBase)).join('')+css+typography+
     (headings?'#main_MF :is(h1,h2,h3,h4,h5,h6){font-family:'+headings+'!important}':'')+
     (body?'#main_MF :is(p,li,button,.form-grid label){font-family:'+body+'!important}':'')+

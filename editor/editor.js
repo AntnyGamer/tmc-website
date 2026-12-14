@@ -1,4 +1,4 @@
-import {fontAlias,isFont,safeLink,blockMarkup,formDefaults,galleryDefaults,newsletterDefaults,maxTeamMembers,teamDefaults,teamMarkup,teamPageId,teamSlideSize,canvasCopyEntries,canvasCopyKey,textWidthWrapper,textWidthRules,layoutMarker,orderedSectionComponents,expandedTextAt,appendArticleBody,proseMarkup} from './components.js';
+import {fontAlias,isFont,safeLink,blockMarkup,faqDefaults,homepageQuestions,formDefaults,galleryDefaults,newsletterDefaults,maxTeamMembers,teamDefaults,teamMarkup,teamPageId,teamSlideSize,canvasCopyEntries,canvasCopyKey,textWidthWrapper,textWidthRules,layoutMarker,orderedSectionComponents,expandedTextAt,appendArticleBody,proseMarkup} from './components.js';
 
 const $ = id => document.getElementById(id);
 let composer,typing;
@@ -1498,8 +1498,12 @@ function bindCanvas() {
       startParagraphEdit(paragraph,event);return;
     }
     const faqButton=element.closest('[data-faq] button');
+    if(faqButton){showFaqControl(faqButton);return;}
+    if(element.closest('[data-faq],[data-faq-link]')){
+      openSiteDesign('faq',element.closest('.faq-question')?.querySelector('button')?.textContent);
+      return;
+    }
     const copy=mode==='replace'&&clickedCopy(event,element);
-    if(faqButton&&(faqButton.matches('[data-faq-category]')||!copy||faqButton.getAttribute('aria-expanded')==='false'))showFaqControl(faqButton);
     if(element.closest('dialog form[method=dialog] button')){element.closest('dialog')?.close();return;}
     const summary=element.closest('details > summary');
     if(summary&&!copy){summary.parentElement.open=!summary.parentElement.open;return;}
@@ -1508,7 +1512,6 @@ function bindCanvas() {
     if(copy&&!element.closest('[data-step],[data-slide-by]')&&!isLocked(copy.parent.closest('[data-component]'))){
       startCopyEdit(copy);return;
     }
-    if(faqButton)return;
     const popup=element.closest('[data-popup-open]');
     if(popup){popup.closest('[data-popup-block]')?.querySelector('dialog')?.showModal();return;}
     const eventLink=element.closest('a[href^="#"]');
@@ -3231,11 +3234,11 @@ let globalVersion=0,globalRevision=0;
 const globalFields=['header','footer','brand','surface','text','headings','body','radius','spacing','navigation','logo','headerDesktopPadding','headerMobilePadding'];
 
 const fonts=['gloock','instrument-sans','system-ui'];
-let readRegion={},readTypography,readWidgetCopy;
+let readRegion={},readTypography,readWidgetCopy,readFaq;
 const widgetCopyDefaults={
   contact:{heading:'Contact us',firstName:'First name',lastName:'Last name',email:'Email',inquiry:'Inquiry type',general:'General inquiry',volunteer:'Volunteering',partnership:'Partnership',other:'Other',message:'Write a message',submit:'Submit'},
   application:{legend:'Application details',email:'Email',firstName:'First name',lastName:'Last name',birthday:'Birthday',ageHint:'You must be at least 13 years old to apply.',countryCode:'Country code',chooseCountry:'Choose country code',searchCountries:'Search countries',phone:'Phone (Optional)',address:'Address (Optional)',newsletter:'I’d like to receive the TMC newsletter.',reason:'Why do you wish to become a member of The Moral Coalition?',reasonPlaceholder:'Add answer here',acceptIntro:'I accept the ',terms:'Terms & Conditions',acceptMiddle:' (including media use, for which I may withdraw consent) and acknowledge the ',privacy:'Privacy Policy',acceptEnd:'.',minor:' I confirm I have the parental or guardian permission described in the Terms.',privacyNote:'If approved, you’ll create your membership password in the TMC Portal. Your name and account number will appear on the portal’s public sign-in list.',previewNote:'Preview form. Use sample information. A confirmation email will not be sent.',submit:'Submit application',underageError:'Applicants must be at least 13.',phoneError:'Enter a valid phone number including the country code.',countryError:'Country codes could not load. Close and retry or enter a phone number starting with +.'},
-  faq:{region:'Common questions',categories:'Question categories',questionSuffix:' questions'},
+  faq:faqDefaults,
   galleries:{previous:'Previous photo',next:'Next photo',viewPrefix:'View ',footerIntro:'And many more to come! ',footerLink:'View upcoming and past events.',pressLabel:'Media/Press contact: '},
   videos:{playPrefix:'Play '},
   events:{close:'Close event details',view:'View event and share'},
@@ -3258,6 +3261,147 @@ function widgetCopyEditor(overrides={}){
     const changes={};for(const [key,input,original] of fields)if(input.value!==original)changes[key]=input.value;
     if(Object.keys(changes).length)copy[group]=changes;
   }return Object.keys(copy).length?copy:undefined;};
+}
+function faqEditor(groups, selectedTitle){
+  const root=$('global-faq');
+  const home=homepageQuestions(groups);
+  function unfeature(item){
+    const index=home.indexOf(item);
+    if(index>=0)home.splice(index,1);
+  }
+  let group=groups.find(group=>group.questions.some(item=>item.title===selectedTitle))??groups[0];
+  let current=group.questions.find(item=>item.title===selectedTitle)??group.questions[0];
+
+  function actions(...buttons){
+    const row=document.createElement('div');
+    row.className='inline';
+    row.append(...buttons);
+    root.append(row);
+  }
+  function moves(list,item,name,refresh){
+    const index=list.indexOf(item);
+    return [-1,1].map(step=>{
+      const next=index+step;
+      const move=button('Move '+name+(step<0?' up':' down'),()=>{
+        [list[index],list[next]]=[list[next],item];
+        refresh();
+      });
+      move.disabled=index<0||!list[next];
+      return move;
+    });
+  }
+  function render(focus='Category'){
+    root.replaceChildren();
+    const fields=new Map();
+    function field(label,value,options){
+      const input=control(root,label,value,options);
+      fields.set(label,input);
+      return input;
+    }
+    const categoryOptions=groups.map(({id,label})=>[label||'New category',id]);
+    const category=field('Category',group.id,{values:categoryOptions});
+    category.onchange=()=>{
+      group=groups[category.selectedIndex];
+      current=group.questions[0];
+      render();
+    };
+    const name=field('Category name',group.label,{length:100});
+    name.oninput=()=>{
+      group.label=name.value;
+      category.selectedOptions[0].textContent=name.value||'New category';
+      const destination=fields.get('Move to category');
+      if(destination)destination.selectedOptions[0].textContent=category.selectedOptions[0].textContent;
+    };
+    const add=button('Add category',()=>{
+      group={id:crypto.randomUUID(),label:'',questions:[]};
+      groups.push(group);
+      current=null;
+      render('Category name');
+    });
+    add.disabled=groups.length>=50;
+    const remove=button('Remove category',()=>{
+      if(group.questions.length&&!confirm('Remove this category and all its questions from both pages?'))return;
+      group.questions.forEach(unfeature);
+      groups.splice(groups.indexOf(group),1);
+      group=groups[0];
+      current=group.questions[0];
+      render();
+    });
+    remove.disabled=groups.length===1;
+    actions(...moves(groups,group,'category',()=>render()),add,remove);
+
+    const list=group.questions;
+    const select=field('Questions in this category',list.indexOf(current),{
+      values:list.map((item,i)=>[item.title||'New question',String(i)])
+    });
+    select.disabled=!list.length;
+    select.onchange=()=>{current=list[select.selectedIndex];render('Questions in this category');};
+    const create=button('Add question',()=>{
+      current={title:'',answer:''};
+      list.push(current);
+      render('Question');
+    });
+    create.disabled=list.length>=200;
+    const drop=button('Remove question',()=>{
+      if(current.title&&!confirm('Remove this question from both pages?'))return;
+      const index=list.indexOf(current);
+      unfeature(current);
+      list.splice(index,1);
+      current=list[index]??list.at(-1);
+      render('Questions in this category');
+    });
+    drop.disabled=!current;
+    actions(...moves(list,current,'question',()=>render('Questions in this category')),create,drop);
+    if(current){
+      const title=field('Question',current.title,{multiline:true,length:1000});
+      title.oninput=()=>{
+        current.title=title.value;
+        select.selectedOptions[0].textContent=current.title||'New question';
+        if(home.includes(current))order.options[home.indexOf(current)].textContent=select.selectedOptions[0].textContent;
+      };
+      const answer=field('Answer',current.answer,{multiline:true,length:10000});
+      answer.rows=6;
+      answer.oninput=()=>{current.answer=answer.value;};
+      const destination=field('Move to category',group.id,{values:categoryOptions});
+      destination.onchange=()=>{
+        list.splice(list.indexOf(current),1);
+        group=groups[destination.selectedIndex];
+        group.questions.push(current);
+        render('Move to category');
+      };
+      const featured=field('Show on homepage',home.includes(current),{type:'checkbox'});
+      featured.onchange=()=>{
+        if(featured.checked)home.push(current);
+        else unfeature(current);
+        render('Show on homepage');
+      };
+    }
+    const order=field('Homepage order',home.indexOf(current),{
+      values:home.map((item,i)=>[item.title||'New question',String(i)])
+    });
+    order.size=Math.min(6,Math.max(2,home.length));
+    order.disabled=!home.length;
+    order.selectedIndex=home.indexOf(current);
+    order.onchange=()=>{
+      current=home[order.selectedIndex];
+      group=groups.find(group=>group.questions.includes(current));
+      render('Homepage order');
+    };
+    actions(...moves(home,current,'homepage question',()=>render('Homepage order')));
+    if(focus)fields.get(focus)?.focus();
+  }
+  render(null);
+  return ()=>{
+    const positions=new Map(home.map((item,index)=>[item,index+1]));
+    for(const group of groups){
+      if(!group.label.trim()||!group.questions.length)throw Error('Give every FAQ category a name and at least one question.');
+      for(const item of group.questions){
+        if(!item.title.trim()||!item.answer.trim())throw Error('Complete the question and answer in '+group.label+'.');
+        item.homePosition=positions.get(item);
+      }
+    }
+    return groups;
+  };
 }
 function regionEditor(position,saved){
   const parent=$(position+'-layout');parent.replaceChildren();
@@ -3386,13 +3530,15 @@ function getGlobal(){
     const layout=readRegion[position]?.();
     if(layout)settings[position+'Layout']=layout;
   }
+  settings.faq=readFaq();
   const widgetCopy=readWidgetCopy?.();
   if(widgetCopy)settings.widgetCopy=widgetCopy;
   const typography=readTypography?.();
   if(typography)settings.typography=typography;
   return settings;
 }
-function setGlobal(settings){
+function setGlobal(settings,selectedTitle){
+  readFaq=faqEditor(settings.faq,selectedTitle);
   assetOptions($('global-logo'),'image',settings.logo,'Site default');
   for(const field of ['headings','body'])$('global-'+field).replaceChildren(
     option('Site default',''),...fonts.map(value=>option(value)),...userFonts());
@@ -3412,14 +3558,15 @@ async function saveGlobal(){
   globalVersion=result.version;
   $('global-status').textContent='Site settings draft saved.';
 }
-function openSiteDesign(section){
+function openSiteDesign(section,selectedTitle){
   return task(async()=>{
     const data=await request('site-settings');
-    globalVersion=data.version;globalRevision=data.revision;setGlobal(data.settings);
+    globalVersion=data.version;globalRevision=data.revision;setGlobal(data.settings,selectedTitle);
     $('global-status').textContent='';
     if(section)$('design-'+section).open=true;
     $('global-dialog').showModal();
-    if(section)$('global-'+section).focus();
+    if(section==='faq')$('global-faq').querySelector(selectedTitle?'textarea':'select').focus();
+    else if(section)$('global-'+section).focus();
   });
 }
 $('global-open').addEventListener('click',()=>openSiteDesign());

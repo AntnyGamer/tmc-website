@@ -100,6 +100,14 @@ export function appendArticleBody(document,paragraph='new-'+crypto.randomUUID())
   document.changes[id]={text:'',layerName:'Article body'};
   return paragraph;
 }
+export const faqDefaults={region:'Common questions',categories:'Question categories',questionSuffix:' questions',
+  homeButton:'View all frequently asked questions',footerLink:'FAQ'};
+
+export function homepageQuestions(groups){
+  return groups.flatMap(group=>group.questions).filter(item=>item.homePosition)
+    .sort((a,b)=>a.homePosition-b.homePosition);
+}
+
 export const galleryDefaults={mode:'grid',viewer:'link',gap:12,ratio:'4 / 3',interval:0,
   previousLabel:'Previous slide',nextLabel:'Next slide',pauseLabel:'Pause slideshow',playLabel:'Play slideshow',
   galleryLabel:'Photo gallery',carouselLabel:'Photo carousel',photoLabel:'Open photo'};
@@ -273,6 +281,7 @@ export function canvasCopyEntries(root, adapter, original = null, overrides = nu
   function walk(node,path){
     const name=tag(node);
     if(!name||attr(node,'data-editor-only')!==undefined||['script','style','noscript','svg','template','iframe'].includes(name))return;
+    if(attr(node,'data-faq')!==undefined||attr(node,'data-faq-link')!==undefined)return;
     const component=attr(node,layoutMarker)===undefined?attr(node,'data-component'):undefined,id=attr(node,'id');
     if(component)path='component:'+component;
     else if(id)path='id:'+id;

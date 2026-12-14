@@ -9,7 +9,7 @@ import { commitPage,descriptor,livePage,newPageId,pageCatalogue,pageRecord,pageS
 import {socialLinks} from './socials.mjs';
 import { siteSettingsId,siteSettingsSchema,validateSiteAssets } from './site-settings.mjs';
 import { uploadLimit } from './media-library.mjs';
-import { buildPage, importPreview, media, seed } from './render.mjs';
+import { buildPage, sharedSettings, importPreview, media, seed } from './render.mjs';
 import {teamPageId,appendArticleBody} from '../editor/components.js';
 import {publicMetadata} from './public-discovery.mjs';
 
@@ -312,7 +312,9 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
   });
   router.get('/site-settings',(_req,res)=>{
     const draft=store.draft(siteSettingsId);
-    res.json({version:draft.version,revision:store.published().id,settings:{...draft.document,socials:socialLinks(draft.document?.socials)}});
+    const {id,documents}=store.published();
+    const settings=sharedSettings(draft.document,documents['/']);
+    res.json({version:draft.version,revision:id,settings:{...settings,socials:socialLinks(settings.socials)}});
   });
   router.post('/site-settings',(req,res)=>{
     if(Object.hasOwn(req.body??{},'settings')){
@@ -350,7 +352,9 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
     const page=findPage('/');
     try{
       const teamDocument=store.draft(teamPageId).document;
-      res.json(importPreview(page,source,component,{library,teamMembers:teamDocument?.teamMembers,teamLabels:teamDocument?.teamLabels,canvasBase:req.portal?'/api/website/assets':'',mode:'preview',
+      const siteSettings=sharedSettings(store.draft(siteSettingsId).document,store.published().documents['/']);
+      res.json(importPreview(page,source,component,{library,siteSettings,teamMembers:teamDocument?.teamMembers,
+        teamLabels:teamDocument?.teamLabels,canvasBase:req.portal?'/api/website/assets':'',mode:'preview',
         ...(source==='events'?pageEvents(await getEvents()):{})}));
     }catch(error){throw bad(error.message);}
   });
@@ -365,7 +369,7 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
     res.type('html').send(buildPage(page, {
       document, canvas: true, interactive: req.query.interactive === 'true',
       teamMembers:teamDocument?.teamMembers,teamLabels:teamDocument?.teamLabels,
-      catalogue:pageCatalogue(seed,published),siteSettings:store.draft(siteSettingsId).document??published[siteSettingsId],library,canvasBase: req.portal ? '/api/website/assets' : '', noindex: true, mode: 'preview', ...events
+      catalogue:pageCatalogue(seed,published),siteSettings:sharedSettings(store.draft(siteSettingsId).document,published['/']),library,canvasBase: req.portal ? '/api/website/assets' : '', noindex: true, mode: 'preview', ...events
     }));
   });
   router.use((_req, res) => res.sendStatus(404));

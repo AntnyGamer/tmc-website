@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { load } from 'cheerio';
 import { address, escape as e, homeHero, json, picture, pictureAttributes, siteIcon } from './html.mjs';
-import { eventCards, renderSlot, widgetCopyDefaults } from './widgets.mjs';
+import { defaultFaq, eventCards, renderSlot, widgetCopyDefaults } from './widgets.mjs';
 import { structuredData } from './seo.mjs';
 import { applySiteSettings } from './site-settings.mjs';
 import { analyticsPath } from './analytics.mjs';
@@ -16,6 +16,10 @@ import { insertGenericPage,updateArticle,updateBlog,updateNavigation } from './s
 const root = new URL('../content/', import.meta.url);
 const read = path => readFileSync(new URL(path, root), 'utf8');
 export const seed = JSON.parse(read('site.json'));
+export function sharedSettings(settings, home) {
+  if(settings?.faq)return settings;
+  return {...settings,faq:defaultFaq(seed.cms.TmcFaqQuestions,home?.canvasCopy)};
+}
 export const media = JSON.parse(read('media.json'));
 const imagePresentation = JSON.parse(read('image-presentation.json'));
 const interactionPresentation = JSON.parse(read('interaction-presentation.json'));
@@ -24,7 +28,7 @@ const spotlightVideoPosters = new Set([
   '341bf8_2f519b1160b4471da405962d46d844b8',
   '341bf8_b03f3da1a4c7427896d461c2cc259612'
 ]);
-const sources = new Map(Object.values(seed.pages).map(page => [page.key, read('pages/' + (page.key??'home') + '.html')]));
+const sources = new Map(Object.values(seed.pages).filter(page=>page.key).map(page => [page.key, read('pages/' + page.key + '.html')]));
 export const layoutKeys=new Map(Object.entries(JSON.parse(read('style-aliases.json'))));
 export const assetVersions=new Map();
 for(const key of new Set([...sources.keys()].map(key=>layoutKeys.get(key??'home')??key??'home'))){
@@ -298,7 +302,7 @@ export function buildPage(page, options = {}) {
   $('footer').remove();
   $('main').first().after(sharedFooter);
   if(options.eventDetail)$('main').first().html(options.eventDetail);
-  if(page.custom&&!page.key)insertGenericPage($,page,variants);
+  if(!page.key)insertGenericPage($,page,variants);
   updateArticle($,page,variants);
   $('a[href="/home"]').attr('href', '/');
   $('img[data-hook="post-metadata-avatar"]:not([src])').attr({ src: siteIcon, 'data-size-hint': '40px' });
@@ -405,7 +409,10 @@ export function buildPage(page, options = {}) {
     metadata['og:type']='article';
   }
   const footerSocialUrls=$('footer nav[aria-label="Social Bar"] a[href],footer nav[aria-label="Social links"] a[href]').map((_,node)=>$(node).attr('href')).get();
-  const schema=structuredData(page,{...options,footerSocialUrls,articleHeadline:$('main h1').first().text().trim()});
+  const questions=page.id==='/faq'&&!options.canvas ? $('[data-site-slot="faq-page"] .faq-question').map((_,node)=>({
+    '@type':'Question',name:$(node).find('button').text(),acceptedAnswer:{'@type':'Answer',text:$(node).find('.faq-answer').text()}
+  })).get() : [];
+  const schema=structuredData(page,{...options,questions,footerSocialUrls,articleHeadline:$('main h1').first().text().trim()});
   if(page.article){
     const article=schema.find(block=>['Article','BlogPosting','NewsArticle'].includes(block['@type']));
     metadata['article:author']=page.article.author;

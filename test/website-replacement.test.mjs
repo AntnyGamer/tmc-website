@@ -37,6 +37,29 @@ async function start(t,options={}){
   })};
 }
 
+test('shared FAQ edits publish together and restore the prior answers and structured data',async t=>{
+  const {get,manage}=await start(t);
+  const page=async path=>load(await (await get(path)).text());
+  const schema=dom=>dom('script[type="application/ld+json"]').toArray()
+    .map(node=>JSON.parse(dom(node).text())).filter(block=>block['@type']==='FAQPage');
+  const {version,revision,settings}=await (await manage('site-settings')).json();
+  const featured=settings.faq.flatMap(group=>group.questions).find(item=>item.homePosition===1);
+  const original=featured.answer;
+  featured.answer='Shared answer with <markup> & a closing </script> tag.';
+  const saved=await (await manage('site-settings',{version,settings})).json();
+  assert.ok((await page('/'))('main').text().includes(original));
+  assert.ok((await page('/_manage/canvas?path=/faq'))('main').text().includes(featured.answer));
+  const published=await (await manage('site-settings',{version:saved.version,revision})).json();
+  const home=await page('/'),faq=await page('/faq');
+  for(const dom of [home,faq])assert.ok(dom('main').text().includes(featured.answer));
+  assert.equal(schema(home).length,0);
+  const answers=dom=>schema(dom).flatMap(block=>block.mainEntity.map(item=>item.acceptedAnswer.text));
+  assert.ok(answers(faq).includes(featured.answer));
+  assert.ok((await manage('restore',{version:published.id,revision})).ok);
+  assert.ok(answers(await page('/faq')).includes(original));
+  assert.ok((await page('/'))('main').text().includes(original));
+});
+
 test('scheduled articles survive a reopen, publish only their saved version, and cancel on edits',async t=>{
   const directory=await mkdtemp(join(tmpdir(),'tmc-article-schedule-'));
   let first,reopened;

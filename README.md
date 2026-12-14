@@ -12,6 +12,8 @@ Open http://127.0.0.1:4173/ and http://127.0.0.1:4173/_manage/. The editor is av
 
 Run npm run check -- --media and npm test. The CI workflow checks the portable templates and runs the server tests without requiring the asset bundle.
 
+Manage questions under **Site design → Frequently asked questions** or click an expanded answer in the editor. Categories set the order on `/faq`. Use **Show on homepage** and **Homepage order** to arrange the shorter list independently. **Save and preview** lets you check both pages before **Publish site settings** updates them together. The homepage button and footer link are under **Built-in widget wording → FAQ labels**.
+
 ## Importing and delivering media
 
 Restore the local public-assets archive beside the repository and run npm run assets to verify original media hashes and generate responsive image variants. Production releases use a staged local media bundle. No external source downloads are required.

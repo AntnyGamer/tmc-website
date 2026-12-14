@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import {load} from 'cheerio';
 import compression from 'compression';
-import { buildPage,media,seed,variantsAtStart,assetVersions,layoutKeys } from './src/render.mjs';
+import { buildPage,sharedSettings,media,seed,variantsAtStart,assetVersions,layoutKeys } from './src/render.mjs';
 import { mediaLibrary,ownerFile,referencedUploads } from './src/media-library.mjs';
 import { contentStore } from './src/store.mjs';
 import { ensureNewsletterPage } from './src/newsletter-page.mjs';
@@ -55,6 +55,8 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     const id=store.publicationId();
     if(publication?.id!==id){
       const current=store.published();
+      const {documents}=current;
+      documents[siteSettingsId]=sharedSettings(documents[siteSettingsId],documents['/']);
       publication={...current,catalogue:pageCatalogue(seed,current.documents)};
     }
     return publication;

@@ -45,6 +45,7 @@ export function structuredData(page,options={}) {
     const block=eventStructuredData(event);
     if(block)blocks.push(block);
   }
+  if(options.questions?.length)blocks.push({'@context':context,'@type':'FAQPage',url:page.canonical,mainEntity:options.questions});
   if(!page.article&&!blocks.length&&page.indexable)blocks.push({'@context':context,'@type':'WebPage','@id':page.canonical+'#webpage',url:page.canonical,name:options.articleHeadline||page.heading,publisher:organization});
   if(page.article||page.path?.startsWith('/blog/category/')){
     const blog=options.catalogue?.paths.get('/blog');
