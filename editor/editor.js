@@ -3228,7 +3228,7 @@ $('crop-apply').onclick=()=>task(async()=>{
   }catch(error){$('crop-status').textContent=error.message;}
 });
 let globalVersion=0,globalRevision=0;
-const globalFields=['header','footer','brand','surface','text','headings','body','radius','spacing','navigation','logo'];
+const globalFields=['header','footer','brand','surface','text','headings','body','radius','spacing','navigation','logo','headerDesktopPadding','headerMobilePadding'];
 
 const fonts=['gloock','instrument-sans','system-ui'];
 let readRegion={},readTypography,readWidgetCopy;
@@ -3359,6 +3359,7 @@ function getGlobal(){
   const settings={};
   for(const name of globalFields){
     const input=$('global-'+name);
+    if(!input.checkValidity())throw Error('Check the site appearance settings.');
     if(!input.value.trim())continue;
     if(name==='navigation'){
       const navigation=[];

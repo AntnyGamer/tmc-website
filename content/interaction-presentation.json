@@ -46,6 +46,15 @@
       "direction": "bottom"
     },
     {
+      "selector": ".comp-mu4d4gt6",
+      "trigger": "viewEnter",
+      "threshold": 0.15,
+      "delay": 100,
+      "duration": 1200,
+      "type": "FloatIn",
+      "direction": "bottom"
+    },
+    {
       "selector": ".comp-mu4d4iia",
       "trigger": "viewEnter",
       "threshold": 0.15,
