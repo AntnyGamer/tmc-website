@@ -155,7 +155,10 @@ export function applySiteSettings($,settings={},variants={},options={}){
     if(settings[input])roots.push(variable+':'+settings[input]+'!important');
   }
   if(settings.spacing!==undefined)roots.push('--managed-spacing:'+settings.spacing+'px');
-  if(settings.headerDesktopPadding!==undefined)roots.push('--managed-header-desktop-padding:'+settings.headerDesktopPadding+'px');
+  if(settings.headerDesktopPadding!==undefined){
+    roots.push('--managed-header-desktop-padding:'+settings.headerDesktopPadding+'px');
+    $('#main_MF header').first().attr('data-managed-header-desktop-padding','');
+  }
   if(settings.headerMobilePadding!==undefined){
     roots.push('--managed-header-mobile-padding:'+settings.headerMobilePadding+'px');
     $('#main_MF header').first().attr('data-managed-header-mobile-padding','');

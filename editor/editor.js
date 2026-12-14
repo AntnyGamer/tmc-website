@@ -3359,8 +3359,8 @@ function getGlobal(){
   const settings={};
   for(const name of globalFields){
     const input=$('global-'+name);
-    if(!input.value.trim())continue;
     if(!input.checkValidity())throw Error('Check the site appearance settings.');
+    if(!input.value.trim())continue;
     if(name==='navigation'){
       const navigation=[];
       for(const line of input.value.split('\n')){
