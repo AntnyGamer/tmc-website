@@ -433,7 +433,7 @@ export function buildPage(page, options = {}) {
   const schema=structuredData(page,{...options,questions,footerSocialUrls,articleHeadline:$('main h1').first().text().trim()});
   // Authored video metadata must describe an actual video, not a removed player or a related-post card.
   if(schema.some(block=>block['@type']==='VideoObject')){
-    const sources=new Set($('main video:not([data-hook="cover-media-first-frame"])[src],main video:not([data-hook="cover-media-first-frame"]) source[src]')
+    const sources=new Set($('main video:not([data-hook="cover-media-first-frame"])[src],main video:not([data-hook="cover-media-first-frame"]):not([src]) source[src]')
       .map((_,node)=>URL.parse($(node).attr('src'),page.canonical)?.href).get());
     for(let index=schema.length-1;index>=0;index--){
       const block=schema[index];
