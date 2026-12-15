@@ -11,6 +11,7 @@ import {createWebsite} from '../server.mjs';
 import {contentStore} from '../src/store.mjs';
 import {commitScheduledArticle} from '../src/editor-routes.mjs';
 import {emptyDocument} from '../src/document.mjs';
+import {updateBlog} from '../src/site-content.mjs';
 import {checkExternal} from '../src/link-checker.mjs';
 import {publicEvents} from '../src/events.mjs';
 
@@ -88,6 +89,22 @@ test('shared navigation, media and donation changes stay in draft until site set
     assert.ok(dom('a[href="https://www.youtube.com/watch?v=abcdefghijk"]').text().includes('Shared video'));
   }
   assert.ok((await page('/event-galleries'))('img[alt="Updated event photo"]').length);
+});
+
+test('a replacement image overrides a video-based blog card cover',()=>{
+  const path='/blog/post/example';
+  const $=load('<main><div class="repeater"><ul class="repeater-items-container"><li>'+
+    '<div class="cover-media"><video></video></div><h2>Original title</h2>'+
+    '<div class="collapsible-text"><p>Original summary</p></div><a href="'+path+'">Read more</a>'+
+    '</li></ul></div></main>');
+  const post={id:path,path,heading:'Updated title',managed:true,visibility:'public',defaultHeading:'Original title',
+    originalArticle:{cover:'',summary:'Original summary'},
+    article:{date:'2026-12-12',cover:'/media/replacement.jpg',summary:'Updated summary',categories:[]}};
+  updateBlog($,{id:'/blog'},{byId:new Map([[path,post]])},{},'',false);
+  const card=$('main li').first();
+  assert.equal(card.find('[data-hook="cover-media-image"]').attr('src'),post.article.cover);
+  assert.equal(card.find('[data-hook="cover-media-link"]').attr('href'),path);
+  assert.equal(card.find('video').length,0);
 });
 
 test('scheduled articles survive a reopen, publish only their saved version, and cancel on edits',async t=>{

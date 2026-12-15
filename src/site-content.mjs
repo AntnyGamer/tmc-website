@@ -100,9 +100,16 @@ export function updateBlog($,page,catalogue,variants,template,canvas){
     if(!visiblePaths.has(path))card.remove();
   }
   function updateCover(card,post){
-    const cover=card.find('[data-hook="cover-media-link"]');
+    let cover=card.find('[data-hook="cover-media-link"]');
+    if(!cover.length&&post.article.cover){
+      const container=card.find('.cover-media').first();
+      if(!container.length)return;
+      cover=$('<a class="_link_l9oct_29" data-hook="cover-media-link" target="_self">').attr('href',post.path);
+      cover.append($('<div class="cover-media-overlay _userOverlay_l9oct_76" data-hook="cover-media-overlay" aria-hidden="true">'));
+      container.empty().append(cover);
+    }
     if(!cover.length)return;
-    const imageClass=cover.find('img').attr('class');
+    const imageClass=cover.find('img').attr('class')??'cover-media-image _media_l9oct_19';
     cover.find('img').remove();
     if(post.article.cover){
       const image=$(picture(post.article.cover,post.heading,variants,{sizes:'(max-width: 720px) 90vw, 50vw'}));
