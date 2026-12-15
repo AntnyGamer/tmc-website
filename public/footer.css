@@ -6,12 +6,13 @@
   font:400 15px/1.5 instrument-sans,Arial,sans-serif;color-scheme:light;
 }
 .tmc-footer-inner{box-sizing:border-box;max-width:1360px;margin:auto;padding:clamp(24px,3vw,40px) clamp(20px,4vw,56px) 18px}
-.tmc-footer-columns{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.75fr) minmax(0,1.15fr) minmax(0,1.4fr);gap:clamp(20px,3vw,44px);align-items:start}
+.tmc-footer-columns{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.15fr) minmax(0,1.15fr) minmax(0,1.4fr);gap:clamp(20px,3vw,44px);align-items:start}
 .tmc-footer-columns>*{min-width:0}
 #main_MF [data-tmc-footer] :is(h2,p){margin:0;color:inherit}
 #main_MF [data-tmc-footer] h2{font:600 18px/1.4 instrument-sans,Arial,sans-serif;margin-block-end:12px}
 #main_MF [data-tmc-footer] a{color:inherit;text-decoration:none;overflow-wrap:anywhere}
-#main_MF [data-tmc-footer] a:hover{text-decoration:underline;text-underline-offset:3px}
+#main_MF [data-tmc-footer] :is(.tmc-footer-column,.tmc-footer-policies) a{text-decoration:underline;text-underline-offset:3px}
+#main_MF [data-tmc-footer] a:hover{color:var(--wst-accent-1-color,#5e4d8b)}
 .tmc-footer-logo{display:inline-block;max-width:100%}
 .tmc-footer-logo img{display:block;width:190px;max-width:100%;height:auto;object-fit:contain}
 #main_MF [data-tmc-footer] [data-footer-tagline]{margin:12px 0 14px;font:inherit;max-width:28ch}
@@ -21,6 +22,7 @@
 .tmc-footer-brand nav a:hover{background:var(--wst-shade-1-color,#edebf5)}
 .tmc-footer-brand nav svg{display:block;width:24px;height:24px}
 .tmc-footer-column nav,.tmc-footer-contact{display:grid;gap:5px;justify-items:start}
+.tmc-footer-column nav[aria-label="Footer navigation"]{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px}
 #main_MF [data-tmc-footer] .tmc-footer-newsletter>p{margin-bottom:12px}
 #main_MF [data-tmc-footer] [data-newsletter-form]{display:grid;gap:8px;max-width:none;min-width:0}
 #main_MF [data-tmc-footer] [data-newsletter-form]>label:not(.managed-check):not([hidden]){display:grid;gap:5px;font-size:14px}
@@ -29,7 +31,6 @@
 #main_MF [data-tmc-footer] .managed-check{display:flex;align-items:flex-start;justify-content:flex-start;gap:8px;font-size:13px;line-height:1.5}
 #main_MF [data-tmc-footer] input[type=checkbox]{flex:none;width:17px;height:17px;margin:2px 0 0;accent-color:var(--wst-accent-1-color,#5e4d8b)}
 #main_MF [data-tmc-footer] form p{font-size:13px;line-height:1.5}
-#main_MF [data-tmc-footer] .tmc-footer-policies a{text-decoration:underline;text-underline-offset:3px}
 #main_MF [data-tmc-footer] form button[type=submit]{width:100%;min-height:44px;padding:9px 16px;background:var(--wst-accent-1-color,#5e4d8b);color:white;border:0;border-radius:6px;cursor:pointer;font:600 15px/1.4 instrument-sans,Arial,sans-serif}
 #main_MF [data-tmc-footer] form button:not(:disabled):hover{background:var(--wst-base-2-color,#2d2d3d)}
 #main_MF [data-tmc-footer] form button:disabled{opacity:.6;cursor:not-allowed}
