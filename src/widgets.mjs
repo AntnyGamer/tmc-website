@@ -4,7 +4,7 @@ import { load } from 'cheerio';
 import { address, escape as e, picture } from './html.mjs';
 import { applicationTermsVersion } from './forms.mjs';
 import {eventDateRange,eventPhoto} from './events.mjs';
-import {canvasCopyKey, youtubeId, faqDefaults, homepageQuestions, stepButton, teamMarkup, teamPortraitSizes} from '../editor/components.js';
+import {canvasCopyKey, youtubeId, faqDefaults, footerDefaults, homepageQuestions, stepButton, teamMarkup, teamPortraitSizes} from '../editor/components.js';
 
 const partial = name => readFileSync(new URL('../content/partials/' + name + '.html', import.meta.url), 'utf8');
 const upcomingLayout = partial('events-upcoming');
@@ -242,6 +242,7 @@ export const widgetCopyDefaults = {
   contact: {heading:'Contact us',firstName:'First name',lastName:'Last name',email:'Email',inquiry:'Inquiry type',general:'General inquiry',volunteer:'Volunteering',partnership:'Partnership',other:'Other',message:'Write a message',submit:'Submit'},
   application: {legend:'Application details',email:'Email',firstName:'First name',lastName:'Last name',birthday:'Birthday',ageHint:'You must be at least 13 years old to apply.',countryCode:'Country code',chooseCountry:'Choose country code',searchCountries:'Search countries',phone:'Phone (Optional)',address:'Address (Optional)',newsletter:'I’d like to receive the TMC newsletter.',reason:'Why do you wish to become a member of The Moral Coalition?',reasonPlaceholder:'Add answer here',acceptIntro:'I accept the ',terms:'Terms & Conditions',acceptMiddle:' (including media use, for which I may withdraw consent) and acknowledge the ',privacy:'Privacy Policy',acceptEnd:'.',minor:' I confirm I have the parental or guardian permission described in the Terms.',privacyNote:'If approved, you’ll create your membership password in the TMC Portal. Sign in with your registered name and password. If another account has the same name, you may need your account number.',previewNote:'Preview form. Use sample information. A confirmation email will not be sent.',submit:'Submit application',underageError:'Applicants must be at least 13.',phoneError:'Enter a valid phone number including the country code.',countryError:'Country codes could not load. Close and retry or enter a phone number starting with +.'},
   faq:faqDefaults,
+  footer:footerDefaults,
   galleries:{previous:'Previous photo',next:'Next photo',viewPrefix:'View ',footerIntro:'And many more to come! ',footerLink:'View upcoming and past events.',pressLabel:'Media/Press contact: '},
   videos:{playPrefix:'Play '},
   events:{close:'Close event details',view:'View event and share'},

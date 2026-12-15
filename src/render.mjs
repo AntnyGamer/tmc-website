@@ -366,7 +366,8 @@ export function buildPage(page, options = {}) {
     menu.html('<summary class="tmc-menu-toggle" aria-label="Menu"><span aria-hidden="true"></span></summary>' + $.html(links));
   });
   const {css:customDesign,enhanced:globalLayout}=applySiteSettings($,options.siteSettings,variants,{
-    path:page.path,assetBase:options.canvas?options.canvasBase||'/_manage/assets':''
+    path:page.path,contactKey:options.contactKey,preview:options.mode!=='production'||options.canvas,
+    assetBase:options.canvas?options.canvasBase||'/_manage/assets':''
   });
   updateBlog($,page,options.catalogue,variants,blogCard,options.canvas);
   if(page.article&&page.indexable&&document.seo.indexable!==false){
@@ -527,12 +528,13 @@ export function buildPage(page, options = {}) {
   const preload=heroHints?'<link rel="preload" as="image" fetchpriority="high"'+
     (srcset?' imagesrcset="'+e(srcset)+'" imagesizes="'+e(hero.attr('sizes'))+'"':' href="'+homeHero+'"')+'>'+
     '<link rel="preload" as="font" type="font/woff2" href="/fonts/gloock.woff2" crossorigin>':'';
+  const enhanced=imports.enhanced||effects||$('footer [data-newsletter-form]').length||options.canvas;
   const script = options.canvas && !options.interactive ? '' :
     ($('form[data-application]').length && !options.canvas ? '<script src="/apply/phone.js" defer></script>' : '') +
     '<script src="' + versioned('/site.js',canvasBase) + '" defer></script>' +
-    (imports.enhanced||effects||options.canvas?'<script src="'+versioned('/blocks.js',canvasBase)+'" defer></script>':'');
+    (enhanced?'<script src="'+versioned('/blocks.js',canvasBase)+'" defer></script>':'');
   const style=styles||customDesign||imports.css?'<style>'+imports.css+'\n'+styles+'\n'+customDesign+'</style>':'';
-  const blockStyles=imports.enhanced||effects||globalLayout||options.canvas?'<link rel="stylesheet" href="'+versioned('/blocks.css',canvasBase)+'">':'';
+  const blockStyles=enhanced||globalLayout?'<link rel="stylesheet" href="'+versioned('/blocks.css',canvasBase)+'">':'';
   const frameFix = '<div id="SITE_CONTAINER">'  + $('#main_MF').prop('outerHTML') + '</div>';
   const head = Object.entries(metadata).map(([name, value]) =>
     '<meta ' + (/^(og|article):/.test(name) ? 'property' : 'name') + '="' + e(name) + '" content="' + e(value) + '">').join('');

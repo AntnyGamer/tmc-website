@@ -1,4 +1,4 @@
-import {homepageQuestions,safeLink} from './components.js';
+import {footerDefaults,homepageQuestions,safeLink} from './components.js';
 
 const indexOf=(node,selector)=>[...node.parentElement.querySelectorAll(':scope > '+selector)].indexOf(node);
 function move(items,from,to){
@@ -387,9 +387,29 @@ export function createCanvasTools({
     const link=node.closest('a'),block=node.closest('[data-region-index]');
     const getBlock=settings=>settings[position+'Layout'].blocks[Number(block.dataset.regionIndex)];
     const summary=node.closest('details > summary');
-    if(summary){
+    const footerCopy=node.closest('[data-footer-copy]');
+    const newsletter=node.closest('[data-footer-newsletter]');
+    if(footerCopy){
+      inline(footerCopy,'Footer text',600,(settings,text)=>{
+        ((settings.widgetCopy??={}).footer??={})[footerCopy.dataset.footerCopy]=text;
+      });
+    }else if(newsletter){
+      sharedPanel(newsletter,'Newsletter form',(root,settings)=>{
+        const copy={...footerDefaults,...settings.widgetCopy?.footer};
+        const keys=['emailLabel','emailPlaceholder','consent','privacyLabel','subscribe'];
+        const fields=keys.map(key=>[key,control(root,key.replace(/([A-Z])/g,' $1').replace(/^./,char=>char.toUpperCase()),copy[key],{length:600,required:key!=='emailPlaceholder'})]);
+        return ()=>{
+          const overrides=((settings.widgetCopy??={}).footer??={});
+          for(const [key,input] of fields){
+            const value=input.value.trim();
+            if(key!=='emailPlaceholder'&&!value)throw Error('Complete the newsletter labels.');
+            overrides[key]=value;
+          }
+        };
+      });
+    }else if(summary){
       summary.parentElement.open=!summary.parentElement.open;
-    }else if(node.closest('nav[aria-label="Social Bar"],nav[aria-label="Social links"]')&&link){
+    }else if(node.closest('nav[aria-label="Social Bar"],nav[aria-label="Social links"],[data-footer-social]')&&link){
       sharedPanel(link,'Social link',(root,settings)=>{
         const social=settings.socials.find(item=>item.href===link.getAttribute('href'));
         if(!social)throw Error('This social link was changed. Reopen Site design.');
@@ -428,10 +448,10 @@ export function createCanvasTools({
         const read=linkFields(root,data);
         return ()=>{read();item.text=data.label;item.href=data.href;};
       });
-    }else if(link?.matches('[id$="mu4obubs"],[id$="mx8czv1rb5ed"]')){
-      const key=link.id.endsWith('mu4obubs')?'donation':'join';
+    }else if(link?.matches('[id$="mu4obubs"],[id$="mx8czv1rb5ed"],[data-footer-action]')){
+      const key=link.dataset.footerAction??(link.id.endsWith('mu4obubs')?'donation':'join');
       sharedPanel(link,key==='join'?'Join button':'Donation button',(root,settings)=>{
-        const item=settings[key]??={label:link.querySelector('.label').textContent,href:link.getAttribute('href')};
+        const item=settings[key]??={label:link.querySelector('.label')?.textContent??link.textContent,href:link.getAttribute('href')};
         return linkFields(root,item);
       });
     }else if(node.closest('p')&&(block||node.closest('[id$="mu4obuao"],[id$="mu4d6v7e"]'))){
@@ -567,7 +587,7 @@ export function createCanvasTools({
     button('Remove',()=>edit(()=>block.images.splice(items.indexOf(item),1))));
   }
 
-  const target=node=>node.closest('[data-faq-category],.faq-question button,.faq-answer,.faq-more,[data-article-id] :is(h2,p,img),[data-team-member] img,.video-tile,.album-photoButton,[data-gallery-block] img,header a,footer a,header p,footer p');
+  const target=node=>node.closest('[data-faq-category],.faq-question button,.faq-answer,.faq-more,[data-article-id] :is(h2,p,img),[data-team-member] img,.video-tile,.album-photoButton,[data-gallery-block] img,header a,footer a,header p,footer p,footer [data-footer-copy],footer [data-footer-newsletter]');
   function click(node,event){
     const card=node.closest('[data-article-id]');
     const portrait=node.closest('.team-portrait');

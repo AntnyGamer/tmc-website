@@ -128,6 +128,14 @@ export const newsletterDefaults={title:'The Moral Coalition newsletter',formLabe
   privacyLabel:'Privacy Policy',privacyHref:'/privacy-policy',button:'Subscribe',unavailable:'Newsletter signup is temporarily unavailable.',
   progressText:formDefaults.progressText,securityError:formDefaults.securityError,challengePrompt:formDefaults.challengePrompt,
   errorText:'',successText:''};
+export const footerNewsletterId='tmc-footer-newsletter';
+export const footerDefaults={
+  explore:'Explore',involvement:'Get Involved',newsletterHeading:'Stay Informed',
+  newsletterDescription:'Get updates on our latest articles, events and initiatives.',
+  emailLabel:newsletterDefaults.emailLabel,emailPlaceholder:'Enter your email address',
+  consent:newsletterDefaults.consent,privacyLabel:newsletterDefaults.privacyLabel,
+  subscribe:newsletterDefaults.button,contactLabel:'Contact form',termsLabel:'Terms & Conditions'
+};
 const validLink=value=>typeof value==='string'&&!/[\s\\]/.test(value)&&!value.startsWith('//')&&
   ['https:','mailto:','tel:'].includes(URL.parse(value,'https://www.themoralcoalition.org')?.protocol)?value:null;
 
