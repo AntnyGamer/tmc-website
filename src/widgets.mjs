@@ -42,7 +42,7 @@ function faqAnswer(text, settings, portal) {
     '10 Moral Points': '/10-moral-points',
     'Events page': '/events',
     'General Contact form': '/events#contact',
-    'GoFundMe page': settings?.donation?.href || 'https://www.gofundme.com/f/support-the-moral-coalitions-mission',
+    'GoFundMe page': /^https:\/\/(?:www\.)?gofundme\.com\//i.test(settings?.donation?.href || '') ? settings.donation.href : 'https://www.gofundme.com/f/support-the-moral-coalitions-mission',
     '$MoralCoalition': 'https://cash.app/$MoralCoalition',
     '@MoralCoalition': 'https://x.com/MoralCoalition',
     'newsletter': '/newsletter-signup',

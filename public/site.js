@@ -206,6 +206,8 @@ function initializeFaqSearch(faq, categories, controls, category, open) {
     const count = document.createElement('span');
     count.className = 'faq-category-count';
     count.textContent = String(rows.length);
+    count.setAttribute('aria-hidden', 'true');
+    button.setAttribute('aria-label', button.textContent + ', ' + rows.length + (rows.length === 1 ? ' question' : ' questions'));
     button.append(count);
     return {button, panel, heading, rows};
   });
@@ -415,16 +417,27 @@ function initializeFaq() {
     requestAnimationFrame(() => row.scrollIntoView({block:'start'}));
   }
   if (search) {
+    if (navigator.clipboard?.writeText) {
+      for (const link of faq.querySelectorAll('.faq-question-link')) {
+        link.textContent = 'Copy question link';
+        link.setAttribute('aria-live', 'polite');
+      }
+    }
     window.addEventListener('hashchange', revealLinkedQuestion);
     revealLinkedQuestion();
   }
   faq.addEventListener('click', event => {
     const link = event.target.closest('.faq-question-link');
-    if (link && navigator.clipboard?.writeText && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+    if (link && link.textContent !== 'Link to this question' && navigator.clipboard?.writeText && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
       event.preventDefault();
-      navigator.clipboard.writeText(link.href).then(() => {
+      const url = new URL(document.querySelector('link[rel="canonical"]')?.href || location.href);
+      url.hash = link.hash;
+      navigator.clipboard.writeText(url.href).then(() => {
         link.textContent = 'Link copied';
-      }).catch(() => { location.hash = link.hash; });
+      }).catch(() => {
+        link.textContent = 'Link to this question';
+        location.hash = link.hash;
+      });
       return;
     }
     const button = event.target.closest('button');

@@ -3317,9 +3317,10 @@ function widgetCopyEditor(overrides={}){
     if(Object.keys(changes).length)copy[group]=changes;
   }return Object.keys(copy).length?copy:undefined;};
 }
-function faqEditor(groups, selectedTitle){
+function faqEditor(groups, selectedTitle, defaults){
   const root=$('global-faq');
-  const home=homepageQuestions(groups);
+  let home=homepageQuestions(groups);
+  let restored=false;
   function unfeature(item){
     const index=home.indexOf(item);
     if(index>=0)home.splice(index,1);
@@ -3352,6 +3353,21 @@ function faqEditor(groups, selectedTitle){
       const input=control(root,label,value,options);
       fields.set(label,input);
       return input;
+    }
+    if(defaults?.faq){
+      const status=document.createElement('p');
+      status.textContent=(defaults.faqPublishedMatches?'Published FAQ matches repository defaults.':'Published FAQ differs from repository defaults.')+' '+
+        (restored?'Repository defaults loaded into this unsaved draft. Save or publish to apply them.':
+        defaults.faqDraftMatches?'Saved FAQ draft matches repository defaults.':'Saved FAQ draft differs from repository defaults.');
+      root.append(status);
+      const restore=button('Load repository FAQ defaults',()=>{
+        if(!confirm('Replace the FAQ questions, answers, categories and homepage order in this draft with the repository defaults? Other site settings will not change. Nothing is published until you publish.'))return;
+        groups.splice(0,groups.length,...structuredClone(defaults.faq));
+        home=homepageQuestions(groups);
+        group=groups[0];current=group.questions[0];restored=true;
+        render();
+      });
+      root.append(restore);
     }
     const categoryOptions=groups.map(({id,label})=>[label||'New category',id]);
     const category=field('Category',group.id,{values:categoryOptions});
@@ -3595,9 +3611,9 @@ function getGlobal(){
   if(typography)settings.typography=typography;
   return settings;
 }
-function setGlobal(settings,selectedTitle){
+function setGlobal(settings,selectedTitle,defaults){
   designDraft=structuredClone(settings);
-  readFaq=faqEditor(settings.faq,selectedTitle);
+  readFaq=faqEditor(settings.faq,selectedTitle,defaults);
   assetOptions($('global-logo'),'image',settings.logo,'Site default');
   for(const field of ['headings','body'])$('global-'+field).replaceChildren(
     option('Site default',''),...fonts.map(value=>option(value)),...userFonts());
@@ -3661,8 +3677,8 @@ async function saveGlobal(){
 }
 function openSiteDesign(section,selectedTitle){
   return task(async()=>{
-    const data=await request('site-settings');
-    globalVersion=data.version;globalRevision=data.revision;setGlobal(data.settings,selectedTitle);
+    const data=await request('site-settings?faq=true');
+    globalVersion=data.version;globalRevision=data.revision;setGlobal(data.settings,selectedTitle,data.defaults);
     $('global-status').textContent='';
     if(section)$('design-'+section).open=true;
     $('global-dialog').showModal();
