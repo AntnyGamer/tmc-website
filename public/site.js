@@ -323,7 +323,8 @@ function initializeFaq() {
   const selected = categories.find(button => button.dataset.faqCategory === requested);
   if (selected) category(selected);
   let search;
-  if (categories.length && faq.closest('[data-site-slot="faq-page"]') && !document.body.hasAttribute('data-canvas')) {
+  // The editor only loads this script in interactive Preview mode.
+  if (categories.length && faq.closest('[data-site-slot="faq-page"]')) {
     search = initializeFaqSearch(faq, categories, controls, category, open);
   }
   faq.addEventListener('click', event => {
