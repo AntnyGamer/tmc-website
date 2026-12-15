@@ -107,16 +107,6 @@
   activate();
   if(canvas){document.addEventListener('tmc:canvas-update',activate);return;}
 
-  let turnstile;
-  function challengeScript(){
-    return turnstile??=new Promise((resolve,reject)=>{
-      const script=document.createElement('script');
-      script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-      script.onload=()=>window.turnstile.ready(resolve);
-      script.onerror=()=>{turnstile=null;script.remove();reject(Error('The security check could not load. Try again.'));};
-      document.head.append(script);
-    });
-  }
   for(const form of document.querySelectorAll('[data-managed-form]')){
     let key,token='',widget,mounting=false,sending=false;
     const status=form.querySelector('[data-form-result]'),button=form.querySelector('[type=submit]');
@@ -126,7 +116,7 @@
       if(!sitekey||mounting||widget!==undefined)return;
       mounting=true;
       try{
-        await challengeScript();
+        await turnstileScript();
         widget=window.turnstile.render(form.querySelector('[data-form-challenge]'),{
           sitekey,action:'custom_form','response-field':false,
           ...(form.hasAttribute('data-footer-newsletter')?{size:'compact'}:{}),
