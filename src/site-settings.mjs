@@ -144,7 +144,7 @@ function renderRegions($,settings,variants,path){
   return styled||settings.stickyHeader;
 }
 function renderDefaultFooter($,settings,options){
-  const footer=$('footer').first();
+  const footer=$('footer#comp-kbgakxmn').first();
   if(!footer.length)return;
   const copy={...footerDefaults,...settings.widgetCopy?.footer};
   const link=(href,label)=>$('<a>').attr('href',href).text(label);
@@ -196,7 +196,7 @@ function renderDefaultFooter($,settings,options){
   const legal=$('<div class="tmc-footer-legal">').append($('<div class="tmc-footer-policies">').append(
     link(privacy,copy.privacyLabel).attr('data-footer-copy','privacyLabel'),
     link(terms,copy.termsLabel).attr('data-footer-copy','termsLabel')),copyright);
-  footer.empty().attr('data-tmc-footer','').append($('<div class="tmc-footer-inner">').append(
+  footer.empty().attr({'data-tmc-footer':'','data-shared-copy':''}).append($('<div class="tmc-footer-inner">').append(
     $('<div class="tmc-footer-columns">').append(brand,column('explore').append(navigation),column('involvement').append(contact),newsletter),legal));
 }
 
