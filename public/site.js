@@ -234,16 +234,12 @@ function initializeFaqSearch(faq, categories, controls, category, open) {
   let previouslyOpen;
   const toolbar = document.createElement('div');
   toolbar.className = 'faq-search';
-  toolbar.innerHTML = '<label>Search questions<input type="search" placeholder="Search questions and answers" autocomplete="off"></label>' +
-    '<button type="button" class="faq-search-clear" aria-label="Clear search" hidden>Clear</button><p class="faq-search-status" role="status"></p>';
+  toolbar.innerHTML = '<input type="search" aria-label="Search questions and answers" placeholder="Search questions" autocomplete="off">' +
+    '<button type="button" class="faq-search-clear" aria-label="Clear search" hidden><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="m6 6 8 8m0-8-8 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><p class="faq-search-status" role="status"></p>';
   faq.prepend(toolbar);
   const input = toolbar.querySelector('input');
   const clear = toolbar.querySelector('button');
   const status = toolbar.querySelector('[role="status"]');
-  const total = groups.reduce((count, group) => count + group.rows.length, 0);
-  const overview = total + (total === 1 ? ' question across ' : ' questions across ') +
-    groups.length + (groups.length === 1 ? ' category' : ' categories');
-  status.textContent = overview;
 
   function select(button, restore = false) {
     input.value = '';
@@ -251,7 +247,7 @@ function initializeFaqSearch(faq, categories, controls, category, open) {
     const wasSearching = previouslyOpen !== undefined;
     if (!wasSearching && button === active) return;
     active = button;
-    status.textContent = overview;
+    status.textContent = '';
     if (wasSearching) {
       clearHighlights();
       for (const {heading, rows} of groups) {
@@ -436,8 +432,8 @@ function initializeFaq() {
   if (search) {
     if (navigator.clipboard?.writeText) {
       for (const link of faq.querySelectorAll('.faq-question-link')) {
-        link.textContent = 'Copy question link';
-        link.setAttribute('aria-live', 'polite');
+        link.setAttribute('aria-label', 'Copy question link');
+        link.title = 'Copy question link';
       }
     }
     faqHashHandlers.set(faq, revealLinkedQuestion);
@@ -445,14 +441,20 @@ function initializeFaq() {
   }
   faq.addEventListener('click', event => {
     const link = event.target.closest('.faq-question-link');
-    if (link && link.textContent !== 'Link to this question' && navigator.clipboard?.writeText && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+    if (link && navigator.clipboard?.writeText && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
       event.preventDefault();
       const url = new URL(document.querySelector('link[rel="canonical"]')?.href || location.href);
       url.hash = link.hash;
       navigator.clipboard.writeText(url.href).then(() => {
-        link.textContent = 'Link copied';
+        link.setAttribute('aria-label', 'Link copied');
+        link.title = 'Link copied';
+        link.querySelector('[role="status"]').textContent = 'Link copied';
+        link.dataset.copied = '';
       }).catch(() => {
-        link.textContent = 'Link to this question';
+        link.setAttribute('aria-label', 'Link to this question');
+        link.title = 'Link to this question';
+        delete link.dataset.copied;
+        link.querySelector('[role="status"]').textContent = '';
         location.hash = link.hash;
       });
       return;
