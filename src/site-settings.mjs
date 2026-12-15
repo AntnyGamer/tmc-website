@@ -154,7 +154,6 @@ function renderDefaultFooter($,settings,options){
   const tagline=footer.find('[id$="_r_comp-mu4d6v7e"]').first().removeAttr('class');
   const copyright=$('<p>').append('© ', $('<span data-copyright-year>').text(new Date().getUTCFullYear()), ' The Moral Coalition. All rights reserved.');
   const socials=footer.find('nav[aria-label="Social Bar"]').first();
-  socials.find('li').filter((_,node)=>socialHost($(node).find('a').attr('href'))==='x.com').remove();
   const email=footer.find('a[href^="mailto:"]').first();
   const contactLink=footer.find('a[href$="#contact"]').first();
   const privacy=footer.find('a[href="/privacy-policy"]').first().attr('href')??'/privacy-policy';
@@ -166,7 +165,7 @@ function renderDefaultFooter($,settings,options){
   const navigation=$('<nav aria-label="Footer navigation">');
   $('header nav[aria-label="Site"]').first().find('a[href]').each((_,node)=>{
     const item=$(node),href=item.attr('href'),label=item.text().trim();
-    if(!label||href===privacy||href===terms||socialHost(href)==='x.com')return;
+    if(!label||href===privacy||href===terms)return;
     const entry=link(href,label);
     if(href===options.path)entry.attr('aria-current','page');
     navigation.append(entry);
@@ -181,7 +180,8 @@ function renderDefaultFooter($,settings,options){
     const item=$('header a[id$="_r_comp-'+suffix+'"]');
     if(item.attr('href'))contact.append(link(item.attr('href'),item.text().trim()).attr('data-footer-action',key));
   }
-  contact.append(link(contactLink.attr('href')??'/events#contact',copy.contactLabel).attr('data-footer-copy','contactLabel'),email);
+  contact.append(link(contactLink.attr('href')??'/events#contact',copy.contactLabel).attr('data-footer-copy','contactLabel'));
+  if(email.length)contact.append($('<p>').append('Email: ',email));
   for(const social of socialLinks(settings.socials)){
     if(socialHost(social.href)!=='tiktok.com')continue;
     const handle=URL.parse(social.href)?.pathname.split('/').filter(Boolean);
