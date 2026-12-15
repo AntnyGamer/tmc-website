@@ -145,16 +145,16 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
   app.get('/apply/phone.js', (_req, res) => res.type('js').sendFile(
     'libphonenumber-js/bundle/libphonenumber-min.js', {root:localPath('node_modules/'),maxAge:'1d'}));
   app.get('/llms.txt',async(_req,res)=>{
+    res.set('Cache-Control','no-store');
     const eventsReady=await refreshDiscoveryEvents();
     const {catalogue,documents}=published();
     const pages=[...catalogue.paths.values()].map(page=>({...publicMetadata(page,documents[page.id]),article:page.article})).filter(page=>page.indexable);
-    res.set('Cache-Control',mode==='production'?'public, no-cache':'no-store')
-      .type('text/plain').send(discoveryText(pages,eventsReady?discoverableEvents(catalogue,documents):[]));
+    res.type('text/plain').send(discoveryText(pages,eventsReady?discoverableEvents(catalogue,documents):[]));
   });
   app.get('/faq.txt',(_req,res)=>{
+    res.set('Cache-Control','no-store');
     const {catalogue,documents}=published();
     const page=catalogue.byId.get('/faq');
-    res.set('Cache-Control',mode==='production'?'public, no-cache':'no-store');
     if(!page||!publicMetadata(page,documents[page.id]).indexable)return res.set('X-Robots-Tag','noindex').sendStatus(404);
     const html=buildPage(page,{document:documents[page.id],siteSettings:documents[siteSettingsId],
       catalogue,library,mode,portal,analytics:false,contactKey:delivery?.siteKey,noindex:mode==='preview'});
@@ -184,10 +184,11 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     if(mode==='production')res.set('Cache-Control','public, no-cache');
     return res.sendFile(req.params.name,{root:library.directory,dotfiles:'deny'});
   });
-  app.get('/robots.txt', (_req, res) => res.type('text').send(mode === 'preview'
+  app.get('/robots.txt', (_req, res) => res.set('Cache-Control','no-store').type('text').send(mode === 'preview'
     ? 'User-agent: *\nDisallow: /\n'
     : 'User-agent: *\nAllow: /\nDisallow: /_manage/\nDisallow: /analytics/\nSitemap: ' + contentOrigin + '/sitemap.xml\n'));
   app.get('/rss.xml', (_req,res)=>{
+    res.set('Cache-Control','no-store');
     const snapshot=published();
     if(snapshot.rss)return res.type('application/rss+xml').send(snapshot.rss);
     const {documents,catalogue}=snapshot;
@@ -247,8 +248,9 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     return {xml:imageXml,entries:imageEntries};
   }
   app.get('/sitemap.xml',async(_req,res)=>{
+    res.set('Cache-Control','no-store');
     if(!await refreshDiscoveryEvents())return res.set('Retry-After','60').sendStatus(503);
-    res.set('Cache-Control',mode==='production'?'public, no-cache':'no-store').type('application/xml').send(refreshSitemap().xml);
+    res.type('application/xml').send(refreshSitemap().xml);
   });
   function renderEvent({documents,catalogue},event){
     const template=catalogue.byId.get('/events');
@@ -260,6 +262,9 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
   }
   registerPublicDiscovery(app,{published,getEvents,renderEvent});
   app.get(/.*/, async (req, res) => {
+    // Public HTML may embed shared FAQ content on any page, including imported sections.
+    // Keep revision-aware origin caching, but never let an HTTP cache retain a stale publication.
+    res.set('Cache-Control','no-store');
     const path = req.path === '/' ? '/' : req.path.replace(/\/+$/, '');
     const {id,documents,catalogue}=published();
     const analyticsEnabled=analyticsAvailable(req);
@@ -267,8 +272,7 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
       cachedRevision=id;
       publicPages.clear();
     }
-    let cacheKey=(analyticsEnabled?'ga:':'plain:')+req.path;
-    if(path==='/faq'||catalogue.paths.get(path)?.id==='/faq')res.set('Cache-Control',mode==='production'?'public, no-cache':'no-store');
+    let cacheKey=id+':'+(analyticsEnabled?'ga:':'plain:')+req.path;
     const cached=cachedPage(cacheKey);
     if(cached!==undefined)return res.type('html').send(cached);
     const destination=catalogue.aliases.get(path);
@@ -289,6 +293,9 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     const eventsPage=dependsOnEvents(page,documents);
     const events=eventsPage?pageEvents(await getEvents()):{};
     if(eventsPage){
+      // An asynchronous event lookup can overlap publication of a newer FAQ.
+      // Do not return old rendered content or populate the cache from a superseded snapshot.
+      if(store.publicationId()!==id)return res.set('Retry-After','1').sendStatus(503);
       cacheKey+=':'+digest(JSON.stringify(events));
       const cached=cachedPage(cacheKey);
       if(cached!==undefined)return res.type('html').send(cached);

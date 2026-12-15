@@ -102,6 +102,7 @@ export function eventDetail(event,settings){
 export function registerPublicDiscovery(app,{published,getEvents,renderEvent}){
   app.get('/events/:id',async(req,res,next)=>{
     if(!/^[1-9]\d{0,17}$/.test(req.params.id))return next();
+    res.set('Cache-Control','no-store');
     const events=await getEvents();
     if(!getEvents.ready)return res.set('Retry-After','60').sendStatus(503);
     const event=events.find(item=>item.id===req.params.id);
