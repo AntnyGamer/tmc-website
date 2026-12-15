@@ -191,17 +191,26 @@ if (fallbackMenu) {
 }
 
 function initializeFaqSearch(faq, categories, controls, category, open) {
+  const normalize = text => text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
+    .replace(/['’]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
   const groups = categories.map(button => {
     const panel = controls(button);
-    const heading = document.createElement('h2');
+    const heading = document.createElement('p');
     heading.className = 'faq-result-heading';
     heading.textContent = button.textContent;
+    heading.setAttribute('aria-hidden', 'true'); // The region already has this category's accessible name.
     heading.hidden = true;
     panel.prepend(heading);
-    return {button, panel, heading, rows: [...panel.querySelectorAll('.faq-question')]};
+    const rows = [...panel.querySelectorAll('.faq-question')].map(row => {
+      const question = row.querySelector('button');
+      const text = normalize([button.textContent, question.textContent, row.querySelector('.faq-answer').textContent].join(' '));
+      return {row, question, text};
+    });
+    return {button, panel, heading, rows};
   });
   let active = categories.find(button => button.getAttribute('aria-pressed') === 'true') ?? categories[0];
   let searching = false;
+  let previouslyOpen = null;
   const toolbar = document.createElement('div');
   toolbar.className = 'faq-search';
   toolbar.innerHTML = '<label>Search questions<input type="search" placeholder="Search questions and answers" autocomplete="off"></label>' +
@@ -211,10 +220,11 @@ function initializeFaqSearch(faq, categories, controls, category, open) {
   const clear = toolbar.querySelector('button');
   const status = toolbar.querySelector('[role="status"]');
   const total = groups.reduce((count, group) => count + group.rows.length, 0);
-  const overview = total + ' questions across ' + groups.length + (groups.length === 1 ? ' category' : ' categories');
+  const overview = total + (total === 1 ? ' question across ' : ' questions across ') +
+    groups.length + (groups.length === 1 ? ' category' : ' categories');
   status.textContent = overview;
 
-  function select(button) {
+  function select(button, restore = false) {
     const wasSearching = searching;
     searching = false;
     active = button;
@@ -224,33 +234,49 @@ function initializeFaqSearch(faq, categories, controls, category, open) {
     if (wasSearching) {
       for (const {heading, rows} of groups) {
         heading.hidden = true;
-        for (const row of rows) row.hidden = false;
+        for (const {row} of rows) row.hidden = false;
       }
     }
     category(button);
+    if (wasSearching && restore) {
+      for (const {question} of groups.find(group => group.button === button).rows) {
+        open(question, question === previouslyOpen);
+      }
+    }
+    previouslyOpen = null;
+  }
+
+  function reset() {
+    if (searching) select(active, true);
+    else {
+      input.value = '';
+      clear.hidden = true;
+    }
   }
 
   function filter() {
-    const terms = input.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const terms = normalize(input.value).split(/\s+/).filter(Boolean);
     clear.hidden = !input.value;
     if (!terms.length) {
       if (searching) {
         const value = input.value;
-        select(active);
+        reset();
         input.value = value;
         clear.hidden = !value;
       }
       return;
     }
     const starting = !searching;
+    if (starting) {
+      previouslyOpen = groups.find(group => group.button === active).rows
+        .find(({question}) => question.getAttribute('aria-expanded') === 'true')?.question ?? null;
+    }
     searching = true;
     let count = 0;
     for (const {button, panel, heading, rows} of groups) {
       button.setAttribute('aria-pressed', 'false');
       let matches = 0;
-      for (const row of rows) {
-        const question = row.querySelector('button');
-        const text = [button.textContent, question.textContent, row.querySelector('.faq-answer').textContent].join(' ').toLowerCase();
+      for (const {row, question, text} of rows) {
         const match = terms.every(term => text.includes(term));
         row.hidden = !match;
         if (starting || !match) open(question, false);
@@ -264,8 +290,14 @@ function initializeFaqSearch(faq, categories, controls, category, open) {
       count + (count === 1 ? ' matching question' : ' matching questions');
   }
   input.addEventListener('input', filter);
+  input.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && input.value) {
+      event.preventDefault();
+      reset();
+    }
+  });
   clear.addEventListener('click', () => {
-    select(active);
+    reset();
     input.focus();
   });
   return {select};
