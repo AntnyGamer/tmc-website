@@ -34,7 +34,7 @@ export function defaultFaq(rows, overrides) {
   }));
 }
 
-function faqAnswer(text, settings, portal, catalogue, donationHref) {
+function faqAnswerRenderer(settings, portal, catalogue, donationHref) {
   const pagePath = id => {
     if (!catalogue) return id;
     const page = catalogue.byId.get(id);
@@ -46,34 +46,37 @@ function faqAnswer(text, settings, portal, catalogue, donationHref) {
     : undefined;
   const donation = settings?.donation?.href ?? donationHref;
   const links = {
-    'Privacy Policy': pagePath('/privacy-policy'),
-    'Terms & Conditions': pagePath('/terms-conditions'),
-    'TMC Portal': portal || 'https://portal.themoralcoalition.org',
-    '10 Moral Points': pagePath('/10-moral-points'),
-    'Events page': events,
-    'General Contact form': events && events + '#contact',
-    'GoFundMe page': /^https:\/\/(?:www\.)?gofundme\.com\//i.test(donation || '') ? donation : undefined,
-    '$MoralCoalition': 'https://cash.app/$MoralCoalition',
-    '@MoralCoalition': 'https://x.com/MoralCoalition',
+    'privacy policy': pagePath('/privacy-policy'),
+    'terms & conditions': pagePath('/terms-conditions'),
+    'tmc portal': portal || 'https://portal.themoralcoalition.org',
+    '10 moral points': pagePath('/10-moral-points'),
+    'events page': events,
+    'general contact form': events && events + '#contact',
+    'gofundme page': /^https:\/\/(?:www\.)?gofundme\.com\//i.test(donation || '') ? donation : undefined,
+    '$moralcoalition': 'https://cash.app/$MoralCoalition',
+    '@moralcoalition': 'https://x.com/MoralCoalition',
     'newsletter': newsletter,
-    'Join us': settings?.join?.href || pagePath('/apply'),
-    'Join the Coalition': settings?.join?.href || pagePath('/apply')
+    'join us': settings?.join?.href || pagePath('/apply'),
+    'join the coalition': settings?.join?.href || pagePath('/apply')
   };
   // Only known destinations and plain email addresses become links; escape all authored text.
   const pattern = /\b(?:Privacy Policy|Terms & Conditions|TMC Portal|10 Moral Points|Events page|General Contact form|GoFundMe page|newsletter|Join us|Join the Coalition)\b|[$@]MoralCoalition\b|[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
-  let html = '', offset = 0;
-  for (const match of text.matchAll(pattern)) {
-    const token = match[0];
-    const key = Object.keys(links).find(label => label.toLowerCase() === token.toLowerCase());
-    const url = address(key ? links[key] : 'mailto:' + token, 'https://www.themoralcoalition.org');
-    html += e(text.slice(offset, match.index)) + (url ? '<a href="' + e(url) + '">' + e(token) + '</a>' : e(token));
-    offset = match.index + token.length;
-  }
-  return html + e(text.slice(offset));
+  return text => {
+    let html = '', offset = 0;
+    for (const match of text.matchAll(pattern)) {
+      const token = match[0];
+      const key = token.toLowerCase();
+      const url = address(Object.hasOwn(links, key) ? links[key] : 'mailto:' + token, 'https://www.themoralcoalition.org');
+      html += e(text.slice(offset, match.index)) + (url ? '<a href="' + e(url) + '">' + e(token) + '</a>' : e(token));
+      offset = match.index + token.length;
+    }
+    return html + e(text.slice(offset));
+  };
 }
 
 function faq(categories, copy, full, editing, settings, portal, catalogue, donationHref) {
   const heading = full ? 'h2' : 'h3';
+  const renderAnswer = editing ? e : faqAnswerRenderer(settings, portal, catalogue, donationHref);
   const tabs = full ? '<div class="faq-categories" role="group" aria-label="' + e(copy.categories) + '"' + (editing ? '' : ' hidden') + '>' +
     categories.map(({id,label}, index) => '<button type="button" data-faq-category="' + e(id) +
       '" aria-controls="faq-questions-' + index + '" aria-pressed="' + (index === 0) + '">' + e(label) + '</button>').join('') +
@@ -95,7 +98,7 @@ function faq(categories, copy, full, editing, settings, portal, catalogue, donat
           '" aria-controls="' + id + '"' + (editing ? '' : ' disabled') + '><span>' + e(item.title) + '</span>' +
           '<svg class="faq-chevron" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="m4 7 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
           '</button></' + heading + '><div class="faq-answerPanel" id="' + id + '" aria-hidden="' + !expanded +
-          '"><div class="faq-answerClip"><p class="faq-answer">' + (editing ? e(item.answer) : faqAnswer(item.answer, settings, portal, catalogue, donationHref)) + '</p>' +
+          '"><div class="faq-answerClip"><p class="faq-answer">' + renderAnswer(item.answer) + '</p>' +
           (anchor ? '<a class="faq-question-link" href="#' + anchor + '">Link to this question</a>' : '') + '</div></div></div>';
       }).join('') + '</div>';
   }).join('');

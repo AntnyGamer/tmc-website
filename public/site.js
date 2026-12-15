@@ -191,17 +191,18 @@ if (fallbackMenu) {
 }
 
 function initializeFaqSearch(faq, categories, controls, category, open) {
-  const normalize = text => text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
-    .replace(/['’]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const fold = text => text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/['’]/g, '');
+  const normalize = text => fold(text).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
   const groups = categories.map(button => {
     const panel = controls(button);
     const heading = panel.querySelector('.faq-result-heading');
     heading.hidden = true;
     const rows = [...panel.querySelectorAll('.faq-question')].map(row => {
       const question = row.querySelector('button');
+      const title = question.querySelector('span');
       const answer = row.querySelector('.faq-answer');
-      const text = normalize([button.textContent, question.textContent, answer.textContent].join(' '));
-      return {row, question, answer, text};
+      const text = normalize([button.textContent, title.textContent, answer.textContent].join(' '));
+      return {row, question, title, answer, text};
     });
     const count = document.createElement('span');
     count.className = 'faq-category-count';
@@ -212,8 +213,8 @@ function initializeFaqSearch(faq, categories, controls, category, open) {
     return {button, panel, heading, rows};
   });
   let active = categories.find(button => button.getAttribute('aria-pressed') === 'true') ?? categories[0];
-  let searching = false;
-  let previouslyOpen = null;
+  // undefined means no active search; null means the previous category was fully collapsed.
+  let previouslyOpen;
   const toolbar = document.createElement('div');
   toolbar.className = 'faq-search';
   toolbar.innerHTML = '<label>Search questions<input type="search" placeholder="Search questions and answers" autocomplete="off"></label>' +
@@ -228,25 +229,17 @@ function initializeFaqSearch(faq, categories, controls, category, open) {
   status.textContent = overview;
 
   function select(button, restore = false) {
-    if (!searching && button === active) {
-      reset();
-      return;
-    }
-    const wasSearching = searching;
-    searching = false;
-    active = button;
     input.value = '';
     clear.hidden = true;
+    const wasSearching = previouslyOpen !== undefined;
+    if (!wasSearching && button === active) return;
+    active = button;
     status.textContent = overview;
     if (wasSearching) {
+      clearHighlights();
       for (const {heading, rows} of groups) {
         heading.hidden = true;
-        for (const {row, question, answer} of rows) {
-          row.hidden = false;
-          highlight(question.querySelector('span'), []);
-          highlight(answer, []);
-        }
-        highlight(heading, []);
+        for (const {row} of rows) row.hidden = false;
       }
     }
     category(button);
@@ -255,25 +248,23 @@ function initializeFaqSearch(faq, categories, controls, category, open) {
         open(question, question === previouslyOpen);
       }
     }
-    previouslyOpen = null;
+    previouslyOpen = undefined;
   }
 
   function reset() {
-    if (searching) select(active, true);
-    else {
-      input.value = '';
-      clear.hidden = true;
+    select(active, true);
+  }
+
+  function clearHighlights() {
+    for (const mark of faq.querySelectorAll('mark[data-faq-match]')) {
+      const parent = mark.parentNode;
+      mark.replaceWith(...mark.childNodes);
+      parent.normalize();
     }
   }
 
   // Match normalized text while retaining the original spelling and existing answer links.
   function highlight(root, terms) {
-    for (const mark of root.querySelectorAll('mark[data-faq-match]')) {
-      const parent = mark.parentNode;
-      mark.replaceWith(...mark.childNodes);
-      parent.normalize();
-    }
-    if (!terms.length) return;
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     const nodes = [];
     while (walker.nextNode()) nodes.push(walker.currentNode);
@@ -281,8 +272,7 @@ function initializeFaqSearch(faq, categories, controls, category, open) {
       let value = '', offset = 0;
       const starts = [], ends = [];
       for (const char of node.data) {
-        const part = char.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
-          .replace(/['’]/g, '').replace(/[^\p{L}\p{N}]/gu, ' ');
+        const part = fold(char).replace(/[^\p{L}\p{N}]/gu, ' ');
         for (let i = 0; i < part.length; i++) {
           starts.push(offset);
           ends.push(offset + char.length);
@@ -324,7 +314,7 @@ function initializeFaqSearch(faq, categories, controls, category, open) {
     const terms = normalize(input.value).split(/\s+/).filter(Boolean);
     clear.hidden = !input.value;
     if (!terms.length) {
-      if (searching) {
+      if (previouslyOpen !== undefined) {
         const value = input.value;
         reset();
         input.value = value;
@@ -332,27 +322,29 @@ function initializeFaqSearch(faq, categories, controls, category, open) {
       }
       return;
     }
-    const starting = !searching;
+    const starting = previouslyOpen === undefined;
     if (starting) {
       previouslyOpen = groups.find(group => group.button === active).rows
         .find(({question}) => question.getAttribute('aria-expanded') === 'true')?.question ?? null;
     }
-    searching = true;
+    clearHighlights();
     let count = 0;
     for (const {button, panel, heading, rows} of groups) {
       button.setAttribute('aria-pressed', 'false');
       let matches = 0;
-      for (const {row, question, answer, text} of rows) {
+      for (const {row, question, title, answer, text} of rows) {
         const match = terms.every(term => text.includes(term));
         row.hidden = !match;
         if (starting || !match) open(question, false);
-        highlight(question.querySelector('span'), match ? terms : []);
-        highlight(answer, match ? terms : []);
-        if (match) matches++;
+        if (match) {
+          highlight(title, terms);
+          highlight(answer, terms);
+          matches++;
+        }
       }
       panel.hidden = !matches;
       heading.hidden = !matches;
-      highlight(heading, matches ? terms : []);
+      if (matches) highlight(heading, terms);
       count += matches;
     }
     status.textContent = count === 0 ? 'No matching questions. Try a different search.' :
@@ -391,12 +383,13 @@ function initializeFaq() {
   }
   const requested = new URLSearchParams(location.search).get('categoryId');
   const selected = categories.find(button => button.dataset.faqCategory === requested) ?? categories[0];
-  const questions = [...faq.querySelectorAll('button[aria-expanded]')];
   // Server-rendered answers start open so the full FAQ remains readable without JavaScript.
-  questions.forEach(question => {
-    question.disabled = false;
-    open(question, question === question.closest('.faq-questions').querySelector('button[aria-expanded]'));
-  });
+  for (const panel of faq.querySelectorAll('.faq-questions')) {
+    panel.querySelectorAll('button[aria-expanded]').forEach((question, index) => {
+      question.disabled = false;
+      open(question, index === 0);
+    });
+  }
   if (selected) category(selected);
   const tabs = faq.querySelector('.faq-categories');
   if (tabs) tabs.hidden = false;

@@ -322,8 +322,9 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
       const published=sharedSettings(documents[siteSettingsId],documents['/']).faq;
       // Compare known FAQ fields, independent of JSON property order.
       const canonical=groups=>JSON.stringify(groups.map(group=>[group.id,group.label,group.questions.map(item=>[item.title,item.answer,item.homePosition??null])]));
-      defaults.faqPublishedMatches=canonical(published)===canonical(defaults.faq);
-      defaults.faqDraftMatches=canonical(settings.faq)===canonical(defaults.faq);
+      const expected=canonical(defaults.faq);
+      defaults.faqPublishedMatches=canonical(published)===expected;
+      defaults.faqDraftMatches=canonical(settings.faq)===expected;
     }
     if(req.query.media==='albums'&&!settings.albums){
       defaults.albums=eventAlbums(seed.cms.TmcEventPhotos).map(album=>album.map(({gallery,photo,altText,caption,description})=>
