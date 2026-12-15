@@ -126,7 +126,26 @@ for (const link of document.querySelectorAll('[data-cover-video]')) {
   link.addEventListener('click', async event => {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    const video = link.parentElement.querySelector('video');
+    let video = link.parentElement.querySelector('video');
+    if(!video){
+      const poster=link.parentElement.querySelector('img[data-hook="cover-media-first-frame"]');
+      if(!poster){location.assign(link.href);return;}
+      video=document.createElement('video');
+      video.className=poster.className;
+      for(const attr of ['id','data-component','style']){
+        if(poster.hasAttribute(attr))video.setAttribute(attr,poster.getAttribute(attr));
+      }
+      video.poster=poster.src;
+      video.playsInline=true;
+      video.preload='none';
+      for(const name of JSON.parse(link.dataset.videoSources)){
+        const source=document.createElement('source');
+        source.src=new URL(name,link.href).href;
+        source.type='video/mp4';
+        video.append(source);
+      }
+      poster.replaceWith(video);
+    }
     video.controls = true;
     video.muted = false;
     video.removeAttribute('aria-hidden');

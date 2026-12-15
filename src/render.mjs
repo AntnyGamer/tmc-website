@@ -386,10 +386,21 @@ export function buildPage(page, options = {}) {
       video.attr('preload',video.is('[autoplay]')?'metadata':'none');
     } else {
       const button = video.siblings('[data-hook="cover-media-play"]');
-      button.replaceWith($('<a>').attr({
+      if(!button.length)return;
+      const link=$('<a>').attr({
         class: button.attr('class'), href: src, 'aria-label': 'Play video', 'data-cover-video': 'true',
         'data-hook': 'cover-media-play'
-      }).append(button.contents()));
+      }).append(button.contents());
+      button.replaceWith(link);
+      // Related-post and listing cards need a poster, not an embedded player until activation.
+      // Keep the original video element in the editing canvas so video controls remain editable.
+      if(!options.canvas || options.interactive){
+        const sources=video.attr('src')?[src]:video.find('source[src]').map((_,node)=>$(node).attr('src')).get();
+        link.attr('data-video-sources',JSON.stringify(sources.map(path=>path.split('/').at(-1))));
+        const poster=$('<img>').attr({...video.attr(),src:video.attr('poster'),alt:'',loading:'lazy'});
+        for(const attr of ['poster','preload','muted','playsinline','tabindex','autoplay','loop','controls'])poster.removeAttr(attr);
+        video.replaceWith(poster);
+      }
     }
   });
   if(document.canvasCopy&&Object.keys(document.canvasCopy).length){
