@@ -152,7 +152,7 @@ function renderDefaultFooter($,settings,options){
   const column=key=>$('<div class="tmc-footer-column">').append(copyNode('h2',key));
   const logo=footer.find('img[alt="The Moral Coalition logo"]').first();
   const tagline=footer.find('[id$="_r_comp-mu4d6v7e"]').first().removeAttr('class');
-  const copyright=footer.find('[id$="_r_comp-mu4d6vfm"] p').first();
+  const copyright=$('<p>').append('© ', $('<span data-copyright-year>').text(new Date().getUTCFullYear()), ' The Moral Coalition. All rights reserved.');
   const socials=footer.find('nav[aria-label="Social Bar"]').first();
   const email=footer.find('a[href^="mailto:"]').first();
   const contactLink=footer.find('a[href$="#contact"]').first();
