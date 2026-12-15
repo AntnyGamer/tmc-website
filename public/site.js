@@ -122,10 +122,11 @@ function movePhoto(increment) {
   showPhoto(photos[photoIndex]);
 }
 
-for (const link of document.querySelectorAll('[data-cover-video]')) {
-  link.addEventListener('click', async event => {
-    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
+document.addEventListener('click', async event => {
+  const link=event.target.closest('[data-cover-video]');
+  if(!link || event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)return;
+  event.preventDefault();
+  try {
     let video = link.parentElement.querySelector('video');
     if(!video){
       const poster=link.parentElement.querySelector('img[data-hook="cover-media-first-frame"]');
@@ -149,15 +150,13 @@ for (const link of document.querySelectorAll('[data-cover-video]')) {
     video.muted = false;
     video.removeAttribute('aria-hidden');
     video.removeAttribute('tabindex');
-    try {
-      await video.play();
-      link.hidden = true;
-      video.focus();
-    } catch {
-      location.assign(link.href);
-    }
-  });
-}
+    await video.play();
+    link.hidden = true;
+    video.focus();
+  } catch {
+    location.assign(link.href);
+  }
+});
 
 let playingVideo;
 function playVideo(video, autoplay = false) {
