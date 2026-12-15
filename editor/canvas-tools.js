@@ -341,7 +341,8 @@ export function createCanvasTools({
       const entries=settings.navigation.flatMap(group=>[group,...group.children].map(item=>({group,item})));
       const {group,item}=entries[index]??{};
       if(!group||item.href!==link.getAttribute('href'))throw Error('Open Site design to edit this menu.');
-      const read=linkFields(root,group,true);
+      const read=linkFields(root,item,true);
+      if(item!==group)return read;
       const list=document.createElement('div');
       list.className='fields';
       const rows=[];

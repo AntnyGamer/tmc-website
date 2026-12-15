@@ -43,7 +43,11 @@ const faqCategories=z.array(z.strictObject({
   id:z.string().regex(/^[a-z0-9-]{1,80}$/i),
   label:title,
   questions:z.array(faqQuestion).min(1,'Add a question to each FAQ category.').max(200)
-})).min(1).max(50).refine(groups=>new Set(groups.map(group=>group.id)).size===groups.length,'Duplicate FAQ category ID');
+})).min(1).max(50).refine(groups=>new Set(groups.map(group=>group.id)).size===groups.length,'Duplicate FAQ category ID')
+  .refine(groups=>{
+    const positions=groups.flatMap(group=>group.questions.map(question=>question.homePosition).filter(Boolean));
+    return new Set(positions).size===positions.length;
+  },'Duplicate homepage FAQ positions');
 export const siteSettingsSchema=z.strictObject({
   faq:faqCategories.optional(),
   donation:child.optional(),

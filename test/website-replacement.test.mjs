@@ -44,6 +44,11 @@ test('shared FAQ edits publish together and restore the prior answers and struct
     .map(node=>JSON.parse(dom(node).text())).filter(block=>block['@type']==='FAQPage');
   const {version,revision,settings}=await (await manage('site-settings')).json();
   const featured=settings.faq.flatMap(group=>group.questions).find(item=>item.homePosition===1);
+  const another=settings.faq.flatMap(group=>group.questions).find(item=>item.homePosition===2);
+  const previousPosition=another.homePosition;
+  another.homePosition=featured.homePosition;
+  assert.equal((await manage('site-settings',{version,settings})).status,400);
+  another.homePosition=previousPosition;
   const original=featured.answer;
   featured.answer='Shared answer with <markup> & a closing </script> tag.';
   const saved=await (await manage('site-settings',{version,settings})).json();
