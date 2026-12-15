@@ -129,6 +129,7 @@
         await challengeScript();
         widget=window.turnstile.render(form.querySelector('[data-form-challenge]'),{
           sitekey,action:'custom_form','response-field':false,
+          ...(form.hasAttribute('data-footer-newsletter')?{size:'compact'}:{}),
           callback:value=>{token=value;status.textContent='';},
           'expired-callback':()=>{token='';},
           'error-callback':()=>{token='';status.textContent=form.dataset.securityError||'The security check could not complete. Try again.';}

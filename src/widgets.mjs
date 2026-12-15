@@ -1,9 +1,10 @@
 import { readFileSync, readdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { load } from 'cheerio';
-import { escape as e, picture } from './html.mjs';
+import { address, escape as e, picture } from './html.mjs';
 import { applicationTermsVersion } from './forms.mjs';
 import {eventDateRange,eventPhoto} from './events.mjs';
-import {canvasCopyKey, youtubeId, faqDefaults, homepageQuestions, stepButton, teamMarkup, teamPortraitSizes} from '../editor/components.js';
+import {canvasCopyKey, youtubeId, faqDefaults, footerDefaults, homepageQuestions, stepButton, teamMarkup, teamPortraitSizes} from '../editor/components.js';
 
 const partial = name => readFileSync(new URL('../content/partials/' + name + '.html', import.meta.url), 'utf8');
 const upcomingLayout = partial('events-upcoming');
@@ -33,27 +34,76 @@ export function defaultFaq(rows, overrides) {
   }));
 }
 
-function faq(categories, copy, full) {
+function faqAnswerRenderer(settings, portal, catalogue, donationHref) {
+  const pagePath = id => {
+    if (!catalogue) return id;
+    const page = catalogue.byId.get(id);
+    return page && catalogue.paths.get(page.path)?.id === id ? page.path : undefined;
+  };
+  const events = pagePath('/events');
+  const newsletter = catalogue
+    ? pagePath('new-page-newsletter-signup') || catalogue.paths.get('/newsletter-signup')?.path
+    : undefined;
+  const donation = settings?.donation?.href ?? donationHref;
+  const links = {
+    'privacy policy': pagePath('/privacy-policy'),
+    'terms & conditions': pagePath('/terms-conditions'),
+    'tmc portal': portal || 'https://portal.themoralcoalition.org',
+    '10 moral points': pagePath('/10-moral-points'),
+    'events page': events,
+    'general contact form': events && events + '#contact',
+    'gofundme page': /^https:\/\/(?:www\.)?gofundme\.com\//i.test(donation || '') ? donation : undefined,
+    '$moralcoalition': 'https://cash.app/$MoralCoalition',
+    '@moralcoalition': 'https://x.com/MoralCoalition',
+    'newsletter': newsletter,
+    'join us': settings?.join?.href || pagePath('/apply'),
+    'join the coalition': settings?.join?.href || pagePath('/apply')
+  };
+  // Only known destinations and plain email addresses become links; escape all authored text.
+  const pattern = /\b(?:Privacy Policy|Terms & Conditions|TMC Portal|10 Moral Points|Events page|General Contact form|GoFundMe page|newsletter|Join us|Join the Coalition)\b|[$@]MoralCoalition\b|[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
+  return text => {
+    let html = '', offset = 0;
+    for (const match of text.matchAll(pattern)) {
+      const token = match[0];
+      const key = token.toLowerCase();
+      const url = address(Object.hasOwn(links, key) ? links[key] : 'mailto:' + token, 'https://www.themoralcoalition.org');
+      html += e(text.slice(offset, match.index)) + (url ? '<a href="' + e(url) + '">' + e(token) + '</a>' : e(token));
+      offset = match.index + token.length;
+    }
+    return html + e(text.slice(offset));
+  };
+}
+
+function faq(categories, copy, full, editing, settings, portal, catalogue, donationHref) {
   const heading = full ? 'h2' : 'h3';
-  const tabs = full ? '<div class="faq-categories" role="group" aria-label="' + e(copy.categories) + '">' +
+  const renderAnswer = editing ? e : faqAnswerRenderer(settings, portal, catalogue, donationHref);
+  const tabs = full ? '<div class="faq-categories" role="group" aria-label="' + e(copy.categories) + '"' + (editing ? '' : ' hidden') + '>' +
     categories.map(({id,label}, index) => '<button type="button" data-faq-category="' + e(id) +
       '" aria-controls="faq-questions-' + index + '" aria-pressed="' + (index === 0) + '">' + e(label) + '</button>').join('') +
     '</div>' : '';
   const groups = full ? categories : [{questions: homepageQuestions(categories)}];
+  const ids = new Map();
   const panels = groups.map(({label,questions}, index) => {
     const region = full ? ' role="region" aria-label="' + e(label + copy.questionSuffix) + '"' : '';
-    return '<div class="faq-questions" id="faq-questions-' + index + '"' + region + (index ? ' hidden' : '') + '>' +
+    const categoryHeading = full && !editing ? '<p class="faq-result-heading" aria-hidden="true">' + e(label) + '</p>' : '';
+    return '<div class="faq-questions" id="faq-questions-' + index + '"' + region + (editing && index ? ' hidden' : '') + '>' + categoryHeading +
       questions.map((item, question) => {
         const id = 'faq-answer-' + index + '-' + question;
-        return '<div class="faq-question"><' + heading + '><button type="button" aria-expanded="' + (question === 0) +
-          '" aria-controls="' + id + '"><span>' + e(item.title) + '</span>' +
+        const expanded = !editing || question === 0;
+        const base = full && !editing ? 'faq-question-' + createHash('sha256').update(item.title).digest('hex').slice(0,20) : '';
+        const occurrence = base ? (ids.get(base) || 0) + 1 : 0;
+        if (base) ids.set(base, occurrence);
+        const anchor = base && base + (occurrence > 1 ? '-' + occurrence : '');
+        return '<div class="faq-question"' + (anchor ? ' id="' + anchor + '"' : '') + '><' + heading + '><button type="button" aria-expanded="' + expanded +
+          '" aria-controls="' + id + '"' + (editing ? '' : ' disabled') + '><span>' + e(item.title) + '</span>' +
           '<svg class="faq-chevron" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="m4 7 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
-          '</button></' + heading + '><div class="faq-answerPanel" id="' + id + '" aria-hidden="' +
-          (question !== 0) + '"><div class="faq-answerClip"><p class="faq-answer">' + e(item.answer) + '</p></div></div></div>';
+          '</button></' + heading + '><div class="faq-answerPanel" id="' + id + '" aria-hidden="' + !expanded +
+          '"><div class="faq-answerClip"><p class="faq-answer">' + renderAnswer(item.answer) + '</p>' +
+          (anchor ? '<a class="faq-question-link" href="#' + anchor + '">Link to this question</a>' : '') + '</div></div></div>';
       }).join('') + '</div>';
   }).join('');
   const more = full ? '' : '<a class="button site-action faq-more" href="/faq">' + e(copy.homeButton.trim() || faqDefaults.homeButton) + '</a>';
-  return '<section class="faq-root" data-faq aria-label="' + e(copy.region) + '">' + tabs + panels + more + '</section>';
+  return '<section class="faq-root" data-faq' + (editing ? '' : ' data-faq-static') + ' aria-label="' + e(copy.region) + '">' + tabs + panels + more + '</section>';
 }
 
 const posters=new Set(readdirSync(new URL('../public/posters/',import.meta.url)));
@@ -72,7 +122,9 @@ function youtubeVideo(item, promo = false, copy = widgetCopyDefaults.videos) {
 }
 
 function team(items, variants, labels) {
-  return teamMarkup(items, (photo, alt) => picture(photo, alt, variants, { sizes: teamPortraitSizes }), 'team-pages', labels);
+  return teamMarkup(items, (photo, alt) => picture(photo, alt, variants, {
+    sizes: teamPortraitSizes(variants[photo?.split('/').at(-1)])
+  }), 'team-pages', labels);
 }
 
 export function eventAlbums(rows) {
@@ -190,6 +242,7 @@ export const widgetCopyDefaults = {
   contact: {heading:'Contact us',firstName:'First name',lastName:'Last name',email:'Email',inquiry:'Inquiry type',general:'General inquiry',volunteer:'Volunteering',partnership:'Partnership',other:'Other',message:'Write a message',submit:'Submit'},
   application: {legend:'Application details',email:'Email',firstName:'First name',lastName:'Last name',birthday:'Birthday',ageHint:'You must be at least 13 years old to apply.',countryCode:'Country code',chooseCountry:'Choose country code',searchCountries:'Search countries',phone:'Phone (Optional)',address:'Address (Optional)',newsletter:'I’d like to receive the TMC newsletter.',reason:'Why do you wish to become a member of The Moral Coalition?',reasonPlaceholder:'Add answer here',acceptIntro:'I accept the ',terms:'Terms & Conditions',acceptMiddle:' (including media use, for which I may withdraw consent) and acknowledge the ',privacy:'Privacy Policy',acceptEnd:'.',minor:' I confirm I have the parental or guardian permission described in the Terms.',privacyNote:'If approved, you’ll create your membership password in the TMC Portal. Sign in with your registered name and password. If another account has the same name, you may need your account number.',previewNote:'Preview form. Use sample information. A confirmation email will not be sent.',submit:'Submit application',underageError:'Applicants must be at least 13.',phoneError:'Enter a valid phone number including the country code.',countryError:'Country codes could not load. Close and retry or enter a phone number starting with +.'},
   faq:faqDefaults,
+  footer:footerDefaults,
   galleries:{previous:'Previous photo',next:'Next photo',viewPrefix:'View ',footerIntro:'And many more to come! ',footerLink:'View upcoming and past events.',pressLabel:'Media/Press contact: '},
   videos:{playPrefix:'Play '},
   events:{close:'Close event details',view:'View event and share'},
@@ -249,14 +302,14 @@ function configureFormMarkup(markup,kind,settings){
   return $.html();
 }
 
-export function renderSlot(slot, { cms, variants, mode, portal, upcoming, past, contactKey, teamMembers, teamLabels, siteSettings }) {
+export function renderSlot(slot, { cms, variants, mode, portal, upcoming, past, contactKey, teamMembers, teamLabels, siteSettings, canvas, interactive, catalogue, donationHref }) {
   const labels = group => ({...widgetCopyDefaults[group],...siteSettings?.widgetCopy?.[group]});
   const videos=siteSettings?.featuredVideos??cms.TmcFeaturedVideos;
   switch (slot) {
     case 'contact': return configureFormMarkup(contact(contactKey),'contact',siteSettings);
     case 'application': return configureFormMarkup(application(mode, portal),'application',siteSettings);
     case 'faq':
-    case 'faq-page': return faq(siteSettings?.faq ?? defaultFaq(cms.TmcFaqQuestions), labels('faq'), slot === 'faq-page');
+    case 'faq-page': return faq(siteSettings?.faq ?? defaultFaq(cms.TmcFaqQuestions), labels('faq'), slot === 'faq-page', canvas && !interactive, siteSettings, portal, catalogue, donationHref);
     case 'promo': return '<div class="video-root video-promo" data-featured-video>' + youtubeVideo(videos[0], true,labels('videos')) + '</div>';
     case 'videos': return '<div class="video-root"><div class="video-gallery">' + videos.map(item=>youtubeVideo(item,false,labels('videos'))).join('') + '</div></div>';
     case 'team': return team(teamMembers ?? cms.TmcTeamMembers, variants, teamLabels);

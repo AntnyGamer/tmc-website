@@ -16,6 +16,13 @@ import { insertGenericPage,updateArticle,updateBlog,updateNavigation } from './s
 const root = new URL('../content/', import.meta.url);
 const read = path => readFileSync(new URL(path, root), 'utf8');
 export const seed = JSON.parse(read('site.json'));
+export function faqQuestions($) {
+  // Imported copies share the same FAQ; only the canonical widget supplies discovery data.
+  const slot=$('[data-site-slot="faq-page"]').filter((_,node)=>!$(node).closest('[data-import-instance]').length).first();
+  return slot.find('.faq-question').map((_,node)=>({
+    '@type':'Question',name:$(node).find('button').first().text(),acceptedAnswer:{'@type':'Answer',text:$(node).find('.faq-answer').first().text()}
+  })).get();
+}
 export function sharedSettings(settings, home) {
   if(settings?.faq)return settings;
   return {...settings,faq:defaultFaq(seed.cms.TmcFaqQuestions,home?.canvasCopy)};
@@ -333,9 +340,10 @@ export function buildPage(page, options = {}) {
       }
     }
   });
+  const donationHref=$('header a[id$="_r_comp-mu4obubs"]').first().attr('href');
   $('[data-site-slot]').each((_, element) => {
     const node = $(element);
-    node.html(renderSlot(node.attr('data-site-slot'), { ...options, cms: seed.cms, variants, upcoming: options.upcoming ?? [] }));
+    node.html(renderSlot(node.attr('data-site-slot'), { ...options, cms: seed.cms, variants, donationHref, upcoming: options.upcoming ?? [] }));
     if(options.siteSettings?.featuredVideos&&node.is('[data-site-slot="promo"],[data-site-slot="videos"]'))node.attr('data-shared-copy','');
     if (node.attr('data-site-slot') === 'contact') node.attr('data-contact', options.mode ?? 'preview');
   });
@@ -358,7 +366,8 @@ export function buildPage(page, options = {}) {
     menu.html('<summary class="tmc-menu-toggle" aria-label="Menu"><span aria-hidden="true"></span></summary>' + $.html(links));
   });
   const {css:customDesign,enhanced:globalLayout}=applySiteSettings($,options.siteSettings,variants,{
-    path:page.path,assetBase:options.canvas?options.canvasBase||'/_manage/assets':''
+    path:page.path,contactKey:options.contactKey,preview:options.mode!=='production'||options.canvas,
+    assetBase:options.canvas?options.canvasBase||'/_manage/assets':''
   });
   updateBlog($,page,options.catalogue,variants,blogCard,options.canvas);
   if(page.article&&page.indexable&&document.seo.indexable!==false){
@@ -378,10 +387,21 @@ export function buildPage(page, options = {}) {
       video.attr('preload',video.is('[autoplay]')?'metadata':'none');
     } else {
       const button = video.siblings('[data-hook="cover-media-play"]');
-      button.replaceWith($('<a>').attr({
+      if(!button.length)return;
+      const link=$('<a>').attr({
         class: button.attr('class'), href: src, 'aria-label': 'Play video', 'data-cover-video': 'true',
         'data-hook': 'cover-media-play'
-      }).append(button.contents()));
+      }).append(button.contents());
+      button.replaceWith(link);
+      // Related-post and listing cards need a poster, not an embedded player until activation.
+      // Keep the original video element in the editing canvas so video controls remain editable.
+      if(!options.canvas || options.interactive){
+        const sources=video.attr('src')?[src]:video.find('source[src]').map((_,node)=>$(node).attr('src')).get();
+        link.attr('data-video-sources',JSON.stringify(sources.map(path=>path.split('/').at(-1))));
+        const poster=$('<img>').attr({...video.attr(),src:video.attr('poster'),alt:''});
+        for(const attr of ['poster','preload','muted','playsinline','tabindex','autoplay','loop','controls'])poster.removeAttr(attr);
+        video.replaceWith(poster);
+      }
     }
   });
   if(document.canvasCopy&&Object.keys(document.canvasCopy).length){
@@ -410,10 +430,17 @@ export function buildPage(page, options = {}) {
     metadata['og:type']='article';
   }
   const footerSocialUrls=$('footer nav[aria-label="Social Bar"] a[href],footer nav[aria-label="Social links"] a[href]').map((_,node)=>$(node).attr('href')).get();
-  const questions=page.id==='/faq'&&!options.canvas ? $('[data-site-slot="faq-page"] .faq-question').map((_,node)=>({
-    '@type':'Question',name:$(node).find('button').text(),acceptedAnswer:{'@type':'Answer',text:$(node).find('.faq-answer').text()}
-  })).get() : [];
+  const questions=page.id==='/faq'&&!options.canvas ? faqQuestions($) : [];
   const schema=structuredData(page,{...options,questions,footerSocialUrls,articleHeadline:$('main h1').first().text().trim()});
+  // Authored video metadata must describe an actual video, not a removed player or a related-post card.
+  if(schema.some(block=>block['@type']==='VideoObject')){
+    const sources=new Set($('main video:not([data-hook="cover-media-first-frame"])[src],main video:not([data-hook="cover-media-first-frame"]):not([src]) source[src]')
+      .map((_,node)=>URL.parse($(node).attr('src'),page.canonical)?.href).get());
+    for(let index=schema.length-1;index>=0;index--){
+      const block=schema[index];
+      if(block['@type']==='VideoObject'&&!sources.has(block.contentUrl))schema.splice(index,1);
+    }
+  }
   if(page.article){
     const article=schema.find(block=>['Article','BlogPosting','NewsArticle'].includes(block['@type']));
     metadata['article:author']=page.article.author;
@@ -501,17 +528,18 @@ export function buildPage(page, options = {}) {
   const preload=heroHints?'<link rel="preload" as="image" fetchpriority="high"'+
     (srcset?' imagesrcset="'+e(srcset)+'" imagesizes="'+e(hero.attr('sizes'))+'"':' href="'+homeHero+'"')+'>'+
     '<link rel="preload" as="font" type="font/woff2" href="/fonts/gloock.woff2" crossorigin>':'';
+  const enhanced=imports.enhanced||effects||$('footer [data-newsletter-form]').length||options.canvas;
   const script = options.canvas && !options.interactive ? '' :
     ($('form[data-application]').length && !options.canvas ? '<script src="/apply/phone.js" defer></script>' : '') +
     '<script src="' + versioned('/site.js',canvasBase) + '" defer></script>' +
-    (imports.enhanced||effects||options.canvas?'<script src="'+versioned('/blocks.js',canvasBase)+'" defer></script>':'');
+    (enhanced?'<script src="'+versioned('/blocks.js',canvasBase)+'" defer></script>':'');
   const style=styles||customDesign||imports.css?'<style>'+imports.css+'\n'+styles+'\n'+customDesign+'</style>':'';
-  const blockStyles=imports.enhanced||effects||globalLayout||options.canvas?'<link rel="stylesheet" href="'+versioned('/blocks.css',canvasBase)+'">':'';
+  const blockStyles=enhanced||globalLayout?'<link rel="stylesheet" href="'+versioned('/blocks.css',canvasBase)+'">':'';
   const frameFix = '<div id="SITE_CONTAINER">'  + $('#main_MF').prop('outerHTML') + '</div>';
   const head = Object.entries(metadata).map(([name, value]) =>
     '<meta ' + (/^(og|article):/.test(name) ? 'property' : 'name') + '="' + e(name) + '" content="' + e(value) + '">').join('');
   return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
-    preload + '<title>' + e(title) + '</title><link rel="canonical" href="' + e(page.canonical) + '">' + head + (options.canvas?'':'<link rel="icon" type="image/png" href="'+siteIcon+'"><link rel="alternate" type="application/rss+xml" title="The Moral Coalition" href="/rss.xml">') +
+    preload + '<title>' + e(title) + '</title><link rel="canonical" href="' + e(page.canonical) + '">' + (questions.length && !options.noindex && page.indexable && document.seo.indexable!==false ? '<link rel="alternate" type="text/plain" href="'+e(new URL('/faq.txt',page.canonical).href)+'" title="Frequently asked questions (plain text)">' : '') + head + (options.canvas?'':'<link rel="icon" type="image/png" href="'+siteIcon+'"><link rel="alternate" type="application/rss+xml" title="The Moral Coalition" href="/rss.xml">') +
     '<link rel="stylesheet" href="' + versioned('/layout/'+(layoutKeys.get(page.key??'home')??page.key??'home')+'.css',canvasBase) + '"><link rel="stylesheet" href="' + versioned('/site.css',canvasBase) + '">' + '<link rel="stylesheet" href="'+versioned(canvasBase?'/layout/footer.css':'/footer.css',canvasBase)+'">' + blockStyles + style +
     (options.canvas || !schema.length ? '' : schema.map(block => '<script type="application/ld+json">' + json(block) + '</script>').join('')) +
     '</head><body class="responsive"' + (options.canvas ? ' data-canvas="true" data-design-version="'+(options.designVersion??0)+'"' : '') + '><a class="site-skip" href="#' + e($('main').first().attr('id')) + '">Skip to content</a>' +

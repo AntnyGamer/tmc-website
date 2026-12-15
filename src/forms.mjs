@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { json } from 'express';
 import {formConfig,idPattern} from './document.mjs';
 import {pageCatalogue} from './pages.mjs';
+import {footerNewsletterId} from '../editor/components.js';
 
 const email = z.email().max(254).transform(value => value.toLowerCase());
 const idempotency = z.uuid();
@@ -103,6 +104,9 @@ export function registerForms(app, { store, mode, origin, delivery, seed, newsle
   function publishedForm(route,id,type){
     const {documents}=store.published();
     const page=pageCatalogue(seed,documents).paths.get(route);
+    if(type==='newsletter'&&id===footerNewsletterId&&route==='/'&&page&&!documents['@site-settings']?.footerLayout){
+      return {page,form:{id,type}};
+    }
     const doc=page&&documents[page.id];
     const section=doc?.sections.find(item=>item.blocks.some(block=>block.id===id));
     const ancestry=[section?.id,id];

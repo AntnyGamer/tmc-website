@@ -71,8 +71,14 @@ export function discoveryText(pages,events){
     if(rows.length)lines.push('## '+heading,'',...rows.map(page=>link(page.title,page.canonical,page.description)),'');
   }
   if(events.length)lines.push('## Public event pages','',...events.map(event=>{const {canonical,description}=eventDiscovery(event);return link(event.title,canonical,description.replace(/\s+/g,' ').slice(0,250));}),'');
-  lines.push('## Discovery feeds','',link('Sitemap',origin+'/sitemap.xml',''),link('RSS feed',origin+'/rss.xml',''),'');
+  lines.push('## Discovery feeds','');
+  if(pages.some(page=>page.id==='/faq'))lines.push(link('Frequently asked questions (plain text)',origin+'/faq.txt','Full published questions and answers'));
+  lines.push(link('Sitemap',origin+'/sitemap.xml',''),link('RSS feed',origin+'/rss.xml',''),'');
   return lines.join('\n');
+}
+
+export function faqText(page,questions){
+  return [page.title,page.canonical,'',...questions.flatMap(({name,acceptedAnswer})=>[name,acceptedAnswer.text,''])].join('\n');
 }
 
 export function eventDetail(event,settings){
@@ -96,6 +102,7 @@ export function eventDetail(event,settings){
 export function registerPublicDiscovery(app,{published,getEvents,renderEvent}){
   app.get('/events/:id',async(req,res,next)=>{
     if(!/^[1-9]\d{0,17}$/.test(req.params.id))return next();
+    res.set('Cache-Control','no-store');
     const events=await getEvents();
     if(!getEvents.ready)return res.set('Retry-After','60').sendStatus(503);
     const event=events.find(item=>item.id===req.params.id);

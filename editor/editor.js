@@ -1,4 +1,4 @@
-import {fontAlias,isFont,safeLink,blockMarkup,faqDefaults,homepageQuestions,formDefaults,galleryDefaults,newsletterDefaults,maxTeamMembers,teamDefaults,teamMarkup,teamPageId,teamSlideSize,canvasCopyEntries,canvasCopyKey,textWidthWrapper,textWidthRules,layoutMarker,orderedSectionComponents,expandedTextAt,appendArticleBody,proseMarkup} from './components.js';
+import {fontAlias,isFont,safeLink,blockMarkup,faqDefaults,footerDefaults,homepageQuestions,formDefaults,galleryDefaults,newsletterDefaults,maxTeamMembers,teamDefaults,teamMarkup,teamPageId,teamSlideSize,canvasCopyEntries,canvasCopyKey,textWidthWrapper,textWidthRules,layoutMarker,orderedSectionComponents,expandedTextAt,appendArticleBody,proseMarkup} from './components.js';
 
 import {createCanvasTools} from './editor.js?canvas=tools';
 
@@ -3294,6 +3294,7 @@ const widgetCopyDefaults={
   contact:{heading:'Contact us',firstName:'First name',lastName:'Last name',email:'Email',inquiry:'Inquiry type',general:'General inquiry',volunteer:'Volunteering',partnership:'Partnership',other:'Other',message:'Write a message',submit:'Submit'},
   application:{legend:'Application details',email:'Email',firstName:'First name',lastName:'Last name',birthday:'Birthday',ageHint:'You must be at least 13 years old to apply.',countryCode:'Country code',chooseCountry:'Choose country code',searchCountries:'Search countries',phone:'Phone (Optional)',address:'Address (Optional)',newsletter:'I’d like to receive the TMC newsletter.',reason:'Why do you wish to become a member of The Moral Coalition?',reasonPlaceholder:'Add answer here',acceptIntro:'I accept the ',terms:'Terms & Conditions',acceptMiddle:' (including media use, for which I may withdraw consent) and acknowledge the ',privacy:'Privacy Policy',acceptEnd:'.',minor:' I confirm I have the parental or guardian permission described in the Terms.',privacyNote:'If approved, you’ll create your membership password in the TMC Portal. Your name and account number will appear on the portal’s public sign-in list.',previewNote:'Preview form. Use sample information. A confirmation email will not be sent.',submit:'Submit application',underageError:'Applicants must be at least 13.',phoneError:'Enter a valid phone number including the country code.',countryError:'Country codes could not load. Close and retry or enter a phone number starting with +.'},
   faq:faqDefaults,
+  footer:footerDefaults,
   galleries:{previous:'Previous photo',next:'Next photo',viewPrefix:'View ',footerIntro:'And many more to come! ',footerLink:'View upcoming and past events.',pressLabel:'Media/Press contact: '},
   videos:{playPrefix:'Play '},
   events:{close:'Close event details',view:'View event and share'},
@@ -3303,7 +3304,7 @@ function widgetCopyEditor(overrides={}){
   const root=$('global-widget-copy');root.replaceChildren();const groups=[];
   for(const [group,fields] of Object.entries(widgetCopyDefaults)){
     const details=document.createElement('details');details.className='fields';
-    const summary=document.createElement('summary');summary.textContent={contact:'Contact form',application:'Membership application',faq:'FAQ labels',galleries:'Event gallery labels',videos:'Video labels',events:'Event dialog labels',feedback:'Form feedback and security messages'}[group];
+    const summary=document.createElement('summary');summary.textContent={contact:'Contact form',application:'Membership application',faq:'FAQ labels',footer:'Footer content',galleries:'Event gallery labels',videos:'Video labels',events:'Event dialog labels',feedback:'Form feedback and security messages'}[group];
     details.append(summary);root.append(details);const inputs=[];
     for(const [key,original] of Object.entries(fields)){
       const label=key.replace(/([A-Z])/g,' $1').replace(/^./,char=>char.toUpperCase());
@@ -3317,9 +3318,10 @@ function widgetCopyEditor(overrides={}){
     if(Object.keys(changes).length)copy[group]=changes;
   }return Object.keys(copy).length?copy:undefined;};
 }
-function faqEditor(groups, selectedTitle){
+function faqEditor(groups, selectedTitle, defaults){
   const root=$('global-faq');
-  const home=homepageQuestions(groups);
+  let home=homepageQuestions(groups);
+  let restored=false;
   function unfeature(item){
     const index=home.indexOf(item);
     if(index>=0)home.splice(index,1);
@@ -3352,6 +3354,21 @@ function faqEditor(groups, selectedTitle){
       const input=control(root,label,value,options);
       fields.set(label,input);
       return input;
+    }
+    if(defaults?.faq){
+      const status=document.createElement('p');
+      status.textContent=(defaults.faqPublishedMatches?'Published FAQ matches repository defaults.':'Published FAQ differs from repository defaults.')+' '+
+        (restored?'Repository defaults loaded into this unsaved draft. Save or publish to apply them.':
+        defaults.faqDraftMatches?'Saved FAQ draft matches repository defaults.':'Saved FAQ draft differs from repository defaults.');
+      root.append(status);
+      const restore=button('Load repository FAQ defaults',()=>{
+        if(!confirm('Replace the FAQ questions, answers, categories and homepage order in this draft with the repository defaults? Other site settings will not change. Nothing is published until you publish.'))return;
+        groups.splice(0,groups.length,...structuredClone(defaults.faq));
+        home=homepageQuestions(groups);
+        group=groups[0];current=group.questions[0];restored=true;
+        render();
+      });
+      root.append(restore);
     }
     const categoryOptions=groups.map(({id,label})=>[label||'New category',id]);
     const category=field('Category',group.id,{values:categoryOptions});
@@ -3595,9 +3612,9 @@ function getGlobal(){
   if(typography)settings.typography=typography;
   return settings;
 }
-function setGlobal(settings,selectedTitle){
+function setGlobal(settings,selectedTitle,defaults){
   designDraft=structuredClone(settings);
-  readFaq=faqEditor(settings.faq,selectedTitle);
+  readFaq=faqEditor(settings.faq,selectedTitle,defaults);
   assetOptions($('global-logo'),'image',settings.logo,'Site default');
   for(const field of ['headings','body'])$('global-'+field).replaceChildren(
     option('Site default',''),...fonts.map(value=>option(value)),...userFonts());
@@ -3661,8 +3678,8 @@ async function saveGlobal(){
 }
 function openSiteDesign(section,selectedTitle){
   return task(async()=>{
-    const data=await request('site-settings');
-    globalVersion=data.version;globalRevision=data.revision;setGlobal(data.settings,selectedTitle);
+    const data=await request('site-settings?faq=true');
+    globalVersion=data.version;globalRevision=data.revision;setGlobal(data.settings,selectedTitle,data.defaults);
     $('global-status').textContent='';
     if(section)$('design-'+section).open=true;
     $('global-dialog').showModal();

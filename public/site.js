@@ -122,24 +122,41 @@ function movePhoto(increment) {
   showPhoto(photos[photoIndex]);
 }
 
-for (const link of document.querySelectorAll('[data-cover-video]')) {
-  link.addEventListener('click', async event => {
-    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    const video = link.parentElement.querySelector('video');
+document.addEventListener('click', async event => {
+  const link=event.target.closest('[data-cover-video]');
+  if(!link || event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)return;
+  event.preventDefault();
+  try {
+    let video = link.parentElement.querySelector('video');
+    if(!video){
+      const poster=link.parentElement.querySelector('img[data-hook="cover-media-first-frame"]');
+      if(!poster){location.assign(link.href);return;}
+      video=document.createElement('video');
+      for(const {name,value} of poster.attributes){
+        if(!['src','alt','aria-hidden'].includes(name))video.setAttribute(name,value);
+      }
+      video.poster=poster.src;
+      video.playsInline=true;
+      video.preload='none';
+      for(const name of JSON.parse(link.dataset.videoSources)){
+        const source=document.createElement('source');
+        source.src=new URL(name,link.href).href;
+        source.type='video/mp4';
+        video.append(source);
+      }
+      poster.replaceWith(video);
+    }
     video.controls = true;
     video.muted = false;
     video.removeAttribute('aria-hidden');
     video.removeAttribute('tabindex');
-    try {
-      await video.play();
-      link.hidden = true;
-      video.focus();
-    } catch {
-      location.assign(link.href);
-    }
-  });
-}
+    await video.play();
+    link.hidden = true;
+    video.focus();
+  } catch {
+    location.assign(link.href);
+  }
+});
 
 let playingVideo;
 function playVideo(video, autoplay = false) {
@@ -190,14 +207,196 @@ if (fallbackMenu) {
   fallbackMenu.replaceWith(replacement);
 }
 
+function initializeFaqSearch(faq, categories, controls, category, open) {
+  const fold = text => text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/['’]/g, '');
+  const normalize = text => fold(text).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const groups = categories.map(button => {
+    const panel = controls(button);
+    const heading = panel.querySelector('.faq-result-heading');
+    heading.hidden = true;
+    const rows = [...panel.querySelectorAll('.faq-question')].map(row => {
+      const question = row.querySelector('button');
+      const title = question.querySelector('span');
+      const answer = row.querySelector('.faq-answer');
+      const text = normalize([button.textContent, title.textContent, answer.textContent].join(' '));
+      return {row, question, title, answer, text};
+    });
+    const count = document.createElement('span');
+    count.className = 'faq-category-count';
+    count.textContent = String(rows.length);
+    count.setAttribute('aria-hidden', 'true');
+    button.setAttribute('aria-label', button.textContent + ', ' + rows.length + (rows.length === 1 ? ' question' : ' questions'));
+    button.append(count);
+    return {button, panel, heading, rows};
+  });
+  let active = categories.find(button => button.getAttribute('aria-pressed') === 'true') ?? categories[0];
+  // undefined means no active search; null means the previous category was fully collapsed.
+  let previouslyOpen;
+  const toolbar = document.createElement('div');
+  toolbar.className = 'faq-search';
+  toolbar.innerHTML = '<label>Search questions<input type="search" placeholder="Search questions and answers" autocomplete="off"></label>' +
+    '<button type="button" class="faq-search-clear" aria-label="Clear search" hidden>Clear</button><p class="faq-search-status" role="status"></p>';
+  faq.prepend(toolbar);
+  const input = toolbar.querySelector('input');
+  const clear = toolbar.querySelector('button');
+  const status = toolbar.querySelector('[role="status"]');
+  const total = groups.reduce((count, group) => count + group.rows.length, 0);
+  const overview = total + (total === 1 ? ' question across ' : ' questions across ') +
+    groups.length + (groups.length === 1 ? ' category' : ' categories');
+  status.textContent = overview;
+
+  function select(button, restore = false) {
+    input.value = '';
+    clear.hidden = true;
+    const wasSearching = previouslyOpen !== undefined;
+    if (!wasSearching && button === active) return;
+    active = button;
+    status.textContent = overview;
+    if (wasSearching) {
+      clearHighlights();
+      for (const {heading, rows} of groups) {
+        heading.hidden = true;
+        for (const {row} of rows) row.hidden = false;
+      }
+    }
+    category(button);
+    if (wasSearching && restore) {
+      for (const {question} of groups.find(group => group.button === button).rows) {
+        open(question, question === previouslyOpen);
+      }
+    }
+    previouslyOpen = undefined;
+  }
+
+  function reset() {
+    select(active, true);
+  }
+
+  function clearHighlights() {
+    for (const mark of faq.querySelectorAll('mark[data-faq-match]')) {
+      const parent = mark.parentNode;
+      mark.replaceWith(...mark.childNodes);
+      parent.normalize();
+    }
+  }
+
+  // Match normalized text while retaining the original spelling and existing answer links.
+  function highlight(root, terms) {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    for (const node of nodes) {
+      let value = '', offset = 0;
+      const starts = [], ends = [];
+      for (const char of node.data) {
+        const part = fold(char).replace(/[^\p{L}\p{N}]/gu, ' ');
+        for (let i = 0; i < part.length; i++) {
+          starts.push(offset);
+          ends.push(offset + char.length);
+        }
+        value += part;
+        offset += char.length;
+      }
+      const matches = [];
+      for (const term of terms) {
+        let index = value.indexOf(term);
+        while (index >= 0) {
+          matches.push([starts[index], ends[index + term.length - 1]]);
+          index = value.indexOf(term, index + term.length);
+        }
+      }
+      matches.sort((a,b) => a[0] - b[0]);
+      const ranges = [];
+      for (const match of matches) {
+        if (ranges.length && match[0] <= ranges.at(-1)[1]) ranges.at(-1)[1] = Math.max(ranges.at(-1)[1], match[1]);
+        else ranges.push(match);
+      }
+      if (!ranges.length) continue;
+      const fragment = document.createDocumentFragment();
+      let cursor = 0;
+      for (const [start,end] of ranges) {
+        fragment.append(node.data.slice(cursor, start));
+        const mark = document.createElement('mark');
+        mark.dataset.faqMatch = '';
+        mark.textContent = node.data.slice(start, end);
+        fragment.append(mark);
+        cursor = end;
+      }
+      fragment.append(node.data.slice(cursor));
+      node.replaceWith(fragment);
+    }
+  }
+
+  function filter() {
+    const terms = normalize(input.value).split(/\s+/).filter(Boolean);
+    clear.hidden = !input.value;
+    if (!terms.length) {
+      if (previouslyOpen !== undefined) {
+        const value = input.value;
+        reset();
+        input.value = value;
+        clear.hidden = !value;
+      }
+      return;
+    }
+    const starting = previouslyOpen === undefined;
+    if (starting) {
+      previouslyOpen = groups.find(group => group.button === active).rows
+        .find(({question}) => question.getAttribute('aria-expanded') === 'true')?.question ?? null;
+    }
+    clearHighlights();
+    let count = 0;
+    for (const {button, panel, heading, rows} of groups) {
+      button.setAttribute('aria-pressed', 'false');
+      let matches = 0;
+      for (const {row, question, title, answer, text} of rows) {
+        const match = terms.every(term => text.includes(term));
+        row.hidden = !match;
+        if (starting || !match) open(question, false);
+        if (match) {
+          highlight(title, terms);
+          highlight(answer, terms);
+          matches++;
+        }
+      }
+      panel.hidden = !matches;
+      heading.hidden = !matches;
+      if (matches) highlight(heading, terms);
+      count += matches;
+    }
+    status.textContent = count === 0 ? 'No matching questions. Try a different search.' :
+      count + (count === 1 ? ' matching question' : ' matching questions');
+  }
+  input.addEventListener('input', filter);
+  input.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && input.value) {
+      event.preventDefault();
+      reset();
+    }
+  });
+  clear.addEventListener('click', () => {
+    reset();
+    input.focus();
+  });
+  return {select};
+}
+
+// One handler per live widget; removed preview widgets must not retain window listeners.
+const faqHashHandlers = new WeakMap();
+window.addEventListener('hashchange', () => {
+  const row = document.getElementById(location.hash.slice(1));
+  const faq = row?.closest('[data-faq]');
+  if (faq) faqHashHandlers.get(faq)?.();
+});
 function initializeFaq() {
  for (const faq of document.querySelectorAll('[data-faq]:not([data-faq-ready])')) {
-  faq.dataset.faqReady='';
   const categories = [...faq.querySelectorAll('[data-faq-category]')];
   const controls = button => document.getElementById(button.getAttribute('aria-controls'));
   function open(question, expanded) {
     question.setAttribute('aria-expanded', String(expanded));
-    controls(question).setAttribute('aria-hidden', String(!expanded));
+    const panel = controls(question);
+    panel.setAttribute('aria-hidden', String(!expanded));
+    panel.inert = !expanded;
   }
   function category(selected) {
     for (const button of categories) {
@@ -207,21 +406,76 @@ function initializeFaq() {
     controls(selected).querySelectorAll('[aria-expanded]').forEach((question, index) => open(question, index === 0));
   }
   const requested = new URLSearchParams(location.search).get('categoryId');
-  const selected = categories.find(button => button.dataset.faqCategory === requested);
+  const selected = categories.find(button => button.dataset.faqCategory === requested) ?? categories[0];
+  // Server-rendered answers start open so the full FAQ remains readable without JavaScript.
+  for (const panel of faq.querySelectorAll('.faq-questions')) {
+    panel.querySelectorAll('button[aria-expanded]').forEach((question, index) => {
+      question.disabled = false;
+      open(question, index === 0);
+    });
+  }
   if (selected) category(selected);
+  const tabs = faq.querySelector('.faq-categories');
+  if (tabs) tabs.hidden = false;
+  faq.removeAttribute('data-faq-static');
+  let search;
+  // The editor only loads this script in interactive Preview mode.
+  if (categories.length && faq.closest('[data-site-slot="faq-page"]')) {
+    search = initializeFaqSearch(faq, categories, controls, category, open);
+  }
+  function revealLinkedQuestion() {
+    const row = document.getElementById(location.hash.slice(1));
+    if (!row?.matches('.faq-question') || !faq.contains(row)) return;
+    const tab = categories.find(button => controls(button) === row.closest('.faq-questions'));
+    if (!tab) return;
+    search.select(tab);
+    const question = row.querySelector('button[aria-expanded]');
+    row.closest('.faq-questions').querySelectorAll('button[aria-expanded]').forEach(item => open(item, item === question));
+    requestAnimationFrame(() => row.scrollIntoView({block:'start'}));
+  }
+  if (search) {
+    if (navigator.clipboard?.writeText) {
+      for (const link of faq.querySelectorAll('.faq-question-link')) {
+        link.textContent = 'Copy question link';
+        link.setAttribute('aria-live', 'polite');
+      }
+    }
+    faqHashHandlers.set(faq, revealLinkedQuestion);
+    revealLinkedQuestion();
+  }
   faq.addEventListener('click', event => {
+    const link = event.target.closest('.faq-question-link');
+    if (link && link.textContent !== 'Link to this question' && navigator.clipboard?.writeText && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+      event.preventDefault();
+      const url = new URL(document.querySelector('link[rel="canonical"]')?.href || location.href);
+      url.hash = link.hash;
+      navigator.clipboard.writeText(url.href).then(() => {
+        link.textContent = 'Link copied';
+      }).catch(() => {
+        link.textContent = 'Link to this question';
+        location.hash = link.hash;
+      });
+      return;
+    }
     const button = event.target.closest('button');
     if (!button) return;
-    if (button.hasAttribute('data-faq-category')) category(button);
-    else if (button.hasAttribute('aria-expanded')) {
+    if (button.hasAttribute('data-faq-category')) {
+      if (search) search.select(button);
+      else category(button);
+    } else if (button.hasAttribute('aria-expanded')) {
       const expanded = button.getAttribute('aria-expanded') === 'true';
       button.closest('.faq-questions').querySelectorAll('[aria-expanded]').forEach(question => open(question, question === button && !expanded));
     }
   });
+  faq.dataset.faqReady='';
  }
 }
 initializeFaq();
 if(document.body.matches('[data-canvas]'))document.addEventListener('tmc:canvas-update',initializeFaq);
+else window.addEventListener('pageshow', event => {
+  // A back/forward snapshot can bypass HTTP no-store; request the current publication.
+  if(event.persisted && document.querySelector('[data-faq]'))location.reload();
+});
 
 document.addEventListener('keydown', event => {
   const carousel = event.target.closest('[data-carousel], [data-gallery]:not([data-managed-gallery])');
