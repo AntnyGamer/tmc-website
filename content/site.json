@@ -2490,7 +2490,7 @@
         "categoryId": "99394a78-8703-467f-a11d-4bff25816a26",
         "answer": "We aim to make a meaningful impact at the local, national, and eventually global level by promoting moral and traditional values. We measure success by the positive impact of our efforts, rather than expecting society to become perfect.",
         "category": "About TMC",
-        "title": "What does success look like for your organization?"
+        "title": "What does \"success\" look like for your movement?"
       },
       {
         "categoryPosition": 1,
@@ -2519,7 +2519,7 @@
         "categoryId": "a1ee3748-9099-4c63-ae7c-1c4c5da539af",
         "answer": "No. The Moral Coalition is not affiliated with a political party or committed to a particular political ideology. We support positions that align with our values, regardless of which side of the political aisle they come from. Our members may hold different political views.",
         "category": "Beliefs & Principles",
-        "title": "Is The Moral Coalition affiliated with a political party or ideology?"
+        "title": "Does The Moral Coalition have a set political ideology?"
       },
       {
         "categoryPosition": 2,
@@ -2606,7 +2606,7 @@
         "categoryId": "get-involved",
         "answer": "Yes. You can share our organization with friends and family, donate, or attend our public events without becoming a member. Please check event details for registration and attendance requirements.",
         "category": "Get Involved",
-        "title": "Can I support The Moral Coalition without becoming a member?"
+        "title": "Can I support the organization without becoming a member?"
       },
       {
         "categoryPosition": 4,
