@@ -165,7 +165,7 @@ function renderDefaultFooter($,settings,options){
   const navigation=$('<nav aria-label="Footer navigation">');
   $('header nav[aria-label="Site"]').first().find('a[href]').each((_,node)=>{
     const item=$(node),href=item.attr('href'),label=item.text().trim();
-    if(!label)return;
+    if(!label||href===privacy||href===terms)return;
     const entry=link(href,label);
     if(href===options.path)entry.attr('aria-current','page');
     navigation.append(entry);
@@ -191,8 +191,8 @@ function renderDefaultFooter($,settings,options){
   const newsletter=column('newsletterHeading').addClass('tmc-footer-newsletter').append(copyNode('p','newsletterDescription'));
   newsletter.append($(blockMarkup({id:footerNewsletterId,type:'newsletter',config:{
     title:'',formLabel:copy.newsletterHeading,emailLabel:copy.emailLabel,emailPlaceholder:copy.emailPlaceholder,
-    consent:copy.consent,privacyLabel:copy.privacyLabel,privacyHref:privacy,button:copy.subscribe
-  }},{route:'/',contactKey:options.contactKey,preview:options.preview})).attr({'data-shared-copy':'','data-footer-newsletter':''}));
+    consent:copy.consent,button:copy.subscribe
+  }},{route:'/',contactKey:options.contactKey,preview:options.preview,showPrivacyLink:false})).attr({'data-shared-copy':'','data-footer-newsletter':''}));
   const legal=$('<div class="tmc-footer-legal">').append($('<div class="tmc-footer-policies">').append(
     link(privacy,copy.privacyLabel).attr('data-footer-copy','privacyLabel'),
     link(terms,copy.termsLabel).attr('data-footer-copy','termsLabel')),copyright);

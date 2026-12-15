@@ -193,7 +193,7 @@ function form(block,{route,contactKey,preview}){
     html`<button class="button site-action" type="submit"`+(!preview&&!contactKey?' disabled':'')+html`>${submitLabel}</button>`+
     '<p data-form-result role="status" tabindex="-1"></p></form>';
 }
-function newsletter(block,{route,contactKey,preview}){
+function newsletter(block,{route,contactKey,preview,showPrivacyLink=true}){
   const copy={...newsletterDefaults,...block.config};
   const accessible=copy.title?html` aria-labelledby="newsletter-title-${block.id}"`:html` aria-label="${copy.formLabel}"`;
   return html`<form method="post" action="/submit/newsletter" data-managed-form="${block.id}" data-newsletter-form data-page-route="${route}"
@@ -204,8 +204,8 @@ function newsletter(block,{route,contactKey,preview}){
     (copy.title?html`
     <h3 id="newsletter-title-${block.id}">${copy.title}</h3>`:'')+html`
     <label>${copy.emailLabel} <input name="email" type="email" maxlength="254" autocomplete="email" placeholder="${copy.emailPlaceholder}" required></label>
-    <label class="managed-check"><input type="checkbox" name="consent" required> ${copy.consent}</label>
-    <p><a href="${copy.privacyHref}">${copy.privacyLabel}</a></p>
+    <label class="managed-check"><input type="checkbox" name="consent" required> ${copy.consent}</label>`+
+    (showPrivacyLink?html`<p><a href="${copy.privacyHref}">${copy.privacyLabel}</a></p>`:'')+html`
     <label hidden>Website <input name="website" autocomplete="off" tabindex="-1"></label>
     <div data-form-challenge></div>`+
     (!preview&&!contactKey?html`<p>${copy.unavailable}</p>`:'')+
