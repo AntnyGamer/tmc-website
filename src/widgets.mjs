@@ -122,7 +122,9 @@ function youtubeVideo(item, promo = false, copy = widgetCopyDefaults.videos) {
 }
 
 function team(items, variants, labels) {
-  return teamMarkup(items, (photo, alt) => picture(photo, alt, variants, { sizes: teamPortraitSizes }), 'team-pages', labels);
+  return teamMarkup(items, (photo, alt) => picture(photo, alt, variants, {
+    sizes: teamPortraitSizes(variants[photo?.split('/').at(-1)])
+  }), 'team-pages', labels);
 }
 
 export function eventAlbums(rows) {

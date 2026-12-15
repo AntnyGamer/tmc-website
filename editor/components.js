@@ -218,7 +218,12 @@ export const maxTeamMembers = 100;
 export const teamSlideSize = 4;
 export const teamDefaults={regionLabel:'Key volunteers',previousLabel:'Previous team profiles',nextLabel:'Next team profiles',
   portraitPrefix:'Portrait of ',slideLabel:'Slide'};
-export const teamPortraitSizes = '(max-width: 1023px) 240px, 180px';
+export function teamPortraitSizes(image) {
+  // object-fit: cover crops wide photos to the tall portrait frame. Request enough
+  // source pixels for the visible crop, not just the width of the frame.
+  const scale=image?.width>0&&image?.height>0?Math.max(1,image.width/image.height*1.7193):1;
+  return '(max-width: 1023px) '+Math.ceil(240*scale)+'px, '+Math.ceil(20*scale*100)/100+'vw';
+}
 
 const chevron = direction => '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="' +
   (direction < 0 ? 'M15.5 5 L8.5 12 L15.5 19' : 'M8.5 5 L15.5 12 L8.5 19') + '"/></svg>';
