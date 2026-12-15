@@ -2524,7 +2524,7 @@
       {
         "categoryPosition": 2,
         "categoryId": "a1ee3748-9099-4c63-ae7c-1c4c5da539af",
-        "answer": "We oppose behaviors such as infidelity, dishonesty, domestic and sexual abuse, and pornography, as well as other actions that undermine moral responsibility and healthy relationships. Our 10 Moral Points explain our core principles in greater detail.",
+        "answer": "We oppose behaviors such as infidelity, dishonesty, domestic and sexual abuse, and pornography, as well as other actions that undermine moral responsibility and healthy relationships. We believe men and women have equal human worth and dignity. Our 10 Moral Points explain our core principles in greater detail.",
         "category": "Beliefs & Principles",
         "title": "What does The Moral Coalition consider immoral behavior?"
       },
@@ -2545,7 +2545,7 @@
       {
         "categoryPosition": 3,
         "categoryId": "a23119c8-6823-4185-b351-217dada96897",
-        "answer": "You must be at least 13 years old to apply. Although TMC is youth-driven, there is no upper age limit. Membership is free, and there is no fixed activity requirement, though we encourage members to participate when they can. Members may leave at any time by contacting us.",
+        "answer": "You must be at least 13 years old to apply. Although TMC is youth-driven, there is no upper age limit. National membership is free, and there is no fixed national activity requirement, though we encourage members to participate when they can. Members may leave at any time by contacting us.",
         "category": "Membership",
         "homePosition": 2,
         "title": "What are the requirements to be a member?"
@@ -2553,7 +2553,7 @@
       {
         "categoryPosition": 3,
         "categoryId": "a23119c8-6823-4185-b351-217dada96897",
-        "answer": "Select “Join us” in the site header or “Join the Coalition” on our homepage to open the application. Applications are manually reviewed to confirm that applicants are genuine and interested in our mission, protect members’ safety and privacy, and maintain community standards. If approved, you will receive instructions for activating your TMC Portal account.",
+        "answer": "Select “Join us” in the site header or “Join the Coalition” on our homepage to open the application. Verify your email address after submitting the application. Applications are then manually reviewed to confirm that applicants are genuine and interested in our mission, protect members’ safety and privacy, and maintain community standards. If approved, you will receive instructions for activating your TMC Portal account.",
         "category": "Membership",
         "homePosition": 6,
         "title": "How can I join The Moral Coalition?"
@@ -2568,7 +2568,7 @@
       {
         "categoryPosition": 3,
         "categoryId": "a23119c8-6823-4185-b351-217dada96897",
-        "answer": "Members can connect with others who share similar values, participate in member-only activities, and contribute to organizational initiatives. The TMC Portal provides access to events, announcements, polls, suggestions, and membership features.",
+        "answer": "Members can connect with others who share similar values, participate in member-only activities, and contribute to organizational initiatives. The TMC Portal provides access to events, announcements, polls, suggestions, membership features, and a digital membership card.",
         "category": "Membership",
         "title": "What are the benefits of membership?"
       },
@@ -2580,6 +2580,13 @@
         "title": "What should parents or guardians know about participation?"
       },
       {
+        "categoryPosition": 3,
+        "categoryId": "a23119c8-6823-4185-b351-217dada96897",
+        "answer": "No. National membership has no fixed activity requirement. Members are encouraged to participate in ways that suit their interests and availability, such as community service, educational projects, online outreach, and other activities. Individual chapters may have their own participation requirements.",
+        "category": "Membership",
+        "title": "Do I have to participate in protests or rallies to be a member?"
+      },
+      {
         "categoryPosition": 4,
         "categoryId": "get-involved",
         "answer": "We participate in peaceful public advocacy, community service, fundraisers, educational events, meetings, social activities, and online outreach. Our Moral Action Initiative focuses on direct educational and advocacy efforts to discourage immoral behavior and promote our moral principles.",
@@ -2589,7 +2596,7 @@
       {
         "categoryPosition": 4,
         "categoryId": "get-involved",
-        "answer": "Yes. You can participate remotely through online activities, discussions, and opportunities available through the TMC Portal. You do not need to live near our in-person activities to become a member. If you live outside the United States and have questions about participating, contact us.",
+        "answer": "Yes. You can participate remotely through online activities, discussions, and opportunities available through the TMC Portal. You do not need to live near our in-person activities to become a member. Members outside the United States can also participate remotely, subject to applicable eligibility, safety, and program requirements.",
         "category": "Get Involved",
         "homePosition": 5,
         "title": "Can I participate remotely?"
@@ -2614,6 +2621,27 @@
         "answer": "You can subscribe to our newsletter, follow our social media accounts, or visit our website for news, upcoming events, and opportunities to get involved.",
         "category": "Get Involved",
         "title": "How can I stay updated without becoming a member?"
+      },
+      {
+        "categoryPosition": 4,
+        "categoryId": "get-involved",
+        "answer": "Yes. Verified members aged 13 or older in good standing may apply to start a chapter. A chapter must have an in-person presence and at least three official members, including its proposed leader. Regional, city, school, and church chapters are possible, subject to jurisdiction and applicable requirements. Email themoralcoalition@gmail.com to express interest and request the chapter guide. Chapters require approval from the Board or an authorized officer before operating.",
+        "category": "Get Involved",
+        "title": "Can I start a chapter of The Moral Coalition in my area?"
+      },
+      {
+        "categoryPosition": 4,
+        "categoryId": "get-involved",
+        "answer": "Eligible volunteer hours can be recorded and verified through the TMC Portal. Ask us about the specific opportunity and any documentation you need before volunteering. Your school or other program determines whether the hours qualify toward its requirements.",
+        "category": "Get Involved",
+        "title": "Can I receive community service hours for volunteering?"
+      },
+      {
+        "categoryPosition": 4,
+        "categoryId": "get-involved",
+        "answer": "Members can suggest events through the TMC Portal or contact us with an idea. Authorized chapter leaders may organize activities within their approved jurisdiction and delegated authority, subject to TMC rules and applicable safety, venue, and legal requirements. Obtain any required authorization before representing TMC or making commitments in its name.",
+        "category": "Get Involved",
+        "title": "Can I organize an event on behalf of The Moral Coalition?"
       },
       {
         "categoryPosition": 5,
@@ -2642,6 +2670,13 @@
         "answer": "After becoming a member, you may receive an occasional email or message from the organization. If you sign up for our newsletter, you may receive emails more often. You may also receive other emails for different activities if you enable them in your account settings.",
         "category": "Contact",
         "title": "Will The Moral Coalition contact me?"
+      },
+      {
+        "categoryPosition": 6,
+        "categoryId": "b939c000-30ca-4399-b6af-d40c0ab79f97",
+        "answer": "Contact us privately at themoralcoalition@gmail.com about misconduct or safety concerns. Youth-related safety concerns should be reported promptly to the Youth Safety Contact or, if that person is unavailable or involved, to an alternate or a disinterested director. If someone is in immediate danger, contact emergency services. Reports of suspected child abuse or neglect must be made to the appropriate authorities as required by law; an internal report to TMC does not replace or delay that responsibility.",
+        "category": "Contact",
+        "title": "How do I report a concern involving a member or volunteer?"
       }
     ],
     "TmcFeaturedVideos": [
