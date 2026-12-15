@@ -190,6 +190,87 @@ if (fallbackMenu) {
   fallbackMenu.replaceWith(replacement);
 }
 
+function initializeFaqSearch(faq, categories, controls, category, open) {
+  const groups = categories.map(button => {
+    const panel = controls(button);
+    const heading = document.createElement('h2');
+    heading.className = 'faq-result-heading';
+    heading.textContent = button.textContent;
+    heading.hidden = true;
+    panel.prepend(heading);
+    return {button, panel, heading, rows: [...panel.querySelectorAll('.faq-question')]};
+  });
+  let active = categories.find(button => button.getAttribute('aria-pressed') === 'true') ?? categories[0];
+  let searching = false;
+  const toolbar = document.createElement('div');
+  toolbar.className = 'faq-search';
+  toolbar.innerHTML = '<label>Search questions<input type="search" placeholder="Search questions and answers" autocomplete="off"></label>' +
+    '<button type="button" class="faq-search-clear" hidden>Clear</button><p class="faq-search-status" role="status"></p>';
+  faq.prepend(toolbar);
+  const input = toolbar.querySelector('input');
+  const clear = toolbar.querySelector('button');
+  const status = toolbar.querySelector('[role="status"]');
+  const total = groups.reduce((count, group) => count + group.rows.length, 0);
+  const overview = total + ' questions across ' + groups.length + (groups.length === 1 ? ' category' : ' categories');
+  status.textContent = overview;
+
+  function select(button) {
+    const wasSearching = searching;
+    searching = false;
+    active = button;
+    input.value = '';
+    clear.hidden = true;
+    status.textContent = overview;
+    if (wasSearching) {
+      for (const {heading, rows} of groups) {
+        heading.hidden = true;
+        for (const row of rows) row.hidden = false;
+      }
+    }
+    category(button);
+  }
+
+  function filter() {
+    const terms = input.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    clear.hidden = !input.value;
+    if (!terms.length) {
+      if (searching) {
+        const value = input.value;
+        select(active);
+        input.value = value;
+        clear.hidden = !value;
+      }
+      return;
+    }
+    const starting = !searching;
+    searching = true;
+    let count = 0;
+    for (const {button, panel, heading, rows} of groups) {
+      button.setAttribute('aria-pressed', 'false');
+      let matches = 0;
+      for (const row of rows) {
+        const question = row.querySelector('button');
+        const text = [button.textContent, question.textContent, row.querySelector('.faq-answer').textContent].join(' ').toLowerCase();
+        const match = terms.every(term => text.includes(term));
+        row.hidden = !match;
+        if (starting || !match) open(question, false);
+        if (match) matches++;
+      }
+      panel.hidden = !matches;
+      heading.hidden = !matches;
+      count += matches;
+    }
+    status.textContent = count === 0 ? 'No matching questions. Try a different search.' :
+      count + (count === 1 ? ' matching question' : ' matching questions');
+  }
+  input.addEventListener('input', filter);
+  clear.addEventListener('click', () => {
+    select(active);
+    input.focus();
+  });
+  return {select};
+}
+
 function initializeFaq() {
  for (const faq of document.querySelectorAll('[data-faq]:not([data-faq-ready])')) {
   faq.dataset.faqReady='';
@@ -209,11 +290,17 @@ function initializeFaq() {
   const requested = new URLSearchParams(location.search).get('categoryId');
   const selected = categories.find(button => button.dataset.faqCategory === requested);
   if (selected) category(selected);
+  let search;
+  if (categories.length && faq.closest('[data-site-slot="faq-page"]') && !document.body.hasAttribute('data-canvas')) {
+    search = initializeFaqSearch(faq, categories, controls, category, open);
+  }
   faq.addEventListener('click', event => {
     const button = event.target.closest('button');
     if (!button) return;
-    if (button.hasAttribute('data-faq-category')) category(button);
-    else if (button.hasAttribute('aria-expanded')) {
+    if (button.hasAttribute('data-faq-category')) {
+      if (search) search.select(button);
+      else category(button);
+    } else if (button.hasAttribute('aria-expanded')) {
       const expanded = button.getAttribute('aria-expanded') === 'true';
       button.closest('.faq-questions').querySelectorAll('[aria-expanded]').forEach(question => open(question, question === button && !expanded));
     }
