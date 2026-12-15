@@ -3637,8 +3637,10 @@ function reloadDesign(message='Shared draft saved. Publish from Site design.'){
     const questions=canvasDoc.querySelector('.faq-questions:not([hidden])');
     if(!state.preview&&list&&questions&&(!active||tab)){
       const buttons=[...questions.querySelectorAll('[aria-expanded]')];
-      const next=expanded?buttons.find(button=>button.textContent===expanded.textContent)??buttons[index]:buttons[0];
-      if(next&&(!expanded||next.ariaExpanded!=='true'))showFaqControl(next);
+      const next=expanded?buttons.find(button=>button.textContent===expanded.textContent)??buttons[index]:null;
+      const open=buttons.find(button=>button.getAttribute('aria-expanded')==='true');
+      if(!expanded&&open)showFaqControl(open);
+      else if(next&&next.getAttribute('aria-expanded')!=='true')showFaqControl(next);
     }
     canvasDoc.querySelectorAll('.album-album').forEach((album,i)=>{
       const slides=album.querySelectorAll('[data-slide]');
