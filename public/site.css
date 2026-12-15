@@ -215,6 +215,7 @@ body{margin:0;font:10px Arial,Helvetica,sans-serif}
 @media(max-width:600px){.faq-categories{gap:8px}.faq-categories button{padding:8px 12px;font-size:14px}.faq-question :is(h2,h3) button{font-size:16px}.faq-root .faq-answer{padding-right:12px}}
 
 /* The full FAQ uses the site's existing palette; the homepage accordion is unchanged. */
+main.managed-content:has(>.managed-intro>[data-site-slot=faq-page]){background:var(--wst-base-1-color,#f8f7fa)}
 /* Allow the category navigation to use the available width while keeping answers readable. */
 .managed-content .managed-intro:has([data-site-slot=faq-page]){max-width:1100px}
 [data-site-slot=faq-page] .faq-root{max-width:1000px;margin-inline:auto}
@@ -304,8 +305,6 @@ body{margin:0;font:10px Arial,Helvetica,sans-serif}
 .video-tile{min-width:0;text-align:center}
 .video-player{position:relative;aspect-ratio:16/9;overflow:hidden;background:#18161e;border-radius:4px}
 .video-promo .video-player{box-sizing:border-box;border:3px solid var(--wst-accent-1-color,#5e4d8b);border-radius:10px;box-shadow:0 4px 16px rgba(45,35,67,.16)}
-.video-promoStatus{display:grid;place-items:center;text-align:center;padding:16px;color:white;font-size:15px}
-.video-promoStatus button{font:inherit;border:0;background:none;color:white;text-decoration:underline;cursor:pointer}
 .video-player iframe,.video-play,.video-play img{width:100%;height:100%;display:block;border:0}
 .video-play{position:relative;cursor:pointer;padding:0;background:#18161e;color:white;font:inherit}
 .video-play img{object-fit:contain}
@@ -314,8 +313,6 @@ body{margin:0;font:10px Arial,Helvetica,sans-serif}
 .video-caption{margin:10px 0 0;font-size:16px;line-height:1.4;font-weight:600;overflow-wrap:anywhere}
 .video-caption a{color:inherit;text-decoration:none}.video-caption a:hover{text-decoration:underline}
 .video-external{display:inline-block;margin-top:8px;color:var(--wst-accent-1-color,#5e4d8b);font-size:14px}
-.video-status{grid-column:1/-1;text-align:center;font-size:15px}
-.video-status button{background:none;border:0;color:var(--wst-accent-1-color,#5e4d8b);font:inherit;text-decoration:underline;cursor:pointer}
 .video-root button:focus-visible,.video-root a:focus-visible{outline:3px solid #9b8bc6;outline-offset:3px}
 .video-player:focus-within{outline:3px solid #9b8bc6;outline-offset:3px}.video-play:focus-visible{outline-offset:-3px}
 @media(max-width:900px){.video-gallery{grid-template-columns:repeat(2,minmax(0,1fr));max-width:620px}}
@@ -335,10 +332,9 @@ body{margin:0;font:10px Arial,Helvetica,sans-serif}
 .album-count{position:absolute;bottom:10px;right:10px;background:#282332c9;color:white;padding:5px 9px;font-size:12px;border-radius:4px;pointer-events:none}
 .album-root button:focus-visible,.album-root a:focus-visible{outline:3px solid #9b8bc6;outline-offset:3px}
 .album-root .album-photoButton:focus-visible{outline-offset:-3px}
-.album-footer,.album-press,.album-status{text-align:center;margin:24px 0 0;line-height:1.6;font-size:15px}
+.album-footer,.album-press{text-align:center;margin:24px 0 0;line-height:1.6;font-size:15px}
 .album-press{margin-top:6px;overflow-wrap:anywhere}
 .album-footer a,.album-press a{color:var(--wst-accent-1-color,#5e4d8b)}
-.album-status button{font:inherit;cursor:pointer;color:var(--wst-accent-1-color,#5e4d8b);background:transparent;border:0;text-decoration:underline}
 .album-viewer{border:0;background:#19171f;color:white;padding:0;width:min(96vw,1200px);max-width:96vw;max-height:94vh;border-radius:8px;overflow:auto}
 .album-viewer::backdrop{background:#000c}
 .album-viewerContent{position:relative;padding:52px 14px 14px;text-align:center}
@@ -350,18 +346,6 @@ body{margin:0;font:10px Arial,Helvetica,sans-serif}
 .album-slideFrame{display:grid;grid-template-columns:minmax(0,1fr);place-items:center;overflow:hidden;max-width:100%;min-width:0;min-height:0}
 .album-slideFrame img{grid-area:1/1}
 .album-photoButton .album-slideFrame{width:100%;height:100%;grid-template-rows:minmax(0,1fr)}
-.album-slideFrame[data-slide][data-loaded=false] .album-incomingPhoto{visibility:hidden}
-.album-slideFrame[data-slide=next]{--slide-offset:100%}
-.album-slideFrame[data-slide=previous]{--slide-offset:-100%}
-.album-slideFrame[data-slide][data-loaded=true] .album-incomingPhoto{animation:slideIn 280ms ease-in-out both}
-.album-slideFrame[data-slide][data-loaded=true] .album-outgoingPhoto{animation:slideOut 280ms ease-in-out both}
-@keyframes slideIn{from{transform:translateX(var(--slide-offset))}to{transform:translateX(0)}}
-@keyframes slideOut{from{transform:translateX(0)}to{transform:translateX(calc(-1 * var(--slide-offset)))}}
-@media(prefers-reduced-motion:reduce){
-  .album-slideFrame[data-slide][data-loaded=true] .album-incomingPhoto,.album-slideFrame[data-slide][data-loaded=true] .album-outgoingPhoto{animation:none}
-  .album-slideFrame[data-slide][data-loaded=true] .album-outgoingPhoto{display:none}
-}
-.album-srOnly{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 
 .signup-card {
   box-sizing: border-box;
@@ -460,17 +444,9 @@ body{margin:0;font:10px Arial,Helvetica,sans-serif}
   min-width: 0;
 }
 
-.signup-submit,
-.signup-textButton {
+.signup-submit {
   font: inherit;
   cursor: pointer;
-}
-
-.signup-textButton {
-  justify-self: start;
-  padding: 3px 0;
-  border: 0;
-  background: transparent;
 }
 
 .signup-submit {
@@ -488,8 +464,7 @@ body{margin:0;font:10px Arial,Helvetica,sans-serif}
   font-weight: 600;
 }
 
-.signup-submit:disabled,
-.signup-textButton:disabled {
+.signup-submit:disabled {
   cursor: default;
   opacity: 0.72;
 }
@@ -521,35 +496,6 @@ body{margin:0;font:10px Arial,Helvetica,sans-serif}
   }
 }
 
-.signup-loading {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  margin: 0;
-  padding: 16px 12px;
-  text-align: center;
-}
-
-.signup-loading .signup-spinner {
-  flex-shrink: 0;
-}
-
-.signup-notice {
-  padding: 8px 12px;
-  border-inline-start: 3px solid #a23535;
-  overflow-wrap: anywhere;
-}
-
-.signup-spinner {
-  width: 0.9em;
-  height: 0.9em;
-  border: 2px solid currentColor;
-  border-right-color: transparent;
-  border-radius: 50%;
-  animation: spin 0.7s linear infinite;
-}
-
 .signup-srOnly {
   position: absolute;
   width: 1px;
@@ -557,18 +503,6 @@ body{margin:0;font:10px Arial,Helvetica,sans-serif}
   clip-path: inset(50%);
   overflow: hidden;
   white-space: nowrap;
-}
-
-@keyframes spin {
-  to { transform: rotate(360deg); }
-}
-
-@media (max-width: 480px) {
-  .signup-title { font-size: 24px; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .signup-spinner { animation: none; }
 }
 
 .signup-names {

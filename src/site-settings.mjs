@@ -185,8 +185,9 @@ function renderDefaultFooter($,settings,options){
   for(const social of socialLinks(settings.socials)){
     if(socialHost(social.href)!=='tiktok.com')continue;
     const handle=URL.parse(social.href)?.pathname.split('/').filter(Boolean);
-    const label=handle?.length===1?'TikTok: @'+handle[0].replace(/^@/,''):social.label;
-    contact.append(link(social.href,label).attr('data-footer-social',''));
+    const label=handle?.length===1?'@'+handle[0].replace(/^@/,''):social.label;
+    const entry=link(social.href,label).attr('data-footer-social','');
+    contact.append(handle?.length===1?$('<p>').append('TikTok: ',entry):entry);
   }
   const newsletter=column('newsletterHeading').addClass('tmc-footer-newsletter').append(copyNode('p','newsletterDescription'));
   newsletter.append($(blockMarkup({id:footerNewsletterId,type:'newsletter',config:{

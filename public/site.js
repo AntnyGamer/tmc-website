@@ -587,13 +587,16 @@ async function request(url, body) {
 
 let captchaScript;
 function turnstileScript() {
-  captchaScript ??= new Promise((resolve,reject)=>{
+  return captchaScript ??= new Promise((resolve,reject)=>{
     const script=document.createElement('script');
+    const failed=()=>{script.remove();reject(Error('The security check could not load. Try again.'));};
+    const ready=()=>window.turnstile?.ready?window.turnstile.ready(resolve):failed();
+    if(window.turnstile?.ready){ready();return;}
     script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-    script.onload=resolve; script.onerror=reject;
+    script.onload=ready;
+    script.onerror=failed;
     document.head.append(script);
-  });
-  return captchaScript;
+  }).catch(error=>{captchaScript=undefined;throw error;});
 }
 for (const app of document.querySelectorAll('form[data-application]')) {
   const applicationCopy=(key,original)=>app.dataset[key]??original;
