@@ -364,6 +364,13 @@ function initializeFaqSearch(faq, categories, controls, category, open) {
   return {select};
 }
 
+// One handler per live widget; removed preview widgets must not retain window listeners.
+const faqHashHandlers = new WeakMap();
+window.addEventListener('hashchange', () => {
+  const row = document.getElementById(location.hash.slice(1));
+  const faq = row?.closest('[data-faq]');
+  if (faq) faqHashHandlers.get(faq)?.();
+});
 function initializeFaq() {
  for (const faq of document.querySelectorAll('[data-faq]:not([data-faq-ready])')) {
   const categories = [...faq.querySelectorAll('[data-faq-category]')];
@@ -416,7 +423,7 @@ function initializeFaq() {
         link.setAttribute('aria-live', 'polite');
       }
     }
-    window.addEventListener('hashchange', revealLinkedQuestion);
+    faqHashHandlers.set(faq, revealLinkedQuestion);
     revealLinkedQuestion();
   }
   faq.addEventListener('click', event => {
@@ -448,6 +455,10 @@ function initializeFaq() {
 }
 initializeFaq();
 if(document.body.matches('[data-canvas]'))document.addEventListener('tmc:canvas-update',initializeFaq);
+else window.addEventListener('pageshow', event => {
+  // A back/forward snapshot can bypass HTTP no-store; request the current publication.
+  if(event.persisted && document.querySelector('[data-faq]'))location.reload();
+});
 
 document.addEventListener('keydown', event => {
   const carousel = event.target.closest('[data-carousel], [data-gallery]:not([data-managed-gallery])');

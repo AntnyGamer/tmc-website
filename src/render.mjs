@@ -17,7 +17,9 @@ const root = new URL('../content/', import.meta.url);
 const read = path => readFileSync(new URL(path, root), 'utf8');
 export const seed = JSON.parse(read('site.json'));
 export function faqQuestions($) {
-  return $('[data-site-slot="faq-page"] .faq-question').map((_,node)=>({
+  // Imported copies share the same FAQ; only the canonical widget supplies discovery data.
+  const slot=$('[data-site-slot="faq-page"]').filter((_,node)=>!$(node).closest('[data-import-instance]').length).first();
+  return slot.find('.faq-question').map((_,node)=>({
     '@type':'Question',name:$(node).find('button').first().text(),acceptedAnswer:{'@type':'Answer',text:$(node).find('.faq-answer').first().text()}
   })).get();
 }
