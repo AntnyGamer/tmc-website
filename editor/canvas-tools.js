@@ -396,7 +396,7 @@ export function createCanvasTools({
     }else if(newsletter){
       sharedPanel(newsletter,'Newsletter form',(root,settings)=>{
         const copy={...footerDefaults,...settings.widgetCopy?.footer};
-        const keys=['emailLabel','emailPlaceholder','consent','privacyLabel','subscribe'];
+        const keys=['emailLabel','emailPlaceholder','consent','subscribe'];
         const fields=keys.map(key=>[key,control(root,key.replace(/([A-Z])/g,' $1').replace(/^./,char=>char.toUpperCase()),copy[key],{length:600,required:key!=='emailPlaceholder'})]);
         return ()=>{
           const overrides=((settings.widgetCopy??={}).footer??={});

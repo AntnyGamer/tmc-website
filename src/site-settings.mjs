@@ -152,7 +152,7 @@ function renderDefaultFooter($,settings,options){
   const column=key=>$('<div class="tmc-footer-column">').append(copyNode('h2',key));
   const logo=footer.find('img[alt="The Moral Coalition logo"]').first();
   const tagline=footer.find('[id$="_r_comp-mu4d6v7e"]').first().removeAttr('class');
-  const copyright=footer.find('[id$="_r_comp-mu4d6vfm"] p').first();
+  const copyright=$('<p>').append('© ', $('<span data-copyright-year>').text(new Date().getUTCFullYear()), ' The Moral Coalition. All rights reserved.');
   const socials=footer.find('nav[aria-label="Social Bar"]').first();
   const email=footer.find('a[href^="mailto:"]').first();
   const contactLink=footer.find('a[href$="#contact"]').first();
@@ -165,7 +165,7 @@ function renderDefaultFooter($,settings,options){
   const navigation=$('<nav aria-label="Footer navigation">');
   $('header nav[aria-label="Site"]').first().find('a[href]').each((_,node)=>{
     const item=$(node),href=item.attr('href'),label=item.text().trim();
-    if(!label)return;
+    if(!label||href===privacy||href===terms)return;
     const entry=link(href,label);
     if(href===options.path)entry.attr('aria-current','page');
     navigation.append(entry);
@@ -180,19 +180,19 @@ function renderDefaultFooter($,settings,options){
     const item=$('header a[id$="_r_comp-'+suffix+'"]');
     if(item.attr('href'))contact.append(link(item.attr('href'),item.text().trim()).attr('data-footer-action',key));
   }
-  contact.append(link(contactLink.attr('href')??'/events#contact',copy.contactLabel).attr('data-footer-copy','contactLabel'),email);
+  contact.append(link(contactLink.attr('href')??'/events#contact',copy.contactLabel).attr('data-footer-copy','contactLabel'));
+  if(email.length)contact.append($('<p>').append('Email: ',email));
   for(const social of socialLinks(settings.socials)){
-    const host=socialHost(social.href);
-    if(host!=='x.com'&&host!=='tiktok.com')continue;
+    if(socialHost(social.href)!=='tiktok.com')continue;
     const handle=URL.parse(social.href)?.pathname.split('/').filter(Boolean);
-    const label=handle?.length===1?(host==='x.com'?'X/Twitter: @':'TikTok: @')+handle[0].replace(/^@/,''):social.label;
+    const label=handle?.length===1?'TikTok: @'+handle[0].replace(/^@/,''):social.label;
     contact.append(link(social.href,label).attr('data-footer-social',''));
   }
   const newsletter=column('newsletterHeading').addClass('tmc-footer-newsletter').append(copyNode('p','newsletterDescription'));
   newsletter.append($(blockMarkup({id:footerNewsletterId,type:'newsletter',config:{
     title:'',formLabel:copy.newsletterHeading,emailLabel:copy.emailLabel,emailPlaceholder:copy.emailPlaceholder,
-    consent:copy.consent,privacyLabel:copy.privacyLabel,privacyHref:privacy,button:copy.subscribe
-  }},{route:'/',contactKey:options.contactKey,preview:options.preview})).attr({'data-shared-copy':'','data-footer-newsletter':''}));
+    consent:copy.consent,button:copy.subscribe
+  }},{route:'/',contactKey:options.contactKey,preview:options.preview,showPrivacyLink:false})).attr({'data-shared-copy':'','data-footer-newsletter':''}));
   const legal=$('<div class="tmc-footer-legal">').append($('<div class="tmc-footer-policies">').append(
     link(privacy,copy.privacyLabel).attr('data-footer-copy','privacyLabel'),
     link(terms,copy.termsLabel).attr('data-footer-copy','termsLabel')),copyright);

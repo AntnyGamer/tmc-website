@@ -214,6 +214,8 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
       if(/^\/(?:media|uploads|crops)\/[a-z0-9_~.-]+\.(?:avif|webp|png|jpe?g|gif|svg)$/i.test(src))images.add(contentOrigin+src);
       else if(eventPhoto(src))images.add(src);
     });
+    // A calendar rollover does not constitute a substantive content update.
+    $('footer [data-copyright-year]').empty();
     return {url,lastmod,digest:digest(JSON.stringify([$('title').text(),$('meta[name="description"],meta[property^="og:"],script[type="application/ld+json"]').toArray().map(node=>$(node).toString()),$('main').html(),$('header').html(),$('footer').html()])),images:[...images].slice(0,1000)};
   }
   function refreshSitemap(){
@@ -273,7 +275,8 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
       cachedRevision=id;
       publicPages.clear();
     }
-    let cacheKey=id+':'+(analyticsEnabled?'ga:':'plain:')+req.path;
+    const pageCacheKey=()=>id+':'+new Date().getUTCFullYear()+':'+(analyticsEnabled?'ga:':'plain:')+req.path;
+    let cacheKey=pageCacheKey();
     const cached=cachedPage(cacheKey);
     if(cached!==undefined)return res.type('html').send(cached);
     const destination=catalogue.aliases.get(path);
@@ -297,7 +300,7 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
       // An asynchronous event lookup can overlap publication of a newer FAQ.
       // Do not return old rendered content or populate the cache from a superseded snapshot.
       if(store.publicationId()!==id)return res.set('Retry-After','1').sendStatus(503);
-      cacheKey+=':'+digest(JSON.stringify(events));
+      cacheKey=pageCacheKey()+':'+digest(JSON.stringify(events));
       const cached=cachedPage(cacheKey);
       if(cached!==undefined)return res.type('html').send(cached);
     }

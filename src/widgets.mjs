@@ -99,7 +99,7 @@ function faq(categories, copy, full, editing, settings, portal, catalogue, donat
           '<svg class="faq-chevron" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="m4 7 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
           '</button></' + heading + '><div class="faq-answerPanel" id="' + id + '" aria-hidden="' + !expanded +
           '"><div class="faq-answerClip"><p class="faq-answer">' + renderAnswer(item.answer) + '</p>' +
-          (anchor ? '<a class="faq-question-link" href="#' + anchor + '">Link to this question</a>' : '') + '</div></div></div>';
+          (anchor ? '<a class="faq-question-link" href="#' + anchor + '" aria-label="Link to this question" title="Link to this question"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.7l-1.7 1.7M14 11a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.7l1.7-1.7"/><path class="faq-link-check" d="m5 12 4 4 10-10"/></svg><span class="faq-link-status" role="status"></span></a>' : '') + '</div></div></div>';
       }).join('') + '</div>';
   }).join('');
   const more = full ? '' : '<a class="button site-action faq-more" href="/faq">' + e(copy.homeButton.trim() || faqDefaults.homeButton) + '</a>';
