@@ -1,5 +1,15 @@
 {
   "pages": {
+    "/faq": {
+      "title": "Frequently Asked Questions | The Moral Coalition",
+      "path": "/faq",
+      "key": null,
+      "meta": {
+        "description": "Find answers about The Moral Coalition’s goals, membership requirements, remote participation, beliefs, donations and ways to get in touch."
+      },
+      "canonical": "https://www.themoralcoalition.org/faq",
+      "indexable": true
+    },
     "/10-moral-points": {
       "title": "10 Moral Points & Moral Values | The Moral Coalition",
       "path": "/10-moral-points",
@@ -2464,6 +2474,7 @@
         "categoryId": "a23119c8-6823-4185-b351-217dada96897",
         "answer": "All members should be at least 13 years of age. While there is no set activity requirement for being a member, we strongly encourage you to reconsider becoming a member if you do not expect to participate in the organization at least occasionally. There is also no cost for becoming a member.",
         "category": "Membership",
+        "homePosition": 2,
         "title": "What are the requirements to be a member?"
       },
       {
@@ -2492,6 +2503,7 @@
         "categoryId": "a1ee3748-9099-4c63-ae7c-1c4c5da539af",
         "answer": "No. We accept members of all religions or no religion into The Moral Coalition as long as they demonstrate support for or a genuine interest in the goals and viewpoints of our organization.",
         "category": "Ideology",
+        "homePosition": 3,
         "title": "Do I have to be a Christian to join the organization?"
       },
       {
@@ -2513,6 +2525,7 @@
         "categoryId": "99394a78-8703-467f-a11d-4bff25816a26",
         "answer": "The Moral Coalition’s main goal is to advocate for values that support long-term relationship stability, personal accountability, and a healthier society overall. We seek to encourage reflection on cultural trends that we believe can undermine these principles, while promoting constructive alternatives rooted in commitment, responsibility, and mutual respect. Our focus is on fostering open discussion and building a community centered around strengthening individuals, families, and long-term social well-being.",
         "category": "Goals",
+        "homePosition": 1,
         "title": "What is The Moral Coalition's main goal?"
       },
       {
@@ -2527,6 +2540,7 @@
         "categoryId": "a23119c8-6823-4185-b351-217dada96897",
         "answer": "Select “Join us” in the site header. On mobile, look beside the menu button. On the homepage, you can also select “Join the Coalition” to open the application.",
         "category": "Membership",
+        "homePosition": 6,
         "title": "How can I join The Moral Coalition?"
       },
       {
@@ -2590,6 +2604,7 @@
         "categoryId": "a23119c8-6823-4185-b351-217dada96897",
         "answer": "Yes. You can participate remotely through online activities, discussions, and opportunities available through the TMC Portal. You do not need to live near our in-person activities to become a member.",
         "category": "Membership",
+        "homePosition": 5,
         "title": "Can I participate remotely?"
       },
       {
@@ -2597,6 +2612,7 @@
         "categoryId": "99394a78-8703-467f-a11d-4bff25816a26",
         "answer": "The Moral Coalition is based in South Jersey, primarily serving communities in Gloucester and Camden counties. We also welcome members who participate remotely from outside the area.",
         "category": "Goals",
+        "homePosition": 4,
         "title": "Where is The Moral Coalition based?"
       },
       {

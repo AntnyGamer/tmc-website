@@ -74,6 +74,7 @@ body :focus-visible{outline:2px solid var(--tmc-focus);outline-offset:3px}
 @media(min-width:1024px){
   #main_MF header :is([id$="_r_comp-mu4d6q7g"],[id$="_r_comp-mu4d6q8z"],[id$="_r_comp-mx8czv1rb5ed"]){margin-bottom:0}
   #main_MF header[data-managed-header-desktop-padding] :is([id$="_r_comp-mu4d6q7g"],[id$="_r_comp-mu4d6q8z"],[id$="_r_comp-mx8czv1rb5ed"]){align-self:center;margin-block:0}
+  #main_MF header[data-managed-header-desktop-padding] [id$="_r_comp-mu4d6q7g"]{translate:0 -4px}
   #main_MF header[data-managed-header-desktop-padding] [id$="_r_comp-mu4d6q8z"] nav[aria-label="Site"]{padding-block:var(--managed-header-desktop-padding)}
 }
 @media(max-width:1023px){
@@ -91,7 +92,7 @@ img[data-home-hero]{filter:brightness(.9)}
 .managed-menu-item{position:relative}
 .managed-menu-sub{display:none;position:absolute;top:100%;inset-inline-start:0;z-index:5;min-width:12rem;background:#f8f7fa;border:1px solid #c4c0d5;padding:.4rem;list-style:none}
 .managed-menu-item:is(:hover,:focus-within)>.managed-menu-sub{display:block}
-.managed-menu-sub a{display:block;padding:.45rem .6rem;color:#2d2d3d}
+.managed-menu-sub a{display:block;padding:.55rem .7rem;color:#2d2d3d;font:400 16px/1.4 instrument-sans,sans-serif;overflow-wrap:anywhere}
 .managed-mobile-sub summary{padding:.4rem .8rem}
 .managed-intro h1{font:400 clamp(2rem,5vw,3.8rem)/1.08 gloock,serif;margin:0 0 .7rem}
 .managed-byline{color:#574f68}
@@ -189,24 +190,25 @@ body{margin:0;font:10px Arial,Helvetica,sans-serif}
 @media(min-width:1024px){#comp-mupwdgvn5 h1{white-space:nowrap}}
 
 /* Original Wix workspace component styles, with names scoped for the standalone renderer. */
-.faq-root{width:100%;box-sizing:border-box;color:var(--wst-base-2-color,#2d2d3d);font-family:instrument-sans,Arial,sans-serif}
+.faq-root{overflow-wrap:anywhere;width:100%;box-sizing:border-box;color:var(--wst-base-2-color,#2d2d3d);font-family:instrument-sans,Arial,sans-serif}
 .faq-categories{display:flex;flex-wrap:wrap;gap:8px 10px;justify-content:center;margin:0 0 24px}
 .faq-categories button{border:1px solid var(--wst-shade-2-color,#c4c0d5);border-radius:6px;padding:9px 14px;background:transparent;color:inherit;cursor:pointer;font:inherit;font-size:15px}
 .faq-categories button[aria-pressed=true]{color:white;background:var(--wst-accent-1-color,#5e4d8b);border-color:var(--wst-accent-1-color,#5e4d8b)}
 .faq-questions{border-top:1px solid var(--wst-shade-2-color,#c4c0d5)}
 .faq-question{border-bottom:1px solid var(--wst-shade-2-color,#c4c0d5)}
-.faq-question h3{margin:0;font:inherit}
-.faq-question h3 button{display:flex;align-items:center;justify-content:space-between;gap:18px;width:100%;padding:18px 0;background:none;border:0;color:inherit;cursor:pointer;text-align:left;font:inherit;font-size:17px;font-weight:600}
+.faq-question :is(h2,h3){margin:0;font:inherit}
+.faq-question :is(h2,h3) button{display:flex;align-items:center;justify-content:space-between;gap:18px;width:100%;padding:18px 0;background:none;border:0;color:inherit;cursor:pointer;text-align:left;font:inherit;font-size:17px;font-weight:600}
 .faq-chevron{flex:none;inline-size:18px;block-size:18px;color:var(--wst-accent-1-color,#5e4d8b);transition:transform 200ms ease}
 .faq-question button[aria-expanded=true] .faq-chevron{transform:rotate(180deg)}
 .faq-answerPanel{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows 250ms ease,opacity 200ms ease}
 .faq-answerPanel[aria-hidden=false]{grid-template-rows:1fr;opacity:1}
 .faq-answerClip{min-height:0;overflow:hidden}
-.faq-answer{margin:0;white-space:pre-line;padding:0 36px 18px 0;font-size:15px;line-height:1.7}
-.faq-status{font-size:15px;line-height:1.6;text-align:center}
-.faq-status button,.faq-status a{font:inherit;color:var(--wst-accent-1-color,#5e4d8b);background:none;border:0;text-decoration:underline;cursor:pointer}
+.faq-root .faq-answer{margin:0;white-space:pre-line;padding:0 36px 18px 0;font-size:15px;line-height:1.7}
+.managed-intro:has([data-site-slot=faq-page]) h1{text-align:center;margin-bottom:clamp(1.5rem,4vw,2.75rem);color:var(--wst-base-2-color,#2d2d3d)}
+.faq-root .faq-more{display:block;box-sizing:border-box;margin:24px auto 0;text-align:center;font:600 16px/1.4 instrument-sans,sans-serif;padding:12px 20px;background:var(--wst-accent-1-color,#5e4d8b);color:white}
+.faq-root .faq-more:hover{text-decoration:underline}
 .faq-root button:focus-visible,.faq-root a:focus-visible{outline:3px solid #9b8bc6;outline-offset:3px}
-@media(max-width:600px){.faq-categories{justify-content:flex-start;gap:8px}.faq-categories button{padding:8px 12px;font-size:14px}.faq-question h3 button{font-size:16px}.faq-answer{padding-right:12px}}
+@media(max-width:600px){.faq-categories{gap:8px}.faq-categories button{padding:8px 12px;font-size:14px}.faq-question :is(h2,h3) button{font-size:16px}.faq-root .faq-answer{padding-right:12px}}
 
 @media(prefers-reduced-motion:reduce){.faq-answerPanel,.faq-chevron{transition:none}}
 

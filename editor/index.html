@@ -231,6 +231,16 @@
       </details>
     </aside>
   </main>
+  <div id="canvas-actions" role="group" aria-label="Selection tools" hidden></div>
+  <dialog id="quick-edit" aria-labelledby="quick-title">
+    <header><h2 id="quick-title"></h2><button type="button" data-close-dialog>Cancel</button></header>
+    <form class="fields" id="quick-form">
+      <p id="quick-scope" class="muted">Shared across all pages. Publish this draft from Site design.</p>
+      <div id="quick-fields" class="fields"></div>
+      <p role="alert" id="quick-error"></p>
+      <button class="primary" type="submit">Apply</button>
+    </form>
+  </dialog>
   <div id="component-menu" popover="auto" role="menu" aria-label="Element actions">
     <button type="button" role="menuitem" id="duplicate" disabled>Duplicate <kbd>Ctrl D</kbd></button>
     <button type="button" role="menuitem" id="copy" disabled>Copy <kbd>Ctrl C</kbd></button>
@@ -271,6 +281,10 @@
       </div>
       <details><summary>Typography presets</summary><div id="global-typography" class="fields"></div></details>
       </div></details>
+      <details class="design-group" id="design-faq"><summary>Frequently asked questions</summary>
+        <p>Changes apply to the FAQ page and the homepage. Edit the button and footer link under Built-in widget wording.</p>
+        <div class="fields" id="global-faq"></div>
+      </details>
       <details class="design-group"><summary>Built-in widget wording</summary><p>Forms, FAQs, galleries, videos and events. Existing text is used until changed here. Submission fields and validation rules stay fixed.</p><div id="global-widget-copy" class="fields"></div></details>
       <div class="inline"><button type="button" id="global-save">Save and preview</button><button type="button" id="global-publish" class="primary">Publish site settings</button></div>
       <p id="global-status" role="status"></p>

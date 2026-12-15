@@ -1,9 +1,9 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { load } from 'cheerio';
 import { escape as e, picture } from './html.mjs';
 import { applicationTermsVersion } from './forms.mjs';
 import {eventDateRange,eventPhoto} from './events.mjs';
-import {stepButton, teamMarkup, teamPortraitSizes} from '../editor/components.js';
+import {canvasCopyKey, youtubeId, faqDefaults, homepageQuestions, stepButton, teamMarkup, teamPortraitSizes} from '../editor/components.js';
 
 const partial = name => readFileSync(new URL('../content/partials/' + name + '.html', import.meta.url), 'utf8');
 const upcomingLayout = partial('events-upcoming');
@@ -18,32 +18,54 @@ function group(rows, property) {
   return [...Map.groupBy(rows, item => item[property]).values()];
 }
 
-function faq(rows, copy = widgetCopyDefaults.faq) {
-  const categories = group(rows.toSorted((a, b) => a.categoryPosition - b.categoryPosition), 'categoryId');
-  return '<section class="faq-root" data-faq aria-label="' + e(copy.region) + '"><div class="faq-categories" role="group" aria-label="' + e(copy.categories) + '">' +
-    categories.map(([item], index) => '<button type="button" data-faq-category="' + e(item.categoryId) +
-      '" aria-controls="faq-questions-' + index + '" aria-pressed="' + (index === 0) + '">' + e(item.category) + '</button>').join('') +
-    '</div>' + categories.map((list, index) => '<div class="faq-questions" id="faq-questions-' + index +
-      '" role="region" aria-label="' + e(list[0].category + copy.questionSuffix) + '"' + (index ? ' hidden' : '') + '>' +
-      list.map((item, question) => {
-        const id = 'faq-answer-' + index + '-' + question;
-        return '<div class="faq-question"><h3><button type="button" aria-expanded="' + (question === 0) +
-          '" aria-controls="' + id + '"><span>' + e(item.title) + '</span>' +
-          '<svg class="faq-chevron" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="m4 7 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
-          '</button></h3><div class="faq-answerPanel" id="' + id + '" aria-hidden="' +
-          (question !== 0) + '"><div class="faq-answerClip"><p class="faq-answer">' + e(item.answer) + '</p></div></div></div>';
-      }).join('') + '</div>').join('') + '</section>';
+export function defaultFaq(rows, overrides) {
+  // Before FAQs were shared, edits were stored against the original homepage text paths.
+  const value = (path, source) => overrides?.[canvasCopyKey(path + '/#text:0', source)]?.trim() || source;
+  const groups = group(rows.toSorted((a,b) => a.categoryPosition - b.categoryPosition), 'categoryId');
+  return groups.map((items, i) => ({
+    id: items[0].categoryId,
+    label: value('id:comp-mx6dvgslt69b/section:0/div:0/button:' + i, items[0].category),
+    questions: items.map(({title, answer, homePosition}, j) => ({
+      title: value('id:faq-questions-' + i + '/div:' + j + '/h3:0/button:0/span:0', title),
+      answer: value('id:faq-answer-' + i + '-' + j + '/div:0/p:0', answer),
+      homePosition
+    }))
+  }));
 }
 
+function faq(categories, copy, full) {
+  const heading = full ? 'h2' : 'h3';
+  const tabs = full ? '<div class="faq-categories" role="group" aria-label="' + e(copy.categories) + '">' +
+    categories.map(({id,label}, index) => '<button type="button" data-faq-category="' + e(id) +
+      '" aria-controls="faq-questions-' + index + '" aria-pressed="' + (index === 0) + '">' + e(label) + '</button>').join('') +
+    '</div>' : '';
+  const groups = full ? categories : [{questions: homepageQuestions(categories)}];
+  const panels = groups.map(({label,questions}, index) => {
+    const region = full ? ' role="region" aria-label="' + e(label + copy.questionSuffix) + '"' : '';
+    return '<div class="faq-questions" id="faq-questions-' + index + '"' + region + (index ? ' hidden' : '') + '>' +
+      questions.map((item, question) => {
+        const id = 'faq-answer-' + index + '-' + question;
+        return '<div class="faq-question"><' + heading + '><button type="button" aria-expanded="' + (question === 0) +
+          '" aria-controls="' + id + '"><span>' + e(item.title) + '</span>' +
+          '<svg class="faq-chevron" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="m4 7 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
+          '</button></' + heading + '><div class="faq-answerPanel" id="' + id + '" aria-hidden="' +
+          (question !== 0) + '"><div class="faq-answerClip"><p class="faq-answer">' + e(item.answer) + '</p></div></div></div>';
+      }).join('') + '</div>';
+  }).join('');
+  const more = full ? '' : '<a class="button site-action faq-more" href="/faq">' + e(copy.homeButton.trim() || faqDefaults.homeButton) + '</a>';
+  return '<section class="faq-root" data-faq aria-label="' + e(copy.region) + '">' + tabs + panels + more + '</section>';
+}
+
+const posters=new Set(readdirSync(new URL('../public/posters/',import.meta.url)));
 function youtubeVideo(item, promo = false, copy = widgetCopyDefaults.videos) {
-  const url = URL.parse(item.videoUrl);
-  const id = url?.hostname === 'youtu.be' ? url.pathname.slice(1) :
-    url?.searchParams.get('v') ?? url?.pathname.split('/')[2];
-  if (!id || !/^[-\w]{11}$/.test(id)) return '';
+  const id=youtubeId(item.videoUrl);
+  if(!id)return '';
+  const poster=posters.has(id+'.jpg')?
+    '<img src="/posters/'+id+'.jpg" alt="" loading="lazy">':'';
   const watch = 'https://www.youtube.com/watch?v=' + id;
   return '<article class="video-tile"><div class="video-player"><a class="video-play" data-youtube="' + id +
     '" data-video-title="' + e(item.title) + '" aria-label="' + e(copy.playPrefix + item.title) + '" href="' + watch + '">' +
-    '<img src="/posters/' + id + '.jpg" alt="" loading="lazy"><span class="video-playIcon" aria-hidden="true">▶</span>' +
+    poster + '<span class="video-playIcon" aria-hidden="true">▶</span>' +
     '<span class="video-videoTitle">' + e(item.title) + '</span></a></div>' +
     (promo ? '' : '<h2 class="video-caption"><a href="' + watch + '" target="_blank" rel="noopener noreferrer">' + e(item.title) + '</a></h2>') +
     '</article>';
@@ -53,8 +75,11 @@ function team(items, variants, labels) {
   return teamMarkup(items, (photo, alt) => picture(photo, alt, variants, { sizes: teamPortraitSizes }), 'team-pages', labels);
 }
 
-function galleries(rows, variants, copy = widgetCopyDefaults.galleries) {
-  const albums = group(rows.filter(photo=>photo.photo).sort((a, b) => b.galleryPosition - a.galleryPosition || a.position - b.position), 'gallery');
+export function eventAlbums(rows) {
+  return group(rows.filter(photo=>photo.photo).sort((a, b) => b.galleryPosition - a.galleryPosition || a.position - b.position), 'gallery');
+}
+
+function galleries(albums, variants, copy = widgetCopyDefaults.galleries) {
   return '<div class="album-root"><div class="album-grid">' + albums.map(photos =>
     '<article class="album-album" data-gallery><div class="album-cover">' + photos.map((photo, i) =>
       '<div class="album-slideFrame" data-slide' + (i ? ' hidden' : '') + '><a class="album-photoButton" data-gallery-photo href="' + e(photo.photo) +
@@ -164,7 +189,7 @@ function upcomingEvents(rows, copy = widgetCopyDefaults.events) {
 export const widgetCopyDefaults = {
   contact: {heading:'Contact us',firstName:'First name',lastName:'Last name',email:'Email',inquiry:'Inquiry type',general:'General inquiry',volunteer:'Volunteering',partnership:'Partnership',other:'Other',message:'Write a message',submit:'Submit'},
   application: {legend:'Application details',email:'Email',firstName:'First name',lastName:'Last name',birthday:'Birthday',ageHint:'You must be at least 13 years old to apply.',countryCode:'Country code',chooseCountry:'Choose country code',searchCountries:'Search countries',phone:'Phone (Optional)',address:'Address (Optional)',newsletter:'I’d like to receive the TMC newsletter.',reason:'Why do you wish to become a member of The Moral Coalition?',reasonPlaceholder:'Add answer here',acceptIntro:'I accept the ',terms:'Terms & Conditions',acceptMiddle:' (including media use, for which I may withdraw consent) and acknowledge the ',privacy:'Privacy Policy',acceptEnd:'.',minor:' I confirm I have the parental or guardian permission described in the Terms.',privacyNote:'If approved, you’ll create your membership password in the TMC Portal. Sign in with your registered name and password. If another account has the same name, you may need your account number.',previewNote:'Preview form. Use sample information. A confirmation email will not be sent.',submit:'Submit application',underageError:'Applicants must be at least 13.',phoneError:'Enter a valid phone number including the country code.',countryError:'Country codes could not load. Close and retry or enter a phone number starting with +.'},
-  faq:{region:'Common questions',categories:'Question categories',questionSuffix:' questions'},
+  faq:faqDefaults,
   galleries:{previous:'Previous photo',next:'Next photo',viewPrefix:'View ',footerIntro:'And many more to come! ',footerLink:'View upcoming and past events.',pressLabel:'Media/Press contact: '},
   videos:{playPrefix:'Play '},
   events:{close:'Close event details',view:'View event and share'},
@@ -226,14 +251,16 @@ function configureFormMarkup(markup,kind,settings){
 
 export function renderSlot(slot, { cms, variants, mode, portal, upcoming, past, contactKey, teamMembers, teamLabels, siteSettings }) {
   const labels = group => ({...widgetCopyDefaults[group],...siteSettings?.widgetCopy?.[group]});
+  const videos=siteSettings?.featuredVideos??cms.TmcFeaturedVideos;
   switch (slot) {
     case 'contact': return configureFormMarkup(contact(contactKey),'contact',siteSettings);
     case 'application': return configureFormMarkup(application(mode, portal),'application',siteSettings);
-    case 'faq': return faq(cms.TmcFaqQuestions,labels('faq'));
-    case 'promo': return '<div class="video-root video-promo" data-featured-video>' + youtubeVideo(cms.TmcFeaturedVideos[0], true,labels('videos')) + '</div>';
-    case 'videos': return '<div class="video-root"><div class="video-gallery">' + cms.TmcFeaturedVideos.map(item=>youtubeVideo(item,false,labels('videos'))).join('') + '</div></div>';
+    case 'faq':
+    case 'faq-page': return faq(siteSettings?.faq ?? defaultFaq(cms.TmcFaqQuestions), labels('faq'), slot === 'faq-page');
+    case 'promo': return '<div class="video-root video-promo" data-featured-video>' + youtubeVideo(videos[0], true,labels('videos')) + '</div>';
+    case 'videos': return '<div class="video-root"><div class="video-gallery">' + videos.map(item=>youtubeVideo(item,false,labels('videos'))).join('') + '</div></div>';
     case 'team': return team(teamMembers ?? cms.TmcTeamMembers, variants, teamLabels);
-    case 'galleries': return galleries(cms.TmcEventPhotos, variants,labels('galleries'));
+    case 'galleries': return galleries(siteSettings?.albums??eventAlbums(cms.TmcEventPhotos), variants,labels('galleries'));
     case 'upcoming': return upcomingEvents(upcoming,labels('events'));
     default: throw Error('Unknown site widget: ' + slot);
   }

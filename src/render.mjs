@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { load } from 'cheerio';
 import { address, escape as e, homeHero, json, picture, pictureAttributes, siteIcon } from './html.mjs';
-import { eventCards, renderSlot, widgetCopyDefaults } from './widgets.mjs';
+import { defaultFaq, eventCards, renderSlot, widgetCopyDefaults } from './widgets.mjs';
 import { structuredData } from './seo.mjs';
 import { applySiteSettings } from './site-settings.mjs';
 import { analyticsPath } from './analytics.mjs';
@@ -16,6 +16,10 @@ import { insertGenericPage,updateArticle,updateBlog,updateNavigation } from './s
 const root = new URL('../content/', import.meta.url);
 const read = path => readFileSync(new URL(path, root), 'utf8');
 export const seed = JSON.parse(read('site.json'));
+export function sharedSettings(settings, home) {
+  if(settings?.faq)return settings;
+  return {...settings,faq:defaultFaq(seed.cms.TmcFaqQuestions,home?.canvasCopy)};
+}
 export const media = JSON.parse(read('media.json'));
 const imagePresentation = JSON.parse(read('image-presentation.json'));
 const interactionPresentation = JSON.parse(read('interaction-presentation.json'));
@@ -24,7 +28,7 @@ const spotlightVideoPosters = new Set([
   '341bf8_2f519b1160b4471da405962d46d844b8',
   '341bf8_b03f3da1a4c7427896d461c2cc259612'
 ]);
-const sources = new Map(Object.values(seed.pages).map(page => [page.key, read('pages/' + (page.key??'home') + '.html')]));
+const sources = new Map(Object.values(seed.pages).filter(page=>page.key).map(page => [page.key, read('pages/' + page.key + '.html')]));
 export const layoutKeys=new Map(Object.entries(JSON.parse(read('style-aliases.json'))));
 export const assetVersions=new Map();
 for(const key of new Set([...sources.keys()].map(key=>layoutKeys.get(key??'home')??key??'home'))){
@@ -298,7 +302,7 @@ export function buildPage(page, options = {}) {
   $('footer').remove();
   $('main').first().after(sharedFooter);
   if(options.eventDetail)$('main').first().html(options.eventDetail);
-  if(page.custom&&!page.key)insertGenericPage($,page,variants);
+  if(!page.key)insertGenericPage($,page,variants);
   updateArticle($,page,variants);
   $('a[href="/home"]').attr('href', '/');
   $('img[data-hook="post-metadata-avatar"]:not([src])').attr({ src: siteIcon, 'data-size-hint': '40px' });
@@ -332,6 +336,7 @@ export function buildPage(page, options = {}) {
   $('[data-site-slot]').each((_, element) => {
     const node = $(element);
     node.html(renderSlot(node.attr('data-site-slot'), { ...options, cms: seed.cms, variants, upcoming: options.upcoming ?? [] }));
+    if(options.siteSettings?.featuredVideos&&node.is('[data-site-slot="promo"],[data-site-slot="videos"]'))node.attr('data-shared-copy','');
     if (node.attr('data-site-slot') === 'contact') node.attr('data-contact', options.mode ?? 'preview');
   });
   $('[data-import-instance]').each((_,element)=>{
@@ -343,7 +348,7 @@ export function buildPage(page, options = {}) {
     const past = options.past.filter(item => item.recap?.trim() && !existing.has(item.title.trim().toLowerCase()));
     $('#comp-mx25f23y ul').first().prepend(eventCards(past, true, {...widgetCopyDefaults.events,...options.siteSettings?.widgetCopy?.events}));
   }
-  updateNavigation($,options.catalogue,options.siteSettings);
+  updateNavigation($,options.catalogue,options.siteSettings,page.path);
   $('.tmc-mobile-menu').each((_, element) => {
     const menu = $(element);
     const links = menu.find('nav');
@@ -355,7 +360,7 @@ export function buildPage(page, options = {}) {
   const {css:customDesign,enhanced:globalLayout}=applySiteSettings($,options.siteSettings,variants,{
     path:page.path,assetBase:options.canvas?options.canvasBase||'/_manage/assets':''
   });
-  updateBlog($,page,options.catalogue,variants,blogCard);
+  updateBlog($,page,options.catalogue,variants,blogCard,options.canvas);
   if(page.article&&page.indexable&&document.seo.indexable!==false){
     const actions=sharing(page.canonical,page.heading,options.siteSettings);
     const original=$('main [aria-label="Social Share"]').first();
@@ -405,7 +410,10 @@ export function buildPage(page, options = {}) {
     metadata['og:type']='article';
   }
   const footerSocialUrls=$('footer nav[aria-label="Social Bar"] a[href],footer nav[aria-label="Social links"] a[href]').map((_,node)=>$(node).attr('href')).get();
-  const schema=structuredData(page,{...options,footerSocialUrls,articleHeadline:$('main h1').first().text().trim()});
+  const questions=page.id==='/faq'&&!options.canvas ? $('[data-site-slot="faq-page"] .faq-question').map((_,node)=>({
+    '@type':'Question',name:$(node).find('button').text(),acceptedAnswer:{'@type':'Answer',text:$(node).find('.faq-answer').text()}
+  })).get() : [];
+  const schema=structuredData(page,{...options,questions,footerSocialUrls,articleHeadline:$('main h1').first().text().trim()});
   if(page.article){
     const article=schema.find(block=>['Article','BlogPosting','NewsArticle'].includes(block['@type']));
     metadata['article:author']=page.article.author;
@@ -506,7 +514,7 @@ export function buildPage(page, options = {}) {
     preload + '<title>' + e(title) + '</title><link rel="canonical" href="' + e(page.canonical) + '">' + head + (options.canvas?'':'<link rel="icon" type="image/png" href="'+siteIcon+'"><link rel="alternate" type="application/rss+xml" title="The Moral Coalition" href="/rss.xml">') +
     '<link rel="stylesheet" href="' + versioned('/layout/'+(layoutKeys.get(page.key??'home')??page.key??'home')+'.css',canvasBase) + '"><link rel="stylesheet" href="' + versioned('/site.css',canvasBase) + '">' + '<link rel="stylesheet" href="'+versioned(canvasBase?'/layout/footer.css':'/footer.css',canvasBase)+'">' + blockStyles + style +
     (options.canvas || !schema.length ? '' : schema.map(block => '<script type="application/ld+json">' + json(block) + '</script>').join('')) +
-    '</head><body class="responsive"' + (options.canvas ? ' data-canvas="true"' : '') + '><a class="site-skip" href="#' + e($('main').first().attr('id')) + '">Skip to content</a>' +
+    '</head><body class="responsive"' + (options.canvas ? ' data-canvas="true" data-design-version="'+(options.designVersion??0)+'"' : '') + '><a class="site-skip" href="#' + e($('main').first().attr('id')) + '">Skip to content</a>' +
     prompt + frameFix + script + (analytics?'<script src="'+versioned('/analytics.js')+'" data-ga-path="'+e(analyticsPath(page))+'" data-campaigns="'+
       e((options.campaigns??[]).join(','))+'" defer></script>':'') + '</body></html>';
 }

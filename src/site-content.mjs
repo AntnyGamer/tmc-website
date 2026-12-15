@@ -4,7 +4,7 @@ function anchors($,selector) { return $(selector).toArray().map(node=>$(node)); 
 const navLabel = page => ({'/':'Home','/our-mission':'Our Mission','/our-team':'Our Team','/10-moral-points':'10 Moral Points',
   '/events':'Events','/media':'Media','/blog':'Blog'})[page.id];
 
-export function updateNavigation($,catalogue,settings) {
+export function updateNavigation($,catalogue,settings,path) {
   if(!catalogue)return;
   const original=anchors($,'header nav[aria-label="Site"] a');
   if(!original.length)return;
@@ -26,11 +26,17 @@ export function updateNavigation($,catalogue,settings) {
         const item=frame.clone().removeAttr('id');
         item.find('[id]').removeAttr('id');
         const link=item.find('a').first();
+        item.find('[data-part="menu-item-content"]').toggleClass('menu__item--selected',entry.href===path);
         link.removeAttr('aria-current').attr('href',href).text(label);
+        if(entry.href===path)link.attr('aria-current','page');
         if(children.length){
           item.addClass('managed-menu-item');
           const sub=$('<ul class="managed-menu-sub">');
-          for(const child of children)sub.append($('<li>').append($('<a>').attr('href',child.href).text(child.label)));
+          for(const child of children){
+            const childLink=$('<a>').attr('href',child.href).text(child.label);
+            if(child.href===path)childLink.attr('aria-current','page');
+            sub.append($('<li>').append(childLink));
+          }
           item.append(sub);
         }
         list.append(item);
@@ -49,6 +55,8 @@ export function updateNavigation($,catalogue,settings) {
 export function insertGenericPage($, page, variants) {
   const main=$('main').first();
   main.empty().addClass('site-flow managed-content');
+  $('header .menu__item--selected').removeClass('menu__item--selected');
+  $('header a[aria-current]').removeAttr('aria-current');
   const article=page.article;
   let content='<section class="site-user-section managed-intro"><h1 data-page-name>' + e(page.heading) + '</h1>';
   if(article){
@@ -58,6 +66,7 @@ export function insertGenericPage($, page, variants) {
     if(article.summary)content+='<p>'+e(article.summary)+'</p>';
     if(article.tags.length)content+='<ul class="managed-tags" aria-label="Article tags">'+article.tags.map(tag=>'<li>'+e(tag)+'</li>').join('')+'</ul>';
   }
+  if(page.id==='/faq')content+='<div data-site-slot="faq-page"></div>';
   main.append(content+'</section>');
 }
 
@@ -78,7 +87,7 @@ export function updateArticle($, page, variants) {
   if(article.tags.length)heading.parent().after('<ul class="managed-tags" aria-label="Article tags">'+article.tags.map(tag=>'<li>'+e(tag)+'</li>').join('')+'</ul>');
 }
 
-export function updateBlog($,page,catalogue,variants,template){
+export function updateBlog($,page,catalogue,variants,template,canvas){
   if(!catalogue||(page.id!=='/blog'&&!page.id?.startsWith('/blog/category/')))return;
   const category=page.id==='/blog'?null:page.id.slice('/blog/category/'.length);
   const list=$('main .repeater-items-container').first();
@@ -95,9 +104,16 @@ export function updateBlog($,page,catalogue,variants,template){
     if(!visiblePaths.has(path))card.remove();
   }
   function updateCover(card,post){
-    const cover=card.find('[data-hook="cover-media-link"]');
+    let cover=card.find('[data-hook="cover-media-link"]');
+    if(!cover.length&&post.article.cover){
+      const container=card.find('.cover-media').first();
+      if(!container.length)return;
+      cover=$('<a class="_link_l9oct_29" data-hook="cover-media-link" target="_self">').attr('href',post.path);
+      cover.append($('<div class="cover-media-overlay _userOverlay_l9oct_76" data-hook="cover-media-overlay" aria-hidden="true">'));
+      container.empty().append(cover);
+    }
     if(!cover.length)return;
-    const imageClass=cover.find('img').attr('class');
+    const imageClass=cover.find('img').attr('class')??'cover-media-image _media_l9oct_19';
     cover.find('img').remove();
     if(post.article.cover){
       const image=$(picture(post.article.cover,post.heading,variants,{sizes:'(max-width: 720px) 90vw, 50vw'}));
@@ -126,6 +142,7 @@ export function updateBlog($,page,catalogue,variants,template){
         updateCover(card,post);
       }
     }
+    if(canvas)card.attr('data-article-id',post.id);
     card.find('a[href^="/blog/post/"]').attr('href',post.path);
     list.append(card);
   }

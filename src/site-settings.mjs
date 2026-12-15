@@ -26,6 +26,7 @@ const region=z.strictObject({
 const child=z.strictObject({label:title,href});
 const item=z.strictObject({label:title,href,children:z.array(child).max(12)});
 import {socialLinks,socialHost} from './socials.mjs';
+import {youtubeId} from '../editor/components.js';
 import {widgetCopyDefaults} from './widgets.mjs';
 const widgetCopySchema=z.strictObject(Object.fromEntries(Object.entries(widgetCopyDefaults).map(([group,fields])=>[group,z.strictObject(Object.fromEntries(Object.keys(fields).map(key=>[key,z.string().max(600).optional()]))).optional()])));
 const socialUrl=z.string().trim().max(1800).refine(value=>{
@@ -33,7 +34,32 @@ const socialUrl=z.string().trim().max(1800).refine(value=>{
   return value.startsWith('https://')&&url?.protocol==='https:'&&!url.username&&!url.password&&address(value,'https://www.themoralcoalition.org');
 });
 const socialList=z.array(z.strictObject({label:title.refine(value=>!/[|\r\n]/.test(value)),href:socialUrl})).max(20).refine(links=>new Set(links.map(link=>URL.parse(link.href)?.href)).size===links.length,'Duplicate social URLs');
+const faqQuestion=z.strictObject({
+  title:z.string().trim().min(1).max(1000),
+  answer:z.string().trim().min(1).max(10000),
+  homePosition:z.number().int().positive().optional()
+});
+const faqCategories=z.array(z.strictObject({
+  id:z.string().regex(/^[a-z0-9-]{1,80}$/i),
+  label:title,
+  questions:z.array(faqQuestion).min(1,'Add a question to each FAQ category.').max(200)
+})).min(1).max(50).refine(groups=>new Set(groups.map(group=>group.id)).size===groups.length,'Duplicate FAQ category ID')
+  .refine(groups=>{
+    const positions=groups.flatMap(group=>group.questions.map(question=>question.homePosition).filter(Boolean));
+    return new Set(positions).size===positions.length;
+  },'Duplicate homepage FAQ positions');
 export const siteSettingsSchema=z.strictObject({
+  faq:faqCategories.optional(),
+  donation:child.optional(),
+  join:child.optional(),
+  featuredVideos:z.array(z.strictObject({
+    title:z.string().trim().min(1).max(250),
+    videoUrl:z.string().trim().max(1800).refine(value=>Boolean(youtubeId(value)),'Enter a valid YouTube video URL.')
+  })).min(1).max(100).optional(),
+  albums:z.array(z.array(z.strictObject({
+    gallery:z.string().trim().min(1).max(250),photo:imagePath,altText:z.string().max(350),
+    caption:z.string().max(500),description:z.string().max(3000)
+  })).min(1).max(300)).max(100).optional(),
   widgetCopy:widgetCopySchema.optional(),
   header:z.string().trim().max(240).optional(),
   footer:z.string().trim().max(240).optional(),
@@ -52,6 +78,7 @@ export const siteSettingsSchema=z.strictObject({
 });
 
 export function validateSiteAssets(settings,library){
+  if(settings.albums?.some(album=>album.some(item=>!library.isImage(item.photo))))throw Error('Choose an available gallery image.');
   if(settings.logo&&!library.isImage(settings.logo))throw Error('The shared logo is unavailable.');
   for(const font of [settings.headings,settings.body]){
     if(fontPath.safeParse(font).success&&!library.isFont(font))throw Error('The selected font is unavailable.');
@@ -95,8 +122,8 @@ function renderRegions($,settings,variants,path){
       }
       return node;
     }
-    for(const block of region.blocks){
-      const item=$('<div>').attr('data-region-item',block.align);
+    for(const [index,block] of region.blocks.entries()){
+      const item=$('<div>').attr({'data-region-item':block.align,'data-region-index':index});
       if(block.type==='logo'&&logo)item.append($('<a href="/">').append($(picture(logo,'The Moral Coalition home',variants,{sizes:'160px',lazy:position==='footer'}))));
       if(block.type==='text')item.append($('<p>').text(block.text));
       if(block.type==='link')item.append(linkFor(block.href,block.text));
@@ -117,11 +144,18 @@ function renderRegions($,settings,variants,path){
   return styled||settings.stickyHeader;
 }
 export function applySiteSettings($,settings={},variants={},options={}){
+  for(const [key,suffix] of [['donation','mu4obubs'],['join','mx8czv1rb5ed']]){
+    if(!settings[key])continue;
+    const link=$('header a[id$="_r_comp-'+suffix+'"]');
+    link.attr('href',settings[key].href).attr('data-shared-copy','');
+    link.find('.label').text(settings[key].label);
+  }
+  if(settings.navigation)$('header nav').attr('data-shared-copy','');
   if(settings.header!==undefined){
-    $('header [id$="_r_comp-mu4obuao"] p').text(settings.header);
+    $('header [id$="_r_comp-mu4obuao"] p').attr('data-shared-copy','').text(settings.header);
   }
   if(settings.footer!==undefined){
-    $('footer [id$="_r_comp-mu4d6v7e"] p').text(settings.footer);
+    $('footer [id$="_r_comp-mu4d6v7e"] p').attr('data-shared-copy','').text(settings.footer);
   }
   if(settings.logo){
     $('header img[alt="The Moral Coalition home"],footer img[alt="The Moral Coalition logo"]').each((_,element)=>{
@@ -180,7 +214,15 @@ export function applySiteSettings($,settings={},variants={},options={}){
     }).join(';');
     return '#main_MF :is('+selector+'){'+rules+'}';
   }).join('');
-  return {enhanced:renderRegions($,settings,variants,options.path),css:
+  const enhanced=renderRegions($,settings,variants,options.path);
+  const footer=$('footer').first();
+  if(!footer.find('a[href="/faq"]').length){
+    const link=$('<a href="/faq" data-faq-link>').text(settings.widgetCopy?.faq?.footerLink?.trim() || widgetCopyDefaults.faq.footerLink);
+    if(options.path==='/faq')link.attr('aria-current','page');
+    if(settings.footerLayout)footer.find('[data-region-inner]').append($('<div data-region-item="start">').append(link));
+    else footer.find('a[href="/terms-conditions"]').closest('p').append(' | ', $('<span style="text-decoration:underline">').append(link));
+  }
+  return {enhanced,css:
     [...fonts].map(path=>fontFace(path,options.assetBase)).join('')+css+typography+
     (headings?'#main_MF :is(h1,h2,h3,h4,h5,h6){font-family:'+headings+'!important}':'')+
     (body?'#main_MF :is(p,li,button,.form-grid label){font-family:'+body+'!important}':'')+
