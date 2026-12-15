@@ -34,6 +34,42 @@ const styleFields = [
 const shadowLabels=['None','Subtle','Medium','Strong'];
 const supportedStyles=new Set(styleFields.map(([name])=>name));
 const cssName = name => name.replace(/[A-Z]/g, c => '-' + c.toLowerCase());
+const colorFields=new Set(['color','backgroundColor','borderColor']);
+function hexColor(value){
+  const hex=value.trim().replace(/^#/,'');
+  if(!/^[0-9a-f]{6}$/i.test(hex))throw Error('Enter a six-digit hex color, with or without #.');
+  return '#'+hex.toLowerCase();
+}
+function renderedColor(value){
+  const match=value.match(/^rgba?\(\s*(\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\s*\)$/);
+  if(!match||Number(match[4]??1)!==1)return value;
+  return '#'+match.slice(1,4).map(channel=>Number(channel).toString(16).padStart(2,'0')).join('');
+}
+function renderedStyle(name,style,node){
+  if(colorFields.has(name))return renderedColor(style[name]);
+  if(name==='hidden')return node.hidden||style.display==='none'?'hide':'show';
+  if(name==='fontFamily'){
+    const family=style.fontFamily.split(',')[0].trim().replace(/^['"]|['"]$/g,'');
+    const asset=assetList.find(item=>item.kind==='font'&&fontAlias(item.path)===family);
+    return asset?.path??(['gloock','instrument-sans'].includes(family.toLowerCase())?family.toLowerCase():style.fontFamily);
+  }
+  if(name==='lineHeight'&&style.lineHeight.endsWith('px')){
+    const ratio=parseFloat(style.lineHeight)/parseFloat(style.fontSize);
+    if(Number.isFinite(ratio))return String(Number(ratio.toFixed(3)));
+  }
+  if(name==='columns'){
+    if(style.display!=='grid')return '';
+    const tracks=style.gridTemplateColumns.trim();
+    if(/^\d+(?:\.\d+)?px(?: \d+(?:\.\d+)?px)*$/.test(tracks))return String(tracks.split(' ').length);
+    return tracks;
+  }
+  if(['textAlign','alignItems','alignSelf','justifyContent','justifySelf'].includes(name)){
+    if(style[name]==='flex-start')return 'start';
+    if(style[name]==='flex-end')return 'end';
+  }
+  if(name==='objectPosition'&&style.objectPosition==='50% 50%')return 'center';
+  return style[name]??'';
+}
 const state = { path:'/', doc:null, version:0, revision:0, pages:[], pageSettings:null, categories:[], selected:null, history:[], redo:[], saved:'', dirty:false, view:'desktop', preview:false, busy:false };
 let creationKind,creationFrom,selectedAsset,assetList=[],insertingMedia=false;
 const bulkAssets=new Set();
@@ -1162,24 +1198,37 @@ function showProperties() {
   function makeField([name,title,control]){
     const label = document.createElement('label'); label.textContent = title;
     const input = document.createElement(Array.isArray(control) ? 'select' : 'input');
-    let value = patch.styles?.[state.view]?.[name];
+    const override=patch.styles?.[state.view]?.[name];
+    let value=override??renderedStyle(name,computedStyle,node);
     if (name === 'hidden' && typeof value === 'boolean') value = value ? 'hide' : 'show';
+    value=String(value??'');
+    input.title=override===undefined?'Current rendered value; changing it sets an override for this viewport.':'Override for this viewport.';
     if (Array.isArray(control)) {
       input.append(option('Inherit',''), ...control.map((item,index) => option(name==='boxShadow'?shadowLabels[index]:item,item)));
       if(name==='fontFamily')input.append(...userFonts());
-      if(name==='objectPosition'&&value&&!control.includes(value))input.append(option(value));
+      if(value&&![...input.options].some(item=>item.value===value)){
+        const current=option(value,value);current.disabled=override===undefined;input.append(current);
+      }
     }
     else { input.placeholder = control; input.maxLength = 20; }
-    input.value = value ?? '';
     input.disabled=inspectionOnly;
     if(name==='zIndex'){
       input.type='number';input.step='1';input.min='-10';input.max='100';
     }else if(['opacity','lineHeight'].includes(name)){
-      input.type='number';input.step='.05';input.min=name==='opacity'?'0':'1';input.max=name==='opacity'?'1':'3';
+      input.type='number';input.step='any';input.min=name==='opacity'?'0':'1';input.max=name==='opacity'?'1':'3';
     }
+    input.value=value;
+    if(value&&!input.value)input.placeholder=value;
     input.addEventListener('change', () => {
       if(inspectionOnly)return;
-      const value = input.value.trim();
+      if(input.validity.badInput||input.validity.rangeUnderflow||input.validity.rangeOverflow||input.validity.stepMismatch){
+        setStatus('Enter a valid value for '+title.toLowerCase()+'.',true);return;
+      }
+      let value = input.value.trim();
+      if(value&&colorFields.has(name)){
+        try{value=hexColor(value);}catch(error){setStatus(error.message,true);return;}
+      }
+      if(value===String(override??'')||(!value&&override===undefined)){showProperties();return;}
       if (value && (!/^[-#\/.% \w]+$/.test(value) || (name==='translate' && !/^-?\d{1,4}px -?\d{1,4}px$/.test(value)))) { setStatus('Enter a valid value for ' + title.toLowerCase() + '.',true); return; }
       edit(() => {
         const styles = (getPatch().styles ??= {});
@@ -1191,12 +1240,12 @@ function showProperties() {
         if(name==='width'){if(value&&resizeParent(node)!==node)overrides.expandText=true;else delete overrides.expandText;}
       });
     });
-    if(['color','backgroundColor','borderColor'].includes(name)){
+    if(colorFields.has(name)){
       const swatch=document.createElement('input');
       swatch.type='color';swatch.disabled=inspectionOnly;
       swatch.setAttribute('aria-label','Choose '+title.toLowerCase());
-      const current=computedStyle[name].match(/\d+/g);
-      swatch.value=value??'#'+(current?.slice(0,3).map(channel=>Number(channel).toString(16).padStart(2,'0')).join('')||'000000');
+      const current=renderedColor(computedStyle[name]);
+      swatch.value=/^#[0-9a-f]{6}$/i.test(value)?value:/^#[0-9a-f]{6}$/i.test(current)?current:'#000000';
       swatch.addEventListener('change',()=>{input.value=swatch.value;input.dispatchEvent(new Event('change'));});
       const picker=document.createElement('div');picker.className='style-control';
       label.append(input);picker.append(label,swatch);
@@ -3542,7 +3591,7 @@ function regionEditor(position,saved){
     if(!enabled.checked)return undefined;
     if([width,padding,gap].some(input=>!input.value||!input.checkValidity()))throw Error('Check the layout width and spacing.');
     return {layout:layout.value,mobile:mobile.value,align:align.value,width:Number(width.value),padding:Number(padding.value),gap:Number(gap.value),
-      ...(color.value.trim()?{color:color.value.trim()}:{}),...(background.value.trim()?{background:background.value.trim()}:{}),blocks:items};
+      ...(color.value.trim()?{color:hexColor(color.value)}:{}),...(background.value.trim()?{background:hexColor(background.value)}:{}),blocks:items};
   };
 }
 function typographyEditor(value){
@@ -3593,7 +3642,7 @@ function getGlobal(){
         }else navigation.push({...entry,children:[]});
       }
       settings.navigation=navigation;
-    }else settings[name]=input.type==='number'?Number(input.value):input.value.trim();
+    }else settings[name]=['brand','surface','text'].includes(name)?hexColor(input.value):input.type==='number'?Number(input.value):input.value.trim();
   }
   settings.socials=$('social-links').value.split('\n').filter(line=>line.trim()).map(line=>{
     const separator=line.indexOf('|');
