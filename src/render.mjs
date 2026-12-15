@@ -338,9 +338,10 @@ export function buildPage(page, options = {}) {
       }
     }
   });
+  const donationHref=$('header a[id$="_r_comp-mu4obubs"]').first().attr('href');
   $('[data-site-slot]').each((_, element) => {
     const node = $(element);
-    node.html(renderSlot(node.attr('data-site-slot'), { ...options, cms: seed.cms, variants, upcoming: options.upcoming ?? [] }));
+    node.html(renderSlot(node.attr('data-site-slot'), { ...options, cms: seed.cms, variants, donationHref, upcoming: options.upcoming ?? [] }));
     if(options.siteSettings?.featuredVideos&&node.is('[data-site-slot="promo"],[data-site-slot="videos"]'))node.attr('data-shared-copy','');
     if (node.attr('data-site-slot') === 'contact') node.attr('data-contact', options.mode ?? 'preview');
   });

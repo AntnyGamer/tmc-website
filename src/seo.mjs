@@ -12,7 +12,7 @@ export function eventStructuredData(event,{description=event.description,image=e
 }
 
 export function structuredData(page,options={}) {
-  const blocks=structuredClone(page.schema??[]);
+  const blocks=structuredClone(page.schema??[]).filter(block=>block['@type']!=='FAQPage');
   if(page.article){
     const old=blocks.find(block=>['Article','BlogPosting','NewsArticle'].includes(block['@type']));
     const article={...old,'@context':context,'@type':old?.['@type']??'BlogPosting',headline:options.articleHeadline||page.heading,

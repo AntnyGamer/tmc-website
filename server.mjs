@@ -157,6 +157,7 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     const page=catalogue.byId.get('/faq');
     if(!page||!publicMetadata(page,documents[page.id]).indexable)return res.set('X-Robots-Tag','noindex').sendStatus(404);
     const html=buildPage(page,{document:documents[page.id],siteSettings:documents[siteSettingsId],
+      teamMembers:documents[teamPageId]?.teamMembers,teamLabels:documents[teamPageId]?.teamLabels,
       catalogue,library,mode,portal,analytics:false,contactKey:delivery?.siteKey,noindex:mode==='preview'});
     const questions=faqQuestions(load(html));
     if(!questions.length)return res.set('X-Robots-Tag','noindex').sendStatus(404);
