@@ -32,7 +32,11 @@ export function updateNavigation($,catalogue,settings,path) {
         if(children.length){
           item.addClass('managed-menu-item');
           const sub=$('<ul class="managed-menu-sub">');
-          for(const child of children)sub.append($('<li>').append($('<a>').attr('href',child.href).text(child.label)));
+          for(const child of children){
+            const childLink=$('<a>').attr('href',child.href).text(child.label);
+            if(child.href===path)childLink.attr('aria-current','page');
+            sub.append($('<li>').append(childLink));
+          }
           item.append(sub);
         }
         list.append(item);

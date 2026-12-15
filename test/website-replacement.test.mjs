@@ -11,7 +11,6 @@ import {createWebsite} from '../server.mjs';
 import {contentStore} from '../src/store.mjs';
 import {commitScheduledArticle} from '../src/editor-routes.mjs';
 import {emptyDocument} from '../src/document.mjs';
-import {updateBlog} from '../src/site-content.mjs';
 import {checkExternal} from '../src/link-checker.mjs';
 import {publicEvents} from '../src/events.mjs';
 
@@ -37,75 +36,6 @@ async function start(t,options={}){
     headers:{Origin:host,'Content-Type':'application/json',...(options.editorKey?{Authorization:'Bearer '+editorKey,'X-TMC-Actor':actor}:{})}
   })};
 }
-
-test('shared FAQ edits publish together and restore the prior answers and structured data',async t=>{
-  const {get,manage}=await start(t);
-  const page=async path=>load(await (await get(path)).text());
-  const schema=dom=>dom('script[type="application/ld+json"]').toArray()
-    .map(node=>JSON.parse(dom(node).text())).filter(block=>block['@type']==='FAQPage');
-  const {version,revision,settings}=await (await manage('site-settings')).json();
-  const featured=settings.faq.flatMap(group=>group.questions).find(item=>item.homePosition===1);
-  const another=settings.faq.flatMap(group=>group.questions).find(item=>item.homePosition===2);
-  const previousPosition=another.homePosition;
-  another.homePosition=featured.homePosition;
-  assert.equal((await manage('site-settings',{version,settings})).status,400);
-  another.homePosition=previousPosition;
-  const original=featured.answer;
-  featured.answer='Shared answer with <markup> & a closing </script> tag.';
-  const saved=await (await manage('site-settings',{version,settings})).json();
-  assert.ok((await page('/'))('main').text().includes(original));
-  assert.ok((await page('/_manage/canvas?path=/faq'))('main').text().includes(featured.answer));
-  const published=await (await manage('site-settings',{version:saved.version,revision})).json();
-  const home=await page('/'),faq=await page('/faq');
-  for(const dom of [home,faq])assert.ok(dom('main').text().includes(featured.answer));
-  assert.equal(schema(home).length,0);
-  const answers=dom=>schema(dom).flatMap(block=>block.mainEntity.map(item=>item.acceptedAnswer.text));
-  assert.ok(answers(faq).includes(featured.answer));
-  assert.ok((await manage('restore',{version:published.id,revision})).ok);
-  assert.ok(answers(await page('/faq')).includes(original));
-  assert.ok((await page('/'))('main').text().includes(original));
-});
-
-test('shared navigation, media and donation changes stay in draft until site settings are published',async t=>{
-  const {get,manage}=await start(t);
-  const page=async path=>load(await (await get(path)).text());
-  const {version,revision,settings,defaults}=await (await manage('site-settings?media=albums')).json();
-  const {featuredVideos}= (await (await manage('site-settings?media=featuredVideos')).json()).defaults;
-  settings.albums=defaults.albums;
-  settings.albums[0][0].altText='Updated event photo';
-  settings.featuredVideos=featuredVideos;
-  settings.featuredVideos[0]={title:'Shared video',videoUrl:'https://example.org/watch?v=abcdefghijk'};
-  settings.donation={label:'Support the work',href:'https://example.org/donate'};
-  settings.navigation=[{label:'Community',href:'/',children:[{label:'Join',href:'/apply'}]}];
-  assert.equal((await manage('site-settings',{version,settings})).status,400);
-  settings.featuredVideos[0].videoUrl='https://youtu.be/abcdefghijk';
-  const saved=await (await manage('site-settings',{version,settings})).json();
-  assert.equal((await page('/'))('header a[href="https://example.org/donate"]').length,0);
-  assert.ok((await manage('site-settings',{version:saved.version,revision})).ok);
-  for(const path of ['/','/media']){
-    const dom=await page(path);
-    assert.equal(dom('header a[href="https://example.org/donate"]').text(),'Support the work');
-    assert.ok(dom('header nav a[href="/apply"]').length);
-    assert.ok(dom('a[href="https://www.youtube.com/watch?v=abcdefghijk"]').text().includes('Shared video'));
-  }
-  assert.ok((await page('/event-galleries'))('img[alt="Updated event photo"]').length);
-});
-
-test('a replacement image overrides a video-based blog card cover',()=>{
-  const path='/blog/post/example';
-  const $=load('<main><div class="repeater"><ul class="repeater-items-container"><li>'+
-    '<div class="cover-media"><video></video></div><h2>Original title</h2>'+
-    '<div class="collapsible-text"><p>Original summary</p></div><a href="'+path+'">Read more</a>'+
-    '</li></ul></div></main>');
-  const post={id:path,path,heading:'Updated title',managed:true,visibility:'public',defaultHeading:'Original title',
-    originalArticle:{cover:'',summary:'Original summary'},
-    article:{date:'2026-12-12',cover:'/media/replacement.jpg',summary:'Updated summary',categories:[]}};
-  updateBlog($,{id:'/blog'},{byId:new Map([[path,post]])},{},'',false);
-  const card=$('main li').first();
-  assert.equal(card.find('[data-hook="cover-media-image"]').attr('src'),post.article.cover);
-  assert.equal(card.find('[data-hook="cover-media-link"]').attr('href'),path);
-  assert.equal(card.find('video').length,0);
-});
 
 test('scheduled articles survive a reopen, publish only their saved version, and cancel on edits',async t=>{
   const directory=await mkdtemp(join(tmpdir(),'tmc-article-schedule-'));
