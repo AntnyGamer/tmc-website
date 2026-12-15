@@ -131,9 +131,8 @@ for (const link of document.querySelectorAll('[data-cover-video]')) {
       const poster=link.parentElement.querySelector('img[data-hook="cover-media-first-frame"]');
       if(!poster){location.assign(link.href);return;}
       video=document.createElement('video');
-      video.className=poster.className;
-      for(const attr of ['id','data-component','style']){
-        if(poster.hasAttribute(attr))video.setAttribute(attr,poster.getAttribute(attr));
+      for(const {name,value} of poster.attributes){
+        if(!['src','alt','aria-hidden'].includes(name))video.setAttribute(name,value);
       }
       video.poster=poster.src;
       video.playsInline=true;

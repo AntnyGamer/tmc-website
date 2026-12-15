@@ -397,7 +397,7 @@ export function buildPage(page, options = {}) {
       if(!options.canvas || options.interactive){
         const sources=video.attr('src')?[src]:video.find('source[src]').map((_,node)=>$(node).attr('src')).get();
         link.attr('data-video-sources',JSON.stringify(sources.map(path=>path.split('/').at(-1))));
-        const poster=$('<img>').attr({...video.attr(),src:video.attr('poster'),alt:'',loading:'lazy'});
+        const poster=$('<img>').attr({...video.attr(),src:video.attr('poster'),alt:''});
         for(const attr of ['poster','preload','muted','playsinline','tabindex','autoplay','loop','controls'])poster.removeAttr(attr);
         video.replaceWith(poster);
       }
