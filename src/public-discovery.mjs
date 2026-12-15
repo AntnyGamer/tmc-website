@@ -71,8 +71,14 @@ export function discoveryText(pages,events){
     if(rows.length)lines.push('## '+heading,'',...rows.map(page=>link(page.title,page.canonical,page.description)),'');
   }
   if(events.length)lines.push('## Public event pages','',...events.map(event=>{const {canonical,description}=eventDiscovery(event);return link(event.title,canonical,description.replace(/\s+/g,' ').slice(0,250));}),'');
-  lines.push('## Discovery feeds','',link('Sitemap',origin+'/sitemap.xml',''),link('RSS feed',origin+'/rss.xml',''),'');
+  lines.push('## Discovery feeds','');
+  if(pages.some(page=>page.id==='/faq'))lines.push(link('Frequently asked questions (plain text)',origin+'/faq.txt','Full published questions and answers'));
+  lines.push(link('Sitemap',origin+'/sitemap.xml',''),link('RSS feed',origin+'/rss.xml',''),'');
   return lines.join('\n');
+}
+
+export function faqText(page,questions){
+  return [page.title,page.canonical,'',...questions.flatMap(({name,acceptedAnswer})=>[name,acceptedAnswer.text,''])].join('\n');
 }
 
 export function eventDetail(event,settings){

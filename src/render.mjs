@@ -16,6 +16,11 @@ import { insertGenericPage,updateArticle,updateBlog,updateNavigation } from './s
 const root = new URL('../content/', import.meta.url);
 const read = path => readFileSync(new URL(path, root), 'utf8');
 export const seed = JSON.parse(read('site.json'));
+export function faqQuestions($) {
+  return $('[data-site-slot="faq-page"] .faq-question').map((_,node)=>({
+    '@type':'Question',name:$(node).find('button').first().text(),acceptedAnswer:{'@type':'Answer',text:$(node).find('.faq-answer').first().text()}
+  })).get();
+}
 export function sharedSettings(settings, home) {
   if(settings?.faq)return settings;
   return {...settings,faq:defaultFaq(seed.cms.TmcFaqQuestions,home?.canvasCopy)};
@@ -410,9 +415,7 @@ export function buildPage(page, options = {}) {
     metadata['og:type']='article';
   }
   const footerSocialUrls=$('footer nav[aria-label="Social Bar"] a[href],footer nav[aria-label="Social links"] a[href]').map((_,node)=>$(node).attr('href')).get();
-  const questions=page.id==='/faq'&&!options.canvas ? $('[data-site-slot="faq-page"] .faq-question').map((_,node)=>({
-    '@type':'Question',name:$(node).find('button').text(),acceptedAnswer:{'@type':'Answer',text:$(node).find('.faq-answer').text()}
-  })).get() : [];
+  const questions=page.id==='/faq'&&!options.canvas ? faqQuestions($) : [];
   const schema=structuredData(page,{...options,questions,footerSocialUrls,articleHeadline:$('main h1').first().text().trim()});
   if(page.article){
     const article=schema.find(block=>['Article','BlogPosting','NewsArticle'].includes(block['@type']));
@@ -511,7 +514,7 @@ export function buildPage(page, options = {}) {
   const head = Object.entries(metadata).map(([name, value]) =>
     '<meta ' + (/^(og|article):/.test(name) ? 'property' : 'name') + '="' + e(name) + '" content="' + e(value) + '">').join('');
   return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
-    preload + '<title>' + e(title) + '</title><link rel="canonical" href="' + e(page.canonical) + '">' + head + (options.canvas?'':'<link rel="icon" type="image/png" href="'+siteIcon+'"><link rel="alternate" type="application/rss+xml" title="The Moral Coalition" href="/rss.xml">') +
+    preload + '<title>' + e(title) + '</title><link rel="canonical" href="' + e(page.canonical) + '">' + (questions.length && !options.noindex && page.indexable && document.seo.indexable!==false ? '<link rel="alternate" type="text/plain" href="'+e(new URL('/faq.txt',page.canonical).href)+'" title="Frequently asked questions (plain text)">' : '') + head + (options.canvas?'':'<link rel="icon" type="image/png" href="'+siteIcon+'"><link rel="alternate" type="application/rss+xml" title="The Moral Coalition" href="/rss.xml">') +
     '<link rel="stylesheet" href="' + versioned('/layout/'+(layoutKeys.get(page.key??'home')??page.key??'home')+'.css',canvasBase) + '"><link rel="stylesheet" href="' + versioned('/site.css',canvasBase) + '">' + '<link rel="stylesheet" href="'+versioned(canvasBase?'/layout/footer.css':'/footer.css',canvasBase)+'">' + blockStyles + style +
     (options.canvas || !schema.length ? '' : schema.map(block => '<script type="application/ld+json">' + json(block) + '</script>').join('')) +
     '</head><body class="responsive"' + (options.canvas ? ' data-canvas="true" data-design-version="'+(options.designVersion??0)+'"' : '') + '><a class="site-skip" href="#' + e($('main').first().attr('id')) + '">Skip to content</a>' +

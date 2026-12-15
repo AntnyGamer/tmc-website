@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import {load} from 'cheerio';
 import compression from 'compression';
-import { buildPage,sharedSettings,media,seed,variantsAtStart,assetVersions,layoutKeys } from './src/render.mjs';
+import { buildPage,sharedSettings,faqQuestions,media,seed,variantsAtStart,assetVersions,layoutKeys } from './src/render.mjs';
 import { mediaLibrary,ownerFile,referencedUploads } from './src/media-library.mjs';
 import { contentStore } from './src/store.mjs';
 import { ensureNewsletterPage } from './src/newsletter-page.mjs';
@@ -20,7 +20,7 @@ import { digest, indexNowWorker } from './src/indexnow.mjs';
 import { publicEvents, pageEvents,eventPhoto } from './src/events.mjs';
 import { commitScheduledArticle, registerEditor } from './src/editor-routes.mjs';
 import { escape,siteIcon } from './src/html.mjs';
-import { registerPublicDiscovery, eventDetail, publicMetadata, discoveryText } from './src/public-discovery.mjs';
+import { registerPublicDiscovery, eventDetail, publicMetadata, discoveryText, faqText } from './src/public-discovery.mjs';
 import { linkChecker } from './src/link-checker.mjs';
 
 const home = new URL('./', import.meta.url);
@@ -105,7 +105,7 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
   });
   const analyticsAvailable=registerAnalyticsPreferences(app,{enabled:gaEnabled,receiptKey:editorKey,store,countryLookup});
   const links=linkChecker({store,published,getEvents,external:mode==='production',
-    knownAsset:path=>['/rss.xml','/sitemap.xml','/llms.txt','/robots.txt','/favicon.ico','/health'].includes(path)||
+    knownAsset:path=>['/rss.xml','/sitemap.xml','/llms.txt','/faq.txt','/robots.txt','/favicon.ico','/health'].includes(path)||
       (/^\/(?:media|posters|crops|apply)\/[a-zA-Z0-9_.~-]+$/.test(path)&&existsSync(localPath('public'+path)))||
       (/^\/uploads\/[a-zA-Z0-9_.~-]+$/.test(path)&&Boolean(library.record(path.slice(9)))),
     render:(page,documents,events,catalogue)=>buildPage(page,{document:documents[page.id],siteSettings:documents[siteSettingsId],
@@ -145,10 +145,22 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
   app.get('/apply/phone.js', (_req, res) => res.type('js').sendFile(
     'libphonenumber-js/bundle/libphonenumber-min.js', {root:localPath('node_modules/'),maxAge:'1d'}));
   app.get('/llms.txt',async(_req,res)=>{
-    if(!await refreshDiscoveryEvents())return res.set('Retry-After','60').sendStatus(503);
+    const eventsReady=await refreshDiscoveryEvents();
     const {catalogue,documents}=published();
     const pages=[...catalogue.paths.values()].map(page=>({...publicMetadata(page,documents[page.id]),article:page.article})).filter(page=>page.indexable);
-    res.type('text/plain').send(discoveryText(pages,discoverableEvents(catalogue,documents)));
+    res.set('Cache-Control',mode==='production'?'public, no-cache':'no-store')
+      .type('text/plain').send(discoveryText(pages,eventsReady?discoverableEvents(catalogue,documents):[]));
+  });
+  app.get('/faq.txt',(_req,res)=>{
+    const {catalogue,documents}=published();
+    const page=catalogue.byId.get('/faq');
+    res.set('Cache-Control',mode==='production'?'public, no-cache':'no-store');
+    if(!page||!publicMetadata(page,documents[page.id]).indexable)return res.set('X-Robots-Tag','noindex').sendStatus(404);
+    const html=buildPage(page,{document:documents[page.id],siteSettings:documents[siteSettingsId],
+      catalogue,library,mode,portal,analytics:false,contactKey:delivery?.siteKey,noindex:mode==='preview'});
+    const questions=faqQuestions(load(html));
+    if(!questions.length)return res.set('X-Robots-Tag','noindex').sendStatus(404);
+    res.set('Link','<'+page.canonical+'>; rel="canonical"').type('text/plain').send(faqText(publicMetadata(page,documents[page.id]),questions));
   });
   app.use(express.static(localPath('public/'), { index: false, redirect: false, maxAge: mode === 'production' ? '5m' : 0,setHeaders:versionCache }));
   app.get('/uploads/:name',(req,res)=>{
@@ -236,7 +248,7 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
   }
   app.get('/sitemap.xml',async(_req,res)=>{
     if(!await refreshDiscoveryEvents())return res.set('Retry-After','60').sendStatus(503);
-    res.type('application/xml').send(refreshSitemap().xml);
+    res.set('Cache-Control',mode==='production'?'public, no-cache':'no-store').type('application/xml').send(refreshSitemap().xml);
   });
   function renderEvent({documents,catalogue},event){
     const template=catalogue.byId.get('/events');
@@ -256,6 +268,7 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
       publicPages.clear();
     }
     let cacheKey=(analyticsEnabled?'ga:':'plain:')+req.path;
+    if(path==='/faq'||catalogue.paths.get(path)?.id==='/faq')res.set('Cache-Control',mode==='production'?'public, no-cache':'no-store');
     const cached=cachedPage(cacheKey);
     if(cached!==undefined)return res.type('html').send(cached);
     const destination=catalogue.aliases.get(path);
