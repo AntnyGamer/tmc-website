@@ -236,6 +236,16 @@ body{margin:0;font:10px Arial,Helvetica,sans-serif}
 .faq-search-clear:hover{text-decoration:underline}
 .faq-root .faq-search-status{grid-area:2/1;margin:0;font-size:14px;line-height:1.4}
 .faq-root .faq-result-heading{margin:8px 0 2px;font:600 18px/1.4 instrument-sans,Arial,sans-serif}
+.faq-category-count{display:inline-block;margin-inline-start:.45em;min-width:1.3em;text-align:center;font-size:.85em;font-variant-numeric:tabular-nums;opacity:.85}
+.faq-root .faq-answer a,.faq-root .faq-question-link{color:inherit;text-decoration:underline;text-underline-offset:2px}
+.faq-root .faq-question-link{display:inline-block;margin:0 clamp(14px,3vw,24px) 16px;font-size:14px;line-height:1.6}
+.faq-root .faq-question[id]{scroll-margin-top:120px}
+.faq-root mark[data-faq-match]{background:#f5df92;color:#26202d;border-radius:2px}
+.faq-root[data-faq-static] .faq-chevron{display:none}
+.faq-root[data-faq-static] .faq-question button{cursor:default;opacity:1}
+.faq-root[data-faq-static] .faq-question button:hover{background:transparent}
+.faq-root[data-faq-static] .faq-question-link{display:none}
+@media(prefers-reduced-motion:reduce){[data-site-slot=faq-page] .faq-categories button,[data-site-slot=faq-page] .faq-question{transition:none}}
 @media(max-width:600px){
   [data-site-slot=faq-page] .faq-categories{justify-content:center;gap:6px}
   [data-site-slot=faq-page] .faq-categories button{padding:9px 12px;flex:0 1 auto}

@@ -302,8 +302,21 @@ export function createCanvasTools({
       if(node.closest('.faq-answer'))return inline(row.querySelector('.faq-answer'),'Answer',10000,update('answer'),true);
       if(node.matches('button span')&&event.detail)return question();
       showFaqControl(toggle);
-      const rows=[...row.parentElement.children];
-      toolbar(toggle,true,button('Edit question',question),...reorder(row,rows,(from,to)=>
+      const rows=[...row.parentElement.querySelectorAll(':scope > .faq-question')];
+      const moveCategory = !row.closest('[data-faq]').querySelector('[data-faq-category]') ? null :
+        button('Move to category',()=>sharedPanel(row,'Move question',(root,settings)=>{
+          const {group,questions}=faqValue(row,settings);
+          const targets=settings.faq.filter(item=>item!==group && item.questions.length<200);
+          if(questions.length===1)throw Error('Keep at least one question in each category. Add another question before moving this one.');
+          if(!targets.length)throw Error('Add another category with room for this question first.');
+          const destination=control(root,'Destination category',targets[0].id,{values:targets.map(item=>[item.label,item.id])});
+          return ()=>{
+            const target=targets.find(item=>item.id===destination.value);
+            if(!target)throw Error('Choose a destination category.');
+            target.questions.push(...questions.splice(index,1));
+          };
+        }));
+      toolbar(toggle,true,button('Edit question',question),moveCategory,...reorder(row,rows,(from,to)=>
         shared(row,async(settings,save)=>{
           const {questions,home}=faqValue(row,settings);
           move(questions,from,to);
