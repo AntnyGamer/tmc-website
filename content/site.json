@@ -2625,7 +2625,7 @@
       {
         "categoryPosition": 4,
         "categoryId": "get-involved",
-        "answer": "Yes. Verified members aged 13 or older in good standing may apply to start a chapter. A chapter must have an in-person presence and at least three official members, including its proposed leader. Regional, city, school, and church chapters are possible, subject to jurisdiction and applicable requirements. Email themoralcoalition@gmail.com to express interest and request the chapter guide. Chapters require approval from the Board or an authorized officer before operating.",
+        "answer": "Yes. Verified members aged 13 or older in good standing may apply to start a chapter. A chapter must have an in-person presence and maintain at least three official members, including its leader. Regional, city, school, and church chapters are possible, subject to jurisdiction and applicable requirements. Additional requirements may apply outside the United States and Canada. Email themoralcoalition@gmail.com to express interest and request the chapter guide. Chapters require approval from the Board or an authorized officer before operating.",
         "category": "Get Involved",
         "title": "Can I start a chapter of The Moral Coalition in my area?"
       },
@@ -2639,14 +2639,14 @@
       {
         "categoryPosition": 4,
         "categoryId": "get-involved",
-        "answer": "Members can suggest events through the TMC Portal or contact us with an idea. Authorized chapter leaders may organize activities within their approved jurisdiction and delegated authority, subject to TMC rules and applicable safety, venue, and legal requirements. Obtain any required authorization before representing TMC or making commitments in its name.",
+        "answer": "Members can suggest events through the TMC Portal or contact us with an idea. Authorized chapter leaders may organize activities within their approved jurisdiction and delegated authority, subject to TMC rules and applicable safety, venue, and legal requirements. Activities outside a chapter’s jurisdiction require national approval. Obtain any required authorization before representing TMC, fundraising, or making commitments in its name.",
         "category": "Get Involved",
         "title": "Can I organize an event on behalf of The Moral Coalition?"
       },
       {
         "categoryPosition": 5,
         "categoryId": "2e6f806f-b6ff-4b53-a58d-8713a96487f3",
-        "answer": "You can donate online through our GoFundMe page or Cash App ($MoralCoalition). You can also give cash to the owner or volunteers during an event. We may ask for your name and email for record-keeping. Donations of any amount are appreciated. Please do not assume that contributions are tax-deductible unless we provide valid documentation of qualifying status.",
+        "answer": "You can donate online through our GoFundMe page or Cash App ($MoralCoalition). At events, ask an authorized TMC representative about donating in person. We may ask for your name and email for record-keeping. Donations of any amount are appreciated. Please do not assume that contributions are tax-deductible unless we provide valid documentation of qualifying status.",
         "category": "Donations",
         "title": "How can I donate to The Moral Coalition?"
       },
@@ -2667,14 +2667,14 @@
       {
         "categoryPosition": 6,
         "categoryId": "b939c000-30ca-4399-b6af-d40c0ab79f97",
-        "answer": "After becoming a member, you may receive an occasional email or message from the organization. If you sign up for our newsletter, you may receive emails more often. You may also receive other emails for different activities if you enable them in your account settings.",
+        "answer": "Members may receive emails or enabled notifications about TMC activities and account matters. Newsletter subscriptions are optional. You can unsubscribe from optional promotional emails or adjust notification preferences where available; necessary membership, security, or administrative messages may continue while you remain a member.",
         "category": "Contact",
         "title": "Will The Moral Coalition contact me?"
       },
       {
         "categoryPosition": 6,
         "categoryId": "b939c000-30ca-4399-b6af-d40c0ab79f97",
-        "answer": "Contact us privately at themoralcoalition@gmail.com about misconduct or safety concerns. Youth-related safety concerns should be reported promptly to the Youth Safety Contact or, if that person is unavailable or involved, to an alternate or a disinterested director. If someone is in immediate danger, contact emergency services. Reports of suspected child abuse or neglect must be made to the appropriate authorities as required by law; an internal report to TMC does not replace or delay that responsibility.",
+        "answer": "Contact us privately at themoralcoalition@gmail.com about misconduct or safety concerns. For youth safety concerns, notify the Youth Safety Contact or, if that person is unavailable, involved, or unsafe to notify, an alternate or a disinterested director. If someone is in immediate danger, contact emergency services. In New Jersey, anyone with reasonable cause to suspect child abuse or neglect must report it immediately to 1-877-652-2873 (1-877-NJ-ABUSE). Elsewhere, contact the appropriate local child-protection authority and follow local law. Do not delay reporting to authorities while seeking internal permission.",
         "category": "Contact",
         "title": "How do I report a concern involving a member or volunteer?"
       }

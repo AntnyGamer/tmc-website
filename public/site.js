@@ -214,7 +214,7 @@ function initializeFaqSearch(faq, categories, controls, category, open) {
   const toolbar = document.createElement('div');
   toolbar.className = 'faq-search';
   toolbar.innerHTML = '<label>Search questions<input type="search" placeholder="Search questions and answers" autocomplete="off"></label>' +
-    '<button type="button" class="faq-search-clear" hidden>Clear</button><p class="faq-search-status" role="status"></p>';
+    '<button type="button" class="faq-search-clear" aria-label="Clear search" hidden>Clear</button><p class="faq-search-status" role="status"></p>';
   faq.prepend(toolbar);
   const input = toolbar.querySelector('input');
   const clear = toolbar.querySelector('button');
