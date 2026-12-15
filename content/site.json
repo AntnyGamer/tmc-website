@@ -2471,163 +2471,177 @@
     "TmcFaqQuestions": [
       {
         "categoryPosition": 1,
+        "categoryId": "99394a78-8703-467f-a11d-4bff25816a26",
+        "answer": "Our goal is to promote Christian morality and traditional values, particularly faithfulness, commitment, personal responsibility, and healthy relationships. We believe that meaningful cultural change begins with individuals. Through education, peaceful advocacy, and community action, we seek to strengthen individuals, families, and society.",
+        "category": "About TMC",
+        "homePosition": 1,
+        "title": "What is The Moral Coalition's main goal?"
+      },
+      {
+        "categoryPosition": 1,
+        "categoryId": "99394a78-8703-467f-a11d-4bff25816a26",
+        "answer": "The Moral Coalition is based in South Jersey, primarily serving communities in Gloucester and Camden counties. We also welcome members who participate remotely from outside the area.",
+        "category": "About TMC",
+        "homePosition": 4,
+        "title": "Where is The Moral Coalition based?"
+      },
+      {
+        "categoryPosition": 1,
+        "categoryId": "99394a78-8703-467f-a11d-4bff25816a26",
+        "answer": "We aim to make a meaningful impact at the local, national, and eventually global level by promoting moral and traditional values. We measure success by the positive impact of our efforts, rather than expecting society to become perfect.",
+        "category": "About TMC",
+        "title": "What does success look like for your organization?"
+      },
+      {
+        "categoryPosition": 1,
+        "categoryId": "99394a78-8703-467f-a11d-4bff25816a26",
+        "answer": "Yes. The Moral Coalition Inc. incorporated in New Jersey as a nonprofit corporation on November 27, 2026.",
+        "category": "About TMC",
+        "title": "Is The Moral Coalition a nonprofit organization?"
+      },
+      {
+        "categoryPosition": 2,
+        "categoryId": "a1ee3748-9099-4c63-ae7c-1c4c5da539af",
+        "answer": "No. We accept members of all religions or no religion into The Moral Coalition as long as they demonstrate support for or a genuine interest in the goals and viewpoints of our organization.",
+        "category": "Beliefs & Principles",
+        "homePosition": 3,
+        "title": "Do I have to be a Christian to join the organization?"
+      },
+      {
+        "categoryPosition": 2,
+        "categoryId": "a1ee3748-9099-4c63-ae7c-1c4c5da539af",
+        "answer": "No. The Moral Coalition is founded on Christian values but is not affiliated with any particular Christian denomination.",
+        "category": "Beliefs & Principles",
+        "title": "Is The Moral Coalition affiliated with a particular Christian denomination?"
+      },
+      {
+        "categoryPosition": 2,
+        "categoryId": "a1ee3748-9099-4c63-ae7c-1c4c5da539af",
+        "answer": "No. The Moral Coalition is not affiliated with a political party or committed to a particular political ideology. We support positions that align with our values, regardless of which side of the political aisle they come from. Our members may hold different political views.",
+        "category": "Beliefs & Principles",
+        "title": "Is The Moral Coalition affiliated with a political party or ideology?"
+      },
+      {
+        "categoryPosition": 2,
+        "categoryId": "a1ee3748-9099-4c63-ae7c-1c4c5da539af",
+        "answer": "We oppose behaviors such as infidelity, dishonesty, domestic and sexual abuse, and pornography, as well as other actions that undermine moral responsibility and healthy relationships. Our 10 Moral Points explain our core principles in greater detail.",
+        "category": "Beliefs & Principles",
+        "title": "What does The Moral Coalition consider immoral behavior?"
+      },
+      {
+        "categoryPosition": 2,
+        "categoryId": "a1ee3748-9099-4c63-ae7c-1c4c5da539af",
+        "answer": "Yes. We believe that people who have acted immorally should have the opportunity to acknowledge their mistakes, seek forgiveness, and improve themselves. Education, guidance, accountability, and redemption are important parts of our moral principles.",
+        "category": "Beliefs & Principles",
+        "title": "Does The Moral Coalition support people who want to become more moral?"
+      },
+      {
+        "categoryPosition": 2,
+        "categoryId": "a1ee3748-9099-4c63-ae7c-1c4c5da539af",
+        "answer": "No. Our work is based on peaceful advocacy, education, and community action. Violence, harassment, threats, and intimidation are not acceptable methods of achieving our goals.",
+        "category": "Beliefs & Principles",
+        "title": "Do you use violence to achieve your goals?"
+      },
+      {
+        "categoryPosition": 3,
         "categoryId": "a23119c8-6823-4185-b351-217dada96897",
-        "answer": "All members should be at least 13 years of age. While there is no set activity requirement for being a member, we strongly encourage you to reconsider becoming a member if you do not expect to participate in the organization at least occasionally. There is also no cost for becoming a member.",
+        "answer": "You must be at least 13 years old to apply. Although TMC is youth-driven, there is no upper age limit. Membership is free, and there is no fixed activity requirement, though we encourage members to participate when they can. Members may leave at any time by contacting us.",
         "category": "Membership",
         "homePosition": 2,
         "title": "What are the requirements to be a member?"
       },
       {
-        "categoryPosition": 2,
-        "categoryId": "b939c000-30ca-4399-b6af-d40c0ab79f97",
-        "answer": "After becoming a member, you may receive an occasional email or message from the organization. If you sign up for our newsletter, you may receive emails more often. You may also receive other emails for different activities if you enable them in your account settings.",
-        "category": "Contact",
-        "title": "Will The Moral Coalition contact me?"
-      },
-      {
         "categoryPosition": 3,
-        "categoryId": "2e6f806f-b6ff-4b53-a58d-8713a96487f3",
-        "answer": "Donations support our mission through community service, educational initiatives, public outreach, events, and organizational operating expenses. This may include supplies for charitable activities, educational and promotional materials, event expenses, and online outreach. Donations will never be used to directly fund a political party or politician.",
-        "category": "Donating",
-        "title": "What will my donation be used for?"
-      },
-      {
-        "categoryPosition": 4,
-        "categoryId": "99394a78-8703-467f-a11d-4bff25816a26",
-        "answer": "The Moral Coalition focuses on both individual behavior and broader cultural trends, but we believe meaningful change often begins at the individual level. By encouraging individuals to adopt stronger values around responsibility, commitment, and self-awareness, we aim to contribute to healthier patterns within the wider culture over time. In this way, personal growth and cultural change are closely connected rather than separate goals.",
-        "category": "Goals",
-        "title": "Do you focus more on cultural change or individual behavior?"
-      },
-      {
-        "categoryPosition": 5,
-        "categoryId": "a1ee3748-9099-4c63-ae7c-1c4c5da539af",
-        "answer": "No. We accept members of all religions or no religion into The Moral Coalition as long as they demonstrate support for or a genuine interest in the goals and viewpoints of our organization.",
-        "category": "Ideology",
-        "homePosition": 3,
-        "title": "Do I have to be a Christian to join the organization?"
-      },
-      {
-        "categoryPosition": 1,
         "categoryId": "a23119c8-6823-4185-b351-217dada96897",
-        "answer": "Each application is manually reviewed to confirm that applicants are genuine and interested in our mission. This helps protect the safety and privacy of our members and volunteers and maintain our community standards. Approved members receive instructions for activating their TMC Portal account, where they can access organizational resources, events, and announcements.",
-        "category": "Membership",
-        "title": "Why do I have to submit an application to join?"
-      },
-      {
-        "categoryPosition": 3,
-        "categoryId": "2e6f806f-b6ff-4b53-a58d-8713a96487f3",
-        "answer": "If you want to donate in person to The Moral Coalition, you can give cash to the owner or any volunteers during an event, and we will ensure that the money is safely and securely deposited solely into the funds for The Moral Coalition. You may also be asked to provide information such as your name and email for record-keeping and contact.",
-        "category": "Donating",
-        "title": "How do I donate in person to The Moral Coalition?"
-      },
-      {
-        "categoryPosition": 4,
-        "categoryId": "99394a78-8703-467f-a11d-4bff25816a26",
-        "answer": "The Moral Coalition’s main goal is to advocate for values that support long-term relationship stability, personal accountability, and a healthier society overall. We seek to encourage reflection on cultural trends that we believe can undermine these principles, while promoting constructive alternatives rooted in commitment, responsibility, and mutual respect. Our focus is on fostering open discussion and building a community centered around strengthening individuals, families, and long-term social well-being.",
-        "category": "Goals",
-        "homePosition": 1,
-        "title": "What is The Moral Coalition's main goal?"
-      },
-      {
-        "categoryPosition": 5,
-        "categoryId": "a1ee3748-9099-4c63-ae7c-1c4c5da539af",
-        "answer": "None of our funds are used to give donations to politicians. Our goal is to do everything we can in a safe and legal manner. If you believe a politician shares our values and wish to donate to them, you may do so with your personal funds.",
-        "category": "Ideology",
-        "title": "Do you use funds to donate to politicians?"
-      },
-      {
-        "categoryPosition": 1,
-        "categoryId": "a23119c8-6823-4185-b351-217dada96897",
-        "answer": "Select “Join us” in the site header. On mobile, look beside the menu button. On the homepage, you can also select “Join the Coalition” to open the application.",
+        "answer": "Select “Join us” in the site header or “Join the Coalition” on our homepage to open the application. Applications are manually reviewed to confirm that applicants are genuine and interested in our mission, protect members’ safety and privacy, and maintain community standards. If approved, you will receive instructions for activating your TMC Portal account.",
         "category": "Membership",
         "homePosition": 6,
         "title": "How can I join The Moral Coalition?"
       },
       {
-        "categoryPosition": 2,
-        "categoryId": "b939c000-30ca-4399-b6af-d40c0ab79f97",
-        "answer": "You are able to contact the owner of The Moral Coalition through any of our social media. However, we strongly encourage you to ask any questions and inquiries through our General Contact form on the Events page, our email (themoralcoalition@gmail.com), or our X/Twitter account (@MoralCoalition). Responses will likely be from the owner rather than any volunteers. Any business or donation inquiries should be sent to our email. For volunteer or partnership inquiries, you can select the corresponding inquiry type in our contact form or contact us by email. Please ensure that you specify the nature of your inquiry in the subject of your email.",
-        "category": "Contact",
-        "title": "How can I contact The Moral Coalition?"
-      },
-      {
         "categoryPosition": 3,
-        "categoryId": "2e6f806f-b6ff-4b53-a58d-8713a96487f3",
-        "answer": "You can donate to The Moral Coalition through our GoFundMe page or Cash App ($MoralCoalition). Donations of any amount are greatly appreciated!",
-        "category": "Donating",
-        "title": "How do I donate online to The Moral Coalition?"
-      },
-      {
-        "categoryPosition": 4,
-        "categoryId": "99394a78-8703-467f-a11d-4bff25816a26",
-        "answer": "Relationships and family are central to the Moral Coalition’s goals. We view strong, stable relationships and healthy family structures as foundational to individual well-being and long-term societal health. Much of our focus is on encouraging values that support commitment, mutual respect, and long-term thinking within relationships, as we believe these principles have a lasting impact beyond the individual level.",
-        "category": "Goals",
-        "title": "What role do relationships and family play in your goals?"
-      },
-      {
-        "categoryPosition": 5,
-        "categoryId": "a1ee3748-9099-4c63-ae7c-1c4c5da539af",
-        "answer": "The Moral Coalition does not have a standard political ideology. We support viewpoints that align with our values, no matter what \"side of the aisle\" they may be on. Members of our organization have varying political ideologies, so setting a specific ideology would be impractical for our organization.",
-        "category": "Ideology",
-        "title": "Does The Moral Coalition have a set political ideology?"
-      },
-      {
-        "categoryPosition": 1,
         "categoryId": "a23119c8-6823-4185-b351-217dada96897",
         "answer": "To apply, provide your real first and last name, email address, date of birth, and reason for wanting to join. Your phone number and address are optional. Applicants under 18 must have permission from a parent or guardian. You must accept our Terms & Conditions. If approved, you will receive instructions to activate your TMC Portal account. Your information is handled in accordance with our Privacy Policy.",
         "category": "Membership",
         "title": "What information do I have to give you to apply?"
       },
       {
-        "categoryPosition": 4,
-        "categoryId": "99394a78-8703-467f-a11d-4bff25816a26",
-        "answer": "The Moral Coalition strives to educate and advocate for morality and romantic/sexual decency in society. In doing this, we encourage all members to remain moral themselves, and the use of violence is strictly prohibited within our organization.",
-        "category": "Goals",
-        "title": "Do you use violence to achieve your goals?"
-      },
-      {
-        "categoryPosition": 1,
+        "categoryPosition": 3,
         "categoryId": "a23119c8-6823-4185-b351-217dada96897",
-        "answer": "Yes, you absolutely can. Something as simple as sharing the organization with friends and family is a great way to support The Moral Coalition without becoming a member. You are also able to attend any of our public events or donate to the organization without being an official member.",
+        "answer": "Members can connect with others who share similar values, participate in member-only activities, and contribute to organizational initiatives. The TMC Portal provides access to events, announcements, polls, suggestions, and membership features.",
         "category": "Membership",
-        "title": "Can I support the organization without becoming a member?"
+        "title": "What are the benefits of membership?"
+      },
+      {
+        "categoryPosition": 3,
+        "categoryId": "a23119c8-6823-4185-b351-217dada96897",
+        "answer": "Applicants ages 13 to 17 must have parent or legal guardian permission as described in our Terms & Conditions. Individual events may have separate permission, registration, supervision, and safety requirements. Membership does not automatically include transportation, childcare, or individual supervision. Contact TMC about the arrangements for a specific activity before attending.",
+        "category": "Membership",
+        "title": "What should parents or guardians know about participation?"
       },
       {
         "categoryPosition": 4,
-        "categoryId": "99394a78-8703-467f-a11d-4bff25816a26",
-        "answer": "While we understand that society may never be perfect, success for us would be to make an impact on the national or global stage and start to get the word out on real moral and traditional values. Our success is measured by our overall impact, not on the unrealistic goal of a 100% perfect world.",
-        "category": "Goals",
-        "title": "What does \"success\" look like for your movement?"
+        "categoryId": "get-involved",
+        "answer": "We participate in peaceful public advocacy, community service, fundraisers, educational events, meetings, social activities, and online outreach. Our Moral Action Initiative focuses on direct educational and advocacy efforts to discourage immoral behavior and promote our moral principles.",
+        "category": "Get Involved",
+        "title": "What activities does The Moral Coalition participate in?"
       },
       {
-        "categoryPosition": 1,
-        "categoryId": "a23119c8-6823-4185-b351-217dada96897",
-        "answer": "Yes. You can participate remotely through online activities, discussions, and opportunities available through the TMC Portal. You do not need to live near our in-person activities to become a member.",
-        "category": "Membership",
+        "categoryPosition": 4,
+        "categoryId": "get-involved",
+        "answer": "Yes. You can participate remotely through online activities, discussions, and opportunities available through the TMC Portal. You do not need to live near our in-person activities to become a member. If you live outside the United States and have questions about participating, contact us.",
+        "category": "Get Involved",
         "homePosition": 5,
         "title": "Can I participate remotely?"
       },
       {
         "categoryPosition": 4,
-        "categoryId": "99394a78-8703-467f-a11d-4bff25816a26",
-        "answer": "The Moral Coalition is based in South Jersey, primarily serving communities in Gloucester and Camden counties. We also welcome members who participate remotely from outside the area.",
-        "category": "Goals",
-        "homePosition": 4,
-        "title": "Where is The Moral Coalition based?"
+        "categoryId": "get-involved",
+        "answer": "Yes. You can share our organization with friends and family, donate, or attend our public events without becoming a member. Please check event details for registration and attendance requirements.",
+        "category": "Get Involved",
+        "title": "Can I support The Moral Coalition without becoming a member?"
       },
       {
-        "categoryPosition": 1,
-        "categoryId": "a23119c8-6823-4185-b351-217dada96897",
-        "answer": "Yes. Public events do not require TMC membership. Event-specific registration and attendance rules may apply.",
-        "category": "Membership",
-        "title": "Can I attend a public event without being a member?"
+        "categoryPosition": 4,
+        "categoryId": "get-involved",
+        "answer": "Individuals interested in volunteering and churches or other organizations interested in partnering with us can select the corresponding inquiry type in the contact form on our Events page or email themoralcoalition@gmail.com.",
+        "category": "Get Involved",
+        "title": "How can I volunteer or partner with The Moral Coalition?"
       },
       {
-        "categoryPosition": 1,
-        "categoryId": "a23119c8-6823-4185-b351-217dada96897",
-        "answer": "Applicants ages 13 to 17 must have parent or legal guardian permission as described in our Terms & Conditions. Individual events may have separate permission, registration, supervision, and safety requirements. Membership does not automatically include transportation, childcare, or individual supervision. Contact TMC about the arrangements for a specific activity before attending.",
-        "category": "Membership",
-        "title": "What should parents or guardians know about participation?"
+        "categoryPosition": 4,
+        "categoryId": "get-involved",
+        "answer": "You can subscribe to our newsletter, follow our social media accounts, or visit our website for news, upcoming events, and opportunities to get involved.",
+        "category": "Get Involved",
+        "title": "How can I stay updated without becoming a member?"
+      },
+      {
+        "categoryPosition": 5,
+        "categoryId": "2e6f806f-b6ff-4b53-a58d-8713a96487f3",
+        "answer": "You can donate online through our GoFundMe page or Cash App ($MoralCoalition). You can also give cash to the owner or volunteers during an event. We may ask for your name and email for record-keeping. Donations of any amount are appreciated. Please do not assume that contributions are tax-deductible unless we provide valid documentation of qualifying status.",
+        "category": "Donations",
+        "title": "How can I donate to The Moral Coalition?"
+      },
+      {
+        "categoryPosition": 5,
+        "categoryId": "2e6f806f-b6ff-4b53-a58d-8713a96487f3",
+        "answer": "Donations support our mission through community service, educational initiatives, public outreach, events, and organizational operating expenses. This may include supplies for charitable activities, educational and promotional materials, event expenses, and online outreach. Donations will never be used to directly fund a political party or politician.",
+        "category": "Donations",
+        "title": "What will my donation be used for?"
+      },
+      {
+        "categoryPosition": 6,
+        "categoryId": "b939c000-30ca-4399-b6af-d40c0ab79f97",
+        "answer": "Use the General Contact form on our Events page, email themoralcoalition@gmail.com, or contact us on X/Twitter (@MoralCoalition). Business or donation inquiries should be sent by email. Please specify the nature of your inquiry in the subject of your email.",
+        "category": "Contact",
+        "title": "How can I contact The Moral Coalition?"
+      },
+      {
+        "categoryPosition": 6,
+        "categoryId": "b939c000-30ca-4399-b6af-d40c0ab79f97",
+        "answer": "After becoming a member, you may receive an occasional email or message from the organization. If you sign up for our newsletter, you may receive emails more often. You may also receive other emails for different activities if you enable them in your account settings.",
+        "category": "Contact",
+        "title": "Will The Moral Coalition contact me?"
       }
     ],
     "TmcFeaturedVideos": [
