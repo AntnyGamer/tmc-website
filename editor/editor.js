@@ -1237,7 +1237,7 @@ function showProperties() {
       if(name==='fontFamily')input.append(...userFonts());
       if(value&&![...input.options].some(item=>item.value===value)){
         const current=option(value,value);
-        current.disabled=override===undefined&&!(name==='objectPosition'&&/^(?:\d{1,2}|100)% (?:\d{1,2}|100)%$/.test(value));
+        current.disabled=!validStyleInput(name,value,control);
         input.append(current);
       }
     }
@@ -1250,11 +1250,11 @@ function showProperties() {
       let value = input.value.trim();
       if(value===initial)return;
       if(value&&colorFields.has(name)){
-        try{value=hexColor(value);}catch(error){setStatus(error.message,true);return;}
+        try{value=hexColor(value);}catch(error){input.value=initial;setStatus(error.message,true);return;}
       }
       if(value===initial||(!value&&override===undefined)){input.value=initial;return;}
       if(value&&!validStyleInput(name,value,control)){
-        setStatus('Enter a supported value for '+title.toLowerCase()+'.',true);return;
+        input.value=initial;setStatus('Enter a supported value for '+title.toLowerCase()+'.',true);return;
       }
       edit(() => {
         const styles = (getPatch().styles ??= {});
@@ -3566,8 +3566,8 @@ function regionEditor(position,saved){
   const width=control(design,'Maximum content width',value.width,{type:'number',min:360,max:2000});
   const padding=control(design,'Padding',value.padding,{type:'number',min:0,max:96});
   const gap=control(design,'Gap',value.gap,{type:'number',min:0,max:96});
-  const color=control(design,'Text color (hex)',value.color,{length:7});
-  const background=control(design,'Background color (hex)',value.background,{length:7});
+  const color=control(design,'Text color (hex)',value.color);
+  const background=control(design,'Background color (hex)',value.background);
   const rows=document.createElement('div');rows.className='fields';design.append(rows);
   const items=structuredClone(value.blocks);
   const kind=control(design,'New layout block','text',{values:blockTypes});
