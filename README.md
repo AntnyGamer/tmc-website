@@ -16,7 +16,7 @@ Run npm run check -- --media and npm test. The CI workflow checks the portable t
 
 Click a question or answer to edit it. Use the chevron to expand a question. Select a category to switch to it, then click it again to rename it. Use **Drag**, **Earlier** or **Later** to change the order. The homepage list has its own order. Manage membership in that list and add or remove questions under **Site design → Frequently asked questions**.
 
-Click the announcement, donation button, logo, navigation items, social icons, featured videos or event photos to edit shared content. **Save shared draft** updates the editor preview. Review and publish the shared draft under **More → Site design → Publish site settings**. Editing an automatic navigation link creates a custom menu. Clear the custom menu to resume automatic page links.
+Click the announcement, donation button, logo, navigation items, social icons, featured videos or event photos to edit shared content. **Save shared draft** updates the editor preview. Use the main **Publish** button to review and include saved shared changes, or publish the shared draft alone under **More → Site design → Publish site settings**. Editing an automatic navigation link creates a custom menu. Clear the custom menu to resume automatic page links.
 
 Page changes use the page's **Save** and **Publish** buttons. Select an image to replace, crop or describe it. Select a link to edit its destination. Click a team portrait to open that member. Click the title, cover or summary on a blog card to edit the article itself.
 
@@ -32,7 +32,7 @@ The normalized HTML and CSS retain the original component identifiers and respon
 
 The portal checks its existing session and administrator role before forwarding management traffic over loopback. Set the same randomly generated service key (at least 32 characters) as TMC_WEBSITE_EDITOR_KEY on both services. Production uses loopback port 4174. Set TMC_WEBSITE_MANAGED=true on the website. The administrator menu becomes usable only after the portal verifies the authenticated editor readiness response. The editor serves protected draft frames with the same renderer as the public site. Editors can create or duplicate pages and articles, set visibility and navigation, move slugs with redirects, preview drafts, and restore publications. Manage shared navigation and appearance in Site appearance. The media library includes the imported assets, validated image, H.264 MP4 and WOFF2 uploads, image variants, and archival of unreferenced uploads. The canvas supports section sorting, supported nested blocks, numeric and visual sizing, and desktop, tablet, and mobile overrides.
 
-Saving never advances the publication pointer. Publishing snapshots all page documents in a SQLite transaction and updates the pointer only after the revision exists. Conflicting versions return 409. History and export require administrator access. The data store requires a private directory, and backups must exclude public web access.
+Saving never advances the publication pointer. Publishing snapshots the selected page and explicitly approved shared settings in a single SQLite transaction. Unchanged documents do not create a revision; other page and article drafts remain unpublished. Conflicting versions return 409. History and export require administrator access. The data store requires a private directory, and backups must exclude public web access.
 
 ### Editor workspace
 
