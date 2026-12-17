@@ -151,6 +151,10 @@ dialog h2{font-size:1.12rem}
 #media-results button[aria-pressed=true]{background:var(--selected);border-color:var(--list-border)}
 .media-thumb{width:40px;height:30px;object-fit:cover;flex:none;display:grid;place-items:center;background:var(--surface);border-radius:3px}
 #media-selection{padding:0}
+.asset-choice{display:flex;align-items:center;gap:8px;text-align:start;min-width:0;overflow-wrap:anywhere}
+.asset-choice span{min-width:0}
+.asset-choice .media-thumb{width:40px;height:30px}
+.media-row input:disabled{opacity:.45}
 .media-browser{grid-template-columns: minmax(0,2fr) minmax(0,1fr);align-items:end}
 .media-browser>:not(label:nth-child(-n+2)){grid-column:1/-1}
 .media-bulk,#media-metadata{border:1px solid var(--line);border-radius:4px}

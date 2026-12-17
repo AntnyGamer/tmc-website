@@ -7,7 +7,7 @@ function move(items,from,to){
 
 export function createCanvasTools({
   $,state,button,control,task,request,saveDesign,reloadDesign,edit,select,isLocked,findBlock,showFaqControl,
-  openTeam,openSiteDesign,openArticle,assetOptions,mediaUrl,setStatus,sections,assets,getDocument,finishText,editText,teamPageId
+  openTeam,openSiteDesign,openArticle,assetOptions,assetThumbnail,openMedia,mediaUrl,setStatus,sections,assets,getDocument,finishText,editText,teamPageId
 }){
   const bar=$('canvas-actions'),dialog=$('quick-edit'),form=$('quick-form'),fields=$('quick-fields');
   let anchor,sorter,editing;
@@ -498,8 +498,7 @@ export function createCanvasTools({
     function render(){
       strip.replaceChildren(...items.map((item,i)=>{
         const thumb=button('',()=>{current=i;render();strip.children[i].focus();});
-        const image=document.createElement('img');
-        image.src=mediaUrl(item[src]);
+        const image=assetThumbnail(assets().find(asset=>asset.path===item[src])??{kind:'image',path:item[src]});
         image.alt='Photo '+(i+1);
         thumb.append(image);
         thumb.setAttribute('aria-pressed',String(i===current));
@@ -510,7 +509,7 @@ export function createCanvasTools({
       next.disabled=current>=items.length-1;
       remove.disabled=!item||album&&items.length===1;
       photo.disabled=description.disabled=!item;
-      photo.value=item?.[src]??'';
+      assetOptions(photo,'image',item?.[src]??'','Choose an image');
       description.value=item?.[alt]??'';
       strip.children[current]?.scrollIntoView({block:'nearest',inline:'nearest'});
     }
@@ -558,9 +557,7 @@ export function createCanvasTools({
   function selected(node){
     if(node.matches('img,video')){
       toolbar(node,false,button('Replace',()=>{
-        $('media-kind').value=node.localName==='img'?'image':'video';
-        $('media-filter').value='';
-        $('media-open').click();
+        openMedia(null,'',node.localName==='img'?'image':'video');
       }),!$('crop-open').hidden&&button('Crop',()=>$('crop-open').click()),
       button('Alt text',()=>localField(node,'Alt text','alt')));
     }else if(node.matches('a'))link(node);
