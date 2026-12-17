@@ -18,7 +18,7 @@ const file = path => fileURLToPath(new URL('../' + path, import.meta.url));
 const equals = (left, right) => timingSafeEqual(createHash('sha256').update(left).digest(), createHash('sha256').update(right).digest());
 const version = z.number().int().nonnegative();
 const writeDraft = z.strictObject({ path: z.string(), version, document: documentSchema });
-const publication = z.strictObject({ path: z.string(), version, revision: version });
+const publication = z.strictObject({ path: z.string(), version, revision: version, sharedVersion:version.optional() });
 const restore = z.strictObject({ version, revision: version });
 const discard = z.strictObject({ path: z.string(), version });
 const create = z.strictObject({ page: pageSettingsSchema, from:z.string().max(180).optional() });
@@ -29,6 +29,14 @@ const settingsDraft=z.strictObject({version,settings:siteSettingsSchema});
 const settingsPublish=z.strictObject({version,revision:version});
 const bad = message => Object.assign(Error(message), { status: 400 });
 const contentOnly=({aliases,publishedDate,...content}={})=>content;
+const samePage=(left,right)=>isDeepStrictEqual(contentOnly(left??emptyDocument()),contentOnly(right??emptyDocument()));
+function effectiveSettings(document,documents){
+  const settings=sharedSettings(document,documents['/']);
+  return {...settings,socials:socialLinks(settings.socials)};
+}
+const sameSettings=(left,right,documents)=>isDeepStrictEqual(effectiveSettings(left,documents),effectiveSettings(right,documents));
+const sharedPublication=version=>({path:siteSettingsId,version,same:sameSettings});
+
 const articleVersion=doc=>createHash('sha256').update(JSON.stringify(contentOnly(doc??undefined))).digest('hex');
 const sourcePath=z.string().max(180).regex(/^\/[a-z0-9_-]+(?:\/[a-z0-9_-]+)*$/i);
 const unsafeSource=/^\/(?:_|api(?:\/|$)|analytics(?:\/|$)|assets(?:\/|$)|submit(?:\/|$)|search(?:\/|$)|events\/\d+(?:\/|$)|media(?:\/|$)|uploads(?:\/|$)|layout(?:\/|$)|fonts(?:\/|$)|health(?:\/|$)|error404(?:\/|$))/i;
@@ -282,9 +290,11 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
     const page = findPage(req.query.path);
     const draft=store.draft(page.id);
     const original=draft.document??emptyDocument();
+    const {id,documents}=store.published();
     const {template:_template,aliases:_aliases,publishedDate:_date,...content}=original;
     const originalTeam=page.id===teamPageId?{originalTeam:seed.cms.TmcTeamMembers.map(({position:_position,...member})=>member)}:{};
-    res.json({...draft,document:content,settings:descriptor(page),revision:store.published().id,...originalTeam});
+    res.json({...draft,document:content,settings:descriptor(page),revision:id,pending:!samePage(original,documents[page.id]),
+      sharedPending:!sameSettings(store.draft(siteSettingsId).document,documents[siteSettingsId],documents),...originalTeam});
 
   });
   router.post('/draft', (req, res) => {
@@ -297,7 +307,8 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
     const page=findPage(initial.id,doc);
     validateAddress(initial.id,page);
     valid(page,doc);
-    res.json(store.save(page.id,payload.version,doc,req.siteActor));
+    const saved=store.save(page.id,payload.version,doc,req.siteActor);
+    res.json({...saved,pending:!samePage(doc,store.published().documents[page.id])});
   });
   router.post('/discard', (req, res) => {
     const payload = parse(discard, req.body);
@@ -309,8 +320,10 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
   router.post('/publish', (req, res) => {
     const payload = parse(publication, req.body);
     const page=findPage(payload.path);
-    res.json(store.publish(page.id,payload.revision,payload.version,req.siteActor,
-      (draft,documents)=>commitPage(seed,page.id,draft,documents)));
+    const entries=[{path:page.id,version:payload.version,same:samePage,
+      prepare:(draft,documents)=>commitPage(seed,page.id,draft,documents)}];
+    if(payload.sharedVersion!==undefined)entries.push(sharedPublication(payload.sharedVersion));
+    res.json(store.publishDrafts(entries,payload.revision,req.siteActor));
   });
   router.get('/site-settings',(req,res)=>{
     const draft=store.draft(siteSettingsId);
@@ -331,17 +344,18 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
         ({gallery,photo,altText,caption,description})));
     }
     if(req.query.media==='featuredVideos'&&!settings.featuredVideos)defaults.featuredVideos=seed.cms.TmcFeaturedVideos;
-    res.json({version:draft.version,revision:id,defaults,settings:{...settings,socials:socialLinks(settings.socials)}});
+    res.json({version:draft.version,revision:id,defaults,pending:!sameSettings(draft.document,documents[siteSettingsId],documents),settings:{...settings,socials:socialLinks(settings.socials)}});
   });
   router.post('/site-settings',(req,res)=>{
     if(Object.hasOwn(req.body??{},'settings')){
       const payload=parse(settingsDraft,req.body);
       try{validateSiteAssets(payload.settings,library);}catch(error){throw bad(error.message);}
       const saved=store.save(siteSettingsId,payload.version,payload.settings,req.siteActor);
-      return res.json({...saved,settings:payload.settings});
+      const {documents}=store.published();
+      return res.json({...saved,settings:payload.settings,pending:!sameSettings(payload.settings,documents[siteSettingsId],documents)});
     }
     const payload=parse(settingsPublish,req.body);
-    res.json(store.publish(siteSettingsId,payload.revision,payload.version,req.siteActor));
+    res.json(store.publish(siteSettingsId,payload.revision,payload.version,req.siteActor,undefined,sameSettings));
   });
   router.get('/form-inbox',(req,res)=>{
     const {before,q='',read,kind}=parse(inboxQuery,req.query);

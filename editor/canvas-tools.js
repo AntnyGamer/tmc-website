@@ -175,7 +175,7 @@ export function createCanvasTools({
       if(!text){setStatus(label+' needs text.',true);input.focus();return true;}
       if(!state.busy){
         input.readOnly=saveButton.disabled=cancelButton.disabled=true;
-        shared(node,async(settings,save)=>{
+        finish.pending=shared(node,async(settings,save)=>{
           write(settings,text);
           try{await save();}
           catch(error){
@@ -185,6 +185,7 @@ export function createCanvasTools({
           cancelButton.disabled=false;
           finish(true);
         }).finally(()=>{
+          finish.pending=undefined;
           cancelButton.disabled=false;
           input.readOnly=saveButton.disabled=conflict;
         });

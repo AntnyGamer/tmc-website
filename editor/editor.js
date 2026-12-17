@@ -88,7 +88,7 @@ function validStyleInput(name,value,control){
     return /^(?:auto|0|(?:[0-9]|[1-9][0-9]{1,3})(?:px|%))$/.test(value);
   return /^(?:0|(?:[0-9]|[1-9][0-9]{1,3})px)$/.test(value);
 }
-const state = { path:'/', doc:null, version:0, revision:0, pages:[], pageSettings:null, categories:[], selected:null, history:[], redo:[], saved:'', dirty:false, view:'desktop', preview:false, busy:false };
+const state = { path:'/', doc:null, version:0, revision:0, pages:[], pageSettings:null, categories:[], selected:null, history:[], redo:[], saved:'', dirty:false, pagePending:false, sharedPending:false, view:'desktop', preview:false, busy:false };
 let creationKind,creationFrom,selectedAsset,assetList=[],insertingMedia=false;
 const bulkAssets=new Set();
 let canvasStyle, resizeHandle, widthHandle, moveHandle, hover, baseline, baselineSections, canvasDoc, sectionSortable, arrangedSections;
@@ -410,7 +410,11 @@ function startCopyEdit(entry,caretOffset=null){
 
 const toJson = JSON.stringify;
 const key = name => './' + name;
-const setStatus = (value, error = false) => { $('status').textContent = value; $('status').classList.toggle('error', error); };
+const setStatus = (value, error = false) => {
+  const pending=[state.pagePending&&!state.dirty?'Page':null,state.sharedPending?'Shared':null].filter(Boolean);
+  $('status').textContent=value+(!error&&pending.length?' · '+pending.join(' and ')+' draft'+(pending.length>1?'s':'')+' unpublished':'');
+  $('status').classList.toggle('error',error);
+};
 const withPath = (name, path = state.path) => name + '?path=' + encodeURIComponent(path);
 function syncHistory(){
   for(const [id,entries] of [['undo',state.history],['redo',state.redo]]){
@@ -466,6 +470,7 @@ function travel(from, to) {
       const entry=from.at(-1);
       const {before,after}=entry.shared;
       const current=await request('site-settings');
+      state.sharedPending=current.pending;
       function changed(){
         // The shared snapshots are stale, but page history is still valid.
         state.history=state.history.filter(item=>!item.shared);
@@ -481,6 +486,7 @@ function travel(from, to) {
         throw error;
       }
       globalVersion=saved.version;
+      state.sharedPending=saved.pending;
       from.pop();
       to.push({shared:{before:after,after:before}});
       syncHistory();
@@ -1725,7 +1731,7 @@ async function loadPage(path, preserveEdits = false) {
   typing=null;
   articleLayout(article);
   selection.clear();
-  Object.assign(state,{path,doc:draft.document,originalTeam:draft.originalTeam,pageSettings:draft.settings,version:draft.version,revision:draft.revision,selected:null,history:[],redo:[],saved:toJson(draft.document)});
+  Object.assign(state,{path,doc:draft.document,originalTeam:draft.originalTeam,pageSettings:draft.settings,version:draft.version,revision:draft.revision,pagePending:draft.pending,sharedPending:draft.sharedPending,selected:null,history:[],redo:[],saved:toJson(draft.document)});
   renderPageResults();
   showPageSettings();
   $('page').value=path; change(); openFrame(); setStatus('Draft loaded');
@@ -1748,6 +1754,7 @@ async function saveDraft() {
     result=latest;
   }
   state.version=result.version;
+  state.pagePending=result.pending;
   if(state.path===teamPageId)for(const source of importSources.keys()){
     if(source.startsWith('our-team|'))importSources.delete(source);
   }
@@ -1764,7 +1771,10 @@ async function history() {
     item.append(button(title,() => task(async () => {
       if (!confirm('Restore this published version on the website? Drafts stay available.')) return;
       const result = await request('restore',{version:state.revision,revision:revision.id});
-      state.revision=result.id; await reloadIndex(); setStatus('Published version restored'); await history();
+      state.revision=result.id; await reloadIndex();
+      const draft=await request(withPath('draft'));
+      state.pagePending=draft.pending;state.sharedPending=draft.sharedPending;
+      setStatus('Published version restored'); await history();
     })));
     $('history').append(item);
   }
@@ -1814,20 +1824,47 @@ $('preview').addEventListener('click',() => {
   openFrame();
 });
 $('save').addEventListener('click',() => task(saveDraft));
-$('publish').addEventListener('click',() => task(async () => {
-  activeTextEdit?.();
-  const visibility=(state.doc.page??state.pageSettings).visibility;
-  const removing=visibility==='trash'||visibility==='offline';
-  const proceed=composer?await (removing?
-    confirmAction('Remove article from the website?','The saved draft will remain available in the editor.','Remove article'):
-    confirmAction('Publish article?','The saved changes will appear on the connected website.','Publish article')):
-    confirm('Publish this page to the website this editor is connected to?');
-  if(!proceed)return;
-  if (state.dirty || !state.version) await saveDraft();
-  if (state.dirty) { setStatus('Save the newest changes before publishing.'); return; }
-  const result=await request('publish',{path:state.path,version:state.version,revision:state.revision});
-  state.revision=result.id; $('article-publish-dialog').close(); setStatus(state.dirty?'Published. New changes are unsaved.':composer?(removing?'Article removed from the website':'Article published'):'Page published');
-}));
+$('publish').addEventListener('click',async()=>{
+  const editing=activeTextEdit;
+  if(state.busy&&!editing?.pending)return;
+  if(!state.busy)editing?.();
+  if(editing?.pending)await editing.pending;
+  if(state.busy||activeTextEdit||(editing&&$('status').classList.contains('error')))return;
+  return task(async()=>{
+    const visibility=(state.doc.page??state.pageSettings).visibility;
+    const removing=visibility==='trash'||visibility==='offline';
+    let sharedVersion;
+    if(composer){
+      const proceed=await (removing?
+        confirmAction('Remove article from the website?','The saved draft will remain available in the editor.','Remove article'):
+        confirmAction('Publish article?','The saved changes will appear on the connected website.','Publish article'));
+      if(!proceed)return;
+    }else{
+      const shared=await request('site-settings');
+      state.sharedPending=shared.pending;
+      if(shared.revision!==state.revision)throw Error('Content has changed. Reload before continuing.');
+      if(shared.pending){
+        const pageChanged=state.dirty||state.pagePending;
+        const proceed=await confirmAction('Publish shared site settings?',
+          'Shared settings include the FAQ, navigation, header, footer and other site-wide changes. All saved shared settings will be published; other page and article drafts will stay unpublished.',
+          pageChanged?'Publish page and shared':'Publish shared',pageChanged?'Page only':undefined);
+        if(!proceed)return;
+        if(proceed!=='alternate')sharedVersion=shared.version;
+      }else if(!confirm('Publish this page to the website this editor is connected to?'))return;
+    }
+    if(state.dirty)await saveDraft();
+    if(state.dirty){setStatus('Save the newest changes before publishing.');return;}
+    const result=await request('publish',{path:state.path,version:state.version,revision:state.revision,
+      ...(sharedVersion===undefined?{}:{sharedVersion})});
+    state.revision=result.id;state.pagePending=false;
+    if(sharedVersion!==undefined)state.sharedPending=false;
+    $('article-publish-dialog').close();
+    const pagePublished=result.changed.includes(state.path),sharedPublished=result.changed.some(path=>path!==state.path);
+    const message=pagePublished&&sharedPublished?'Page and shared settings published':
+      sharedPublished?'Shared settings published':pagePublished?(composer?(removing?'Article removed from the website':'Article published'):'Page published'):'No changes to publish';
+    setStatus(message+(state.dirty?'. New changes are unsaved.':''));
+  });
+});
 $('article-newsletter').addEventListener('click',()=>task(async()=>{
   if(state.dirty)await saveDraft();
   if(state.dirty){setStatus('Save the newest changes before preparing the campaign.',true);return;}
@@ -3708,6 +3745,7 @@ function setGlobal(settings,selectedTitle,defaults){
 async function saveDesign(draft,settings){
   const result=await request('site-settings',{version:draft.version,settings});
   globalVersion=result.version;
+  state.sharedPending=result.pending;
   designDraft=result.settings;
   if(canonicalDraft(draft.settings)!==canonicalDraft(result.settings)){
     remember(null,null,{before:draft.settings,after:result.settings});
@@ -3715,7 +3753,7 @@ async function saveDesign(draft,settings){
   }
 }
 
-function reloadDesign(message='Shared draft saved. Publish from Site design.'){
+function reloadDesign(message='Shared draft saved'){
   const scroll=canvasDoc.defaultView.scrollY;
   const active=canvasDoc.querySelector('[data-faq-category][aria-pressed=true]')?.dataset.faqCategory;
   const list=canvasDoc.querySelector('.faq-questions:not([hidden])');
@@ -3755,7 +3793,7 @@ async function saveGlobal(){
 function openSiteDesign(section,selectedTitle){
   return task(async()=>{
     const data=await request('site-settings?faq=true');
-    globalVersion=data.version;globalRevision=data.revision;setGlobal(data.settings,selectedTitle,data.defaults);
+    globalVersion=data.version;globalRevision=data.revision;state.sharedPending=data.pending;setGlobal(data.settings,selectedTitle,data.defaults);
     $('global-status').textContent='';
     if(section)$('design-'+section).open=true;
     $('global-dialog').showModal();
@@ -3778,8 +3816,10 @@ $('global-publish').addEventListener('click',()=>task(async()=>{
     await saveGlobal();
     const result=await request('site-settings',{version:globalVersion,revision:globalRevision});
     state.revision=globalRevision=result.id;
-    $('global-status').textContent='Site settings published.';
-    reloadDesign('Site settings published');
+    state.sharedPending=false;
+    const message=result.changed.length?'Site settings published':'No shared changes to publish';
+    $('global-status').textContent=message;
+    reloadDesign(message);
   }catch(error){$('global-status').textContent=error.message;}
 }));
 document.addEventListener('keydown',keyboard);
@@ -3888,16 +3928,19 @@ function syncCanvasTitle(main){
   const patch=layerPatch(title);
   if(state.doc.page&&patch?.text===undefined&&!patch?.richText&&title.textContent!==value&&title!==main.ownerDocument.activeElement)title.textContent=value;
 }
-function confirmAction(title,message,accept){
+function confirmAction(title,message,accept,alternate){
   const dialog=$('confirm-action');
   $('confirm-action-title').textContent=title;
   $('confirm-action-message').textContent=message;
   $('confirm-accept').textContent=accept;
   $('confirm-accept').onclick=()=>dialog.close('accepted');
   $('confirm-cancel').onclick=()=>dialog.close('cancelled');
+  $('confirm-alternate').hidden=!alternate;
+  $('confirm-alternate').textContent=alternate??'';
+  $('confirm-alternate').onclick=()=>dialog.close('alternate');
   dialog.returnValue='';
   dialog.showModal();
-  return new Promise(resolve=>dialog.addEventListener('close',()=>resolve(dialog.returnValue==='accepted'),{once:true}));
+  return new Promise(resolve=>dialog.addEventListener('close',()=>resolve(dialog.returnValue==='alternate'?'alternate':dialog.returnValue==='accepted'),{once:true}));
 }
 function dialogField(dialog,source){
   if(!dialog.contains(source)){

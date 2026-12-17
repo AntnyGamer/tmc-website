@@ -1,6 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 
 export function contentStore(file) {
   if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
@@ -53,15 +54,22 @@ export function contentStore(file) {
     db.prepare('DELETE FROM automation_signal WHERE occurred<?').run(new Date(Date.now()-14*86400_000).toISOString());
     db.prepare('INSERT OR IGNORE INTO automation_signal(id,event,occurred) VALUES(?,?,?)').run(id,event,iso());
   }
-  function publishDocument(path,documents,document,actor,prepare=doc=>doc){
-    const next={...documents,[path]:prepare(document,documents)};
+  function publishDocuments(documents,changes,actor){
+    if(!changes.length)return null;
+    const next={...documents,...Object.fromEntries(changes.map(({path,document})=>[path,document]))};
     const {id}=insert.get(actor,iso(),null,JSON.stringify(next));
     pointTo.run(id);
-    removeSchedule.run(path);
-    if(next[path]?.page?.article&&next[path].page.visibility==='public'&&documents[path]?.page?.visibility!=='public'){
-      signal('article:'+path,'article_published');
+    for(const {path} of changes){
+      if(next[path]?.page?.article&&next[path].page.visibility==='public'&&documents[path]?.page?.visibility!=='public'){
+        signal('article:'+path,'article_published');
+      }
     }
     return {id};
+  }
+  function publishDocument(path,documents,document,actor,prepare=doc=>doc){
+    const result=publishDocuments(documents,[{path,document:prepare(document,documents)}],actor);
+    removeSchedule.run(path);
+    return result;
   }
   return {
     automationSignals() {
@@ -199,13 +207,25 @@ export function contentStore(file) {
         return publishDocument(path,published.documents,JSON.parse(data),actor,prepare);
       });
     },
-    publish(path, expectedRevision, expectedDraft, actor, prepare = draft => draft) {
-      return transactional(() => {
-        const published = this.published();
-        const record = draft.get(path);
-        if (published.id !== expectedRevision || (record?.version ?? 0) !== expectedDraft) throw conflict();
-        if (!record) throw Object.assign(Error('Save the draft before publishing.'), { status: 409 });
-        return publishDocument(path,published.documents,JSON.parse(record.data),actor,prepare);
+    publish(path,expectedRevision,expectedDraft,actor,prepare=doc=>doc,same=isDeepStrictEqual) {
+      return this.publishDrafts([{path,version:expectedDraft,same,prepare}],expectedRevision,actor);
+    },
+    publishDrafts(entries,expectedRevision,actor) {
+      return transactional(()=>{
+        const published=this.published();
+        if(published.id!==expectedRevision)throw conflict();
+        const changes=[];
+        for(const {path,version,same,prepare=doc=>doc} of entries){
+          const record=draft.get(path);
+          if((record?.version??0)!==version)throw conflict();
+          const current=published.documents[path];
+          const document=record?JSON.parse(record.data):current;
+          if(same(document,current,published.documents))continue;
+          changes.push({path,document:prepare(document,published.documents)});
+        }
+        const result=publishDocuments(published.documents,changes,actor);
+        for(const {path} of entries)removeSchedule.run(path);
+        return {id:result?.id??published.id,changed:changes.map(({path})=>path)};
       });
     },
     articleSchedules() { return db.prepare('SELECT * FROM article_schedule ORDER BY due,path').all(); },
