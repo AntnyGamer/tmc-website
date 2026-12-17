@@ -52,7 +52,7 @@ export function mediaLibrary(directory,store,manifest,generated){
   const bundled=Object.entries(manifest).map(([file,meta])=>({
     file,name:file,kind:file.endsWith('.mp4')?'video':'image',width:generated[file]?.width??null,height:generated[file]?.height??null,
     bytes:meta.bytes??statSync(new URL('../public/media/'+encodeURIComponent(file),import.meta.url),{throwIfNoEntry:false})?.size??null,
-    alt:'',bundled:true,path:'/media/'+file
+    alt:'',bundled:true,path:'/media/'+file,thumbnail:'/media/'+(generated[file]?.sizes?.[0]?.[0]??file)
   }));
   function record(file){
     const owner=directory&&ownerFile(file);
@@ -62,7 +62,7 @@ export function mediaLibrary(directory,store,manifest,generated){
     directory,
     enabled:Boolean(directory),
     record,
-    files(){return [...bundled,...store.mediaList().map(item=>({...item,path:'/uploads/'+item.file}))];},
+    files(){return [...bundled,...store.mediaList().map(item=>({...item,path:'/uploads/'+item.file,thumbnail:'/uploads/'+(item.sizes?.[0]?.[0]??item.file)}))];},
     variants(){return Object.fromEntries(store.mediaList().filter(item=>item.kind==='image').map(item=>[item.file,{width:item.width,height:item.height,sizes:item.sizes}]));},
     isImage(path){
       if(path?.startsWith('/media/'))return Object.hasOwn(manifest,path.slice(7))&&!path.endsWith('.mp4');

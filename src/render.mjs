@@ -309,8 +309,8 @@ export function buildPage(page, options = {}) {
   $('footer').remove();
   $('main').first().after(sharedFooter);
   if(options.eventDetail)$('main').first().html(options.eventDetail);
-  if(!page.key)insertGenericPage($,page,variants);
-  updateArticle($,page,variants);
+  if(!page.key)insertGenericPage($,page);
+  updateArticle($,page);
   $('a[href="/home"]').attr('href', '/');
   $('img[data-hook="post-metadata-avatar"]:not([src])').attr({ src: siteIcon, 'data-size-hint': '40px' });
   const registry = identify($);

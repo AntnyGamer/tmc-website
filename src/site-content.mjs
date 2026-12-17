@@ -52,7 +52,7 @@ export function updateNavigation($,catalogue,settings,path) {
   }
 }
 
-export function insertGenericPage($, page, variants) {
+export function insertGenericPage($, page) {
   const main=$('main').first();
   main.empty().addClass('site-flow managed-content');
   $('header .menu__item--selected').removeClass('menu__item--selected');
@@ -62,7 +62,6 @@ export function insertGenericPage($, page, variants) {
   if(article){
     const date=new Intl.DateTimeFormat('en-US',{dateStyle:'long',timeZone:'UTC'}).format(new Date(article.date+'T00:00:00Z'));
     content+='<p class="managed-byline">'+e(article.author)+' · <time datetime="'+e(article.date)+'">'+e(date)+'</time></p>';
-    if(article.cover)content+=picture(article.cover,article.summary||page.heading,variants,{lazy:false,sizes:'(max-width: 860px) 95vw, 820px'});
     if(article.summary)content+='<p>'+e(article.summary)+'</p>';
     if(article.tags.length)content+='<ul class="managed-tags" aria-label="Article tags">'+article.tags.map(tag=>'<li>'+e(tag)+'</li>').join('')+'</ul>';
   }
@@ -70,7 +69,7 @@ export function insertGenericPage($, page, variants) {
   main.append(content+'</section>');
 }
 
-export function updateArticle($, page, variants) {
+export function updateArticle($, page) {
   if(!page.managed||!page.article||page.custom)return;
   const {article,originalArticle}=page;
   if(!originalArticle)return;
@@ -80,9 +79,6 @@ export function updateArticle($, page, variants) {
   if(article.date!==originalArticle.date){
     const date=new Intl.DateTimeFormat('en-US',{dateStyle:'long',timeZone:'UTC'}).format(new Date(article.date+'T00:00:00Z'));
     $('[data-hook="post-metadata-date"]').attr('datetime',article.date).text(date);
-  }
-  if(article.cover&&article.cover!==originalArticle.cover){
-    heading.parent().after('<div class="managed-replacement-cover">'+picture(article.cover,page.heading,variants,{lazy:false})+'</div>');
   }
   if(article.tags.length)heading.parent().after('<ul class="managed-tags" aria-label="Article tags">'+article.tags.map(tag=>'<li>'+e(tag)+'</li>').join('')+'</ul>');
 }
