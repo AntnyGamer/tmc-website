@@ -1824,8 +1824,12 @@ $('preview').addEventListener('click',() => {
   openFrame();
 });
 $('save').addEventListener('click',() => task(saveDraft));
-$('publish').addEventListener('click',()=>{
-  if(state.busy||activeTextEdit?.())return;
+$('publish').addEventListener('click',async()=>{
+  const editing=activeTextEdit;
+  if(state.busy&&!editing?.pending)return;
+  if(!state.busy)editing?.();
+  if(editing?.pending)await editing.pending;
+  if(state.busy||activeTextEdit||(editing&&$('status').classList.contains('error')))return;
   return task(async()=>{
     const visibility=(state.doc.page??state.pageSettings).visibility;
     const removing=visibility==='trash'||visibility==='offline';
