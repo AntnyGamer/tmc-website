@@ -585,18 +585,38 @@ async function request(url, body) {
   return response.json();
 }
 
-let captchaScript;
-function turnstileScript() {
-  return captchaScript ??= new Promise((resolve,reject)=>{
-    const script=document.createElement('script');
-    const failed=()=>{script.remove();reject(Error('The security check could not load. Try again.'));};
-    const ready=()=>window.turnstile?.ready?window.turnstile.ready(resolve):failed();
-    if(window.turnstile?.ready){ready();return;}
-    script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-    script.onload=ready;
-    script.onerror=failed;
+let captchaScript, captchaLoadAttempt = 0;
+function loadTurnstile() {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    const callback = 'tmcTurnstileReady' + ++captchaLoadAttempt;
+    let settled = false;
+    const finish = error => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      delete window[callback];
+      script.onerror = null;
+      if (error) {
+        script.remove();
+        reject(error);
+      } else resolve();
+    };
+    const failed = () => finish(Error('The security check could not load. Try again.'));
+    const timer = setTimeout(failed, 10000);
+    // The API's explicit onload callback runs when it is ready, unlike the
+    // script element's load event or turnstile.ready() on an async script.
+    window[callback] = () => typeof window.turnstile?.render === 'function' ? finish() : failed();
+    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=' + callback;
+    script.onerror = failed;
     document.head.append(script);
-  }).catch(error=>{captchaScript=undefined;throw error;});
+  });
+}
+function turnstileScript() {
+  return captchaScript ??= loadTurnstile().catch(() => loadTurnstile()).catch(error => {
+    captchaScript = undefined;
+    throw error;
+  });
 }
 for (const app of document.querySelectorAll('form[data-application]')) {
   const applicationCopy=(key,original)=>app.dataset[key]??original;
@@ -707,34 +727,73 @@ async function membershipCaptchaKey(form) {
 }
 
 const formCopy = (form,key) => form.dataset[key] || form.querySelector('.contact-shell')?.dataset[key];
-function prepareCaptcha(form, challenge, application, status) {
-  const initial = formCopy(form,'copyCaptchaLoading') || 'The security check is loading. Try again in a moment.';
-  const failed = formCopy(form,'copyCaptchaUnavailable') || 'The security check is unavailable. Reload the page to try again.';
-  const incomplete = formCopy(form,'copyCaptchaIncomplete') || 'Complete the security check before submitting.';
+function prepareCaptcha(challenge, status, {
+  getSiteKey, action, size, initial = 'The security check is loading. Try again in a moment.',
+  failed = 'The security check is unavailable. Try submitting again. If it still fails, check your browser’s content blockers.', incomplete = 'Complete the security check before submitting.'
+}) {
   const state = { token: '', widget: null, message: initial };
+  let mounting = false, needsRetry = false;
   const setMessage = message => {
     if (status.textContent === state.message || (message === failed && !status.textContent)) status.textContent = message;
     state.message = message;
   };
-  async function mount() {
-    const siteKey = application ? await membershipCaptchaKey(form) : challenge.dataset.contactCaptcha;
-    await turnstileScript();
-    setMessage(incomplete);
-    state.widget = window.turnstile.render(challenge, {
-      sitekey: siteKey, action: application ? 'membership_apply' : 'contact_submit',
-      size: !application && challenge.clientWidth < 300 ? 'compact' : 'flexible', 'response-field': false,
-      callback: token => { state.token = token; setMessage(''); },
-      'expired-callback': () => { state.token = ''; setMessage(incomplete); },
-      'error-callback': () => { state.token = ''; setMessage(failed); }
-    });
-  }
-  state.reset = () => {
-    if (state.widget === null) return;
+  const fail = () => {
     state.token = '';
-    state.message = incomplete;
-    window.turnstile.reset(state.widget);
+    needsRetry = true;
+    setMessage(failed);
   };
-  mount().catch(() => setMessage(failed));
+  function resetWidget() {
+    state.token = '';
+    needsRetry = false;
+    state.message = incomplete;
+    try {
+      window.turnstile.reset(state.widget);
+    } catch {
+      try { window.turnstile.remove(state.widget); } catch {}
+      state.widget = null;
+      challenge.replaceChildren();
+      fail();
+    }
+  }
+  state.mount = async () => {
+    if (mounting) return;
+    if (state.widget !== null) {
+      if (needsRetry) {
+        setMessage(incomplete);
+        resetWidget();
+      }
+      return;
+    }
+    mounting = true;
+    needsRetry = false;
+    setMessage(initial);
+    try {
+      const sitekey = await getSiteKey();
+      if (!sitekey) throw Error('Security check unavailable');
+      await turnstileScript();
+      setMessage(incomplete);
+      state.widget = window.turnstile.render(challenge, {
+        sitekey, action, ...(size ? { size } : {}), 'response-field': false,
+        callback: token => { state.token = token; needsRetry = false; setMessage(''); },
+        'expired-callback': () => { state.token = ''; setMessage(incomplete); },
+        'timeout-callback': fail,
+        'unsupported-callback': fail,
+        'error-callback': fail
+      });
+    } catch {
+      fail();
+    } finally {
+      mounting = false;
+    }
+  };
+  state.prompt = () => {
+    status.textContent = state.message;
+    if (needsRetry || state.widget === null) void state.mount();
+    status.focus();
+  };
+  state.reset = () => {
+    if (state.widget !== null) resetWidget();
+  };
   return state;
 }
 
@@ -750,7 +809,15 @@ for (const form of document.querySelectorAll('form[data-contact], form[data-appl
   const application = form.hasAttribute('data-application');
   const preview = (form.dataset.application || form.dataset.contact) === 'preview';
   const challenge = form.querySelector(application && !preview ? '[data-captcha]' : '[data-contact-captcha]');
-  const captcha = challenge ? prepareCaptcha(form, challenge, application, status) : null;
+  const captcha = challenge ? prepareCaptcha(challenge, status, {
+    getSiteKey: () => application ? membershipCaptchaKey(form) : challenge.dataset.contactCaptcha,
+    action: application ? 'membership_apply' : 'contact_submit',
+    size: !application && challenge.clientWidth < 300 ? 'compact' : 'flexible',
+    initial: formCopy(form,'copyCaptchaLoading'),
+    failed: formCopy(form,'copyCaptchaUnavailable'),
+    incomplete: formCopy(form,'copyCaptchaIncomplete')
+  }) : null;
+  void captcha?.mount();
   form.noValidate = true;
 
   function clearValidation() {
@@ -811,8 +878,7 @@ for (const form of document.querySelectorAll('form[data-contact], form[data-appl
     }
     if (captcha) {
       if (!captcha.token) {
-        status.textContent = captcha.message;
-        status.focus();
+        captcha.prompt();
         return;
       }
       fields.captcha = captcha.token;

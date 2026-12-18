@@ -108,31 +108,22 @@
   if(canvas){document.addEventListener('tmc:canvas-update',activate);return;}
 
   for(const form of document.querySelectorAll('[data-managed-form]')){
-    let key,token='',widget,mounting=false,sending=false;
+    let key,sending=false;
     const status=form.querySelector('[data-form-result]'),button=form.querySelector('[type=submit]');
     const sitekey=form.dataset.turnstileKey;
     const newsletter=form.hasAttribute('data-newsletter-form');
-    async function mount(){
-      if(!sitekey||mounting||widget!==undefined)return;
-      mounting=true;
-      try{
-        await turnstileScript();
-        widget=window.turnstile.render(form.querySelector('[data-form-challenge]'),{
-          sitekey,action:'custom_form','response-field':false,
-          ...(form.hasAttribute('data-footer-newsletter')?{size:'compact'}:{}),
-          callback:value=>{token=value;status.textContent='';},
-          'expired-callback':()=>{token='';},
-          'error-callback':()=>{token='';status.textContent=form.dataset.securityError||'The security check could not complete. Try again.';}
-        });
-      }catch(error){status.textContent=error.message;}
-      finally{mounting=false;}
-    }
-    form.addEventListener('focusin',mount);
+    const captcha=sitekey?prepareCaptcha(form.querySelector('[data-form-challenge]'),status,{
+      getSiteKey:()=>sitekey,action:'custom_form',
+      size:form.hasAttribute('data-footer-newsletter')?'compact':undefined,
+      failed:form.dataset.securityError,
+      incomplete:form.dataset.challengePrompt||'Complete the security check and submit again.'
+    }):null;
+    if(captcha)form.addEventListener('focusin',captcha.mount,{once:true});
     form.addEventListener('input',()=>{if(!sending)key=undefined;});
     form.addEventListener('submit',async event=>{
       event.preventDefault();
       if(sending)return;
-      if(sitekey&&!token){await mount();status.textContent=form.dataset.challengePrompt||'Complete the security check and submit again.';status.focus();return;}
+      if(captcha&&!captcha.token){captcha.prompt();return;}
       const values={},consent=form.elements.consent?.checked??false;
       for(const field of form.elements){
         if(!field.name.startsWith('field-'))continue;
@@ -142,14 +133,14 @@
       try{
         const response=await fetch(newsletter?'/submit/newsletter':'/submit/custom',{method:'POST',headers:{'Content-Type':'application/json'},
           body:JSON.stringify({key:key??=crypto.randomUUID(),route:form.dataset.pageRoute,id:form.dataset.managedForm,
-            ...(newsletter?{email:form.elements.email.value}:{values}),consent,website:form.elements.website.value,captcha:token}),signal:AbortSignal.timeout(12000)});
+            ...(newsletter?{email:form.elements.email.value}:{values}),consent,website:form.elements.website.value,captcha:captcha?.token||''}),signal:AbortSignal.timeout(12000)});
         const result=await response.json();
         if(!response.ok)throw Error(result.error||'The form could not be submitted.');
         form.reset();key=undefined;status.textContent=form.dataset.successText||result.message;
       }catch(error){status.textContent=form.dataset.errorText||error.message||'The form could not be submitted.';}
       finally{
         sending=false;button.disabled=false;
-        if(widget!==undefined){token='';window.turnstile.reset(widget);}
+        captcha?.reset();
         status.focus();
       }
     });
