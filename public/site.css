@@ -257,7 +257,7 @@ main.managed-content:has(>.managed-intro>[data-site-slot=faq-page]){background:v
 .faq-question-link[data-copied] .faq-link-check{display:block}
 .faq-link-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .faq-root .faq-question[id]{scroll-margin-top:120px}
-.faq-root mark[data-faq-match]{background:color-mix(in srgb,var(--wst-accent-1-color,#5e4d8b) 23%,white);color:inherit;border-radius:2px;box-shadow:0 0 0 2px color-mix(in srgb,var(--wst-accent-1-color,#5e4d8b) 23%,white)}
+.faq-root mark[data-faq-match]{background:#ddd2ef;color:#26202d;border-radius:2px}
 .faq-root[data-faq-static] .faq-chevron{display:none}
 .faq-root[data-faq-static] .faq-question button{cursor:default;opacity:1}
 .faq-root[data-faq-static] .faq-question button:hover{background:transparent}
