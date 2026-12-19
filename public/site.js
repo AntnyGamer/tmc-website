@@ -238,6 +238,7 @@ function initializeFaqSearch(faq, categories, controls, category, open) {
     '<button type="button" class="faq-search-clear" aria-label="Clear search" hidden><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="m6 6 8 8m0-8-8 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><p class="faq-search-status" role="status"></p>';
   faq.prepend(toolbar);
   const input = toolbar.querySelector('input');
+  input.placeholder = faq.dataset.searchPlaceholder || 'Search questions';
   const clear = toolbar.querySelector('button');
   const status = toolbar.querySelector('[role="status"]');
 
@@ -341,10 +342,10 @@ function initializeFaqSearch(faq, categories, controls, category, open) {
         .find(({question}) => question.getAttribute('aria-expanded') === 'true')?.question ?? null;
     }
     clearHighlights();
-    let count = 0;
+    let found = false;
     for (const {button, panel, heading, rows} of groups) {
       button.setAttribute('aria-pressed', 'false');
-      let matches = 0;
+      let matches = false;
       for (const {row, question, title, answer, text} of rows) {
         const match = terms.every(term => text.includes(term));
         row.hidden = !match;
@@ -352,16 +353,15 @@ function initializeFaqSearch(faq, categories, controls, category, open) {
         if (match) {
           highlight(title, terms);
           highlight(answer, terms);
-          matches++;
+          matches = true;
         }
       }
       panel.hidden = !matches;
       heading.hidden = !matches;
       if (matches) highlight(heading, terms);
-      count += matches;
+      if (matches) found = true;
     }
-    status.textContent = count === 0 ? 'No matching questions. Try a different search.' :
-      count + (count === 1 ? ' matching question' : ' matching questions');
+    status.textContent = found ? '' : (faq.dataset.noSearchResults || 'No matching questions. Try a different search.');
   }
   input.addEventListener('input', filter);
   input.addEventListener('keydown', event => {
@@ -844,7 +844,7 @@ for (const form of document.querySelectorAll('form[data-contact], form[data-appl
   });
   form.addEventListener('submit', async event => {
     event.preventDefault();
-    if (active) return;
+    if (active || form.classList.contains('application-submitted')) return;
     clearValidation();
     const invalid = Array.from(form.elements).find(field => field.willValidate && !field.validity.valid);
     if (invalid) {
@@ -895,14 +895,21 @@ for (const form of document.querySelectorAll('form[data-contact], form[data-appl
       form.querySelector('[data-minor]')?.setAttribute('hidden', '');
       key = undefined;
       if (application && !preview) {
-        const message = formCopy(form,'copyApplicationSuccess') || 'Your application was submitted. You must verify your email address to continue. Open the verification email we sent and click the confirmation link. Check spam or junk if you do not see it.';
         status.replaceChildren();
+        form.classList.add('application-submitted');
         status.classList.add('application-verification-notice');
-        const heading = document.createElement('strong');
-        heading.textContent = 'One more step: verify your email';
-        const instructions = document.createElement('span');
-        instructions.textContent = message;
-        status.append(heading, instructions);
+        const symbol = document.createElement('span');
+        symbol.className = 'application-verification-icon';
+        symbol.setAttribute('aria-hidden', 'true');
+        symbol.innerHTML = '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="38" height="27" rx="4"/><path d="m7 14 17 13 17-13"/><circle cx="37" cy="36" r="9" fill="var(--wst-base-1-color,#f8f8fa)"/><path d="m33.5 36 2.5 2.5 4.5-5"/></svg>';
+        const eyebrow = document.createElement('span');
+        eyebrow.className = 'application-verification-eyebrow';
+        eyebrow.textContent = formCopy(form,'copyApplicationSubmittedLabel') ?? 'APPLICATION SUBMITTED';
+        const heading = document.createElement('h2');
+        heading.textContent = formCopy(form,'copyApplicationVerificationHeading') ?? 'Please verify your email!';
+        const instructions = document.createElement('p');
+        instructions.textContent = formCopy(form,'copyApplicationSuccess') ?? 'Open the verification email we sent and click the confirmation link to continue. Check your spam or junk folder if you do not see it.';
+        status.append(symbol, eyebrow, heading, instructions);
       } else {
         status.classList.remove('application-verification-notice');
         status.textContent = preview ? (formCopy(form,'copyPreviewSuccess') || 'Your sample submission was saved in the preview.') :

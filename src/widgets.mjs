@@ -103,7 +103,7 @@ function faq(categories, copy, full, editing, settings, portal, catalogue, donat
       }).join('') + '</div>';
   }).join('');
   const more = full ? '' : '<a class="button site-action faq-more" href="/faq">' + e(copy.homeButton.trim() || faqDefaults.homeButton) + '</a>';
-  return '<section class="faq-root" data-faq' + (editing ? '' : ' data-faq-static') + ' aria-label="' + e(copy.region) + '">' + tabs + panels + more + '</section>';
+  return '<section class="faq-root" data-faq' + (editing ? '' : ' data-faq-static') + ' data-search-placeholder="' + e(copy.searchPlaceholder) + '" data-no-search-results="' + e(copy.noSearchResults) + '" aria-label="' + e(copy.region) + '">' + tabs + panels + more + '</section>';
 }
 
 const posters=new Set(readdirSync(new URL('../public/posters/',import.meta.url)));
@@ -187,7 +187,7 @@ function application(mode, portal) {
     '<p class="signup-privacyNote">If approved, you’ll create your membership password in the TMC Portal. Sign in with your registered name and password. If another account has the same name, you may need your account number.</p>' +
     (mode === 'preview' ? '<div class="signup-captcha"><p class="signup-privacyNote" data-editor-only>Preview form. Use sample information. A confirmation email will not be sent.</p></div>' : '<div class="signup-captcha" data-captcha></div>') +
     '<button type="submit" class="signup-submit">Submit application</button>' +
-    formValidation('application-validation-error') + '<p class="form-status" role="status" tabindex="-1" data-form-status></p></form>';
+    formValidation('application-validation-error') + '<div class="form-status" role="status" tabindex="-1" data-form-status></div></form>';
 }
 
 export function eventCards(rows, past = false, copy = widgetCopyDefaults.events) {
@@ -246,7 +246,7 @@ export const widgetCopyDefaults = {
   galleries:{previous:'Previous photo',next:'Next photo',viewPrefix:'View ',footerIntro:'And many more to come! ',footerLink:'View upcoming and past events.',pressLabel:'Media/Press contact: '},
   videos:{playPrefix:'Play '},
   events:{close:'Close event details',view:'View event and share'},
-  feedback:{captchaLoading:'The security check is loading. Try again in a moment.',captchaUnavailable:'The security check is unavailable. Try submitting again. If it still fails, check your browser’s content blockers.',captchaIncomplete:'Complete the security check before submitting.',submitting:'Submitting…',previewSuccess:'Your sample submission was saved in the preview.',applicationSuccess:'Your application was submitted. You must verify your email address to continue. Open the verification email we sent and click the confirmation link. Check spam or junk if you do not see it.',contactSuccess:'Your message was received.',submitError:'Could not submit the form.'}
+  feedback:{captchaLoading:'The security check is loading. Try again in a moment.',captchaUnavailable:'The security check is unavailable. Try submitting again. If it still fails, check your browser’s content blockers.',captchaIncomplete:'Complete the security check before submitting.',submitting:'Submitting…',previewSuccess:'Your sample submission was saved in the preview.',applicationSubmittedLabel:'APPLICATION SUBMITTED',applicationVerificationHeading:'Please verify your email!',applicationSuccess:'Open the verification email we sent and click the confirmation link to continue. Check your spam or junk folder if you do not see it.',contactSuccess:'Your message was received.',submitError:'Could not submit the form.'}
 };
 function configureFormMarkup(markup,kind,settings){
   const custom=settings?.widgetCopy?.[kind];
