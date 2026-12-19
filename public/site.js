@@ -894,8 +894,20 @@ for (const form of document.querySelectorAll('form[data-contact], form[data-appl
       form.reset();
       form.querySelector('[data-minor]')?.setAttribute('hidden', '');
       key = undefined;
-      status.textContent = preview ? (formCopy(form,'copyPreviewSuccess') || 'Your sample submission was saved in the preview.') :
-        application ? (formCopy(form,'copyApplicationSuccess') || 'Check your email to verify your application.') : (formCopy(form,'copyContactSuccess') || 'Your message was received.');
+      if (application && !preview) {
+        const message = formCopy(form,'copyApplicationSuccess') || 'Your application was submitted. You must verify your email address to continue. Open the verification email we sent and click the confirmation link. Check spam or junk if you do not see it.';
+        status.replaceChildren();
+        status.classList.add('application-verification-notice');
+        const heading = document.createElement('strong');
+        heading.textContent = 'One more step: verify your email';
+        const instructions = document.createElement('span');
+        instructions.textContent = message;
+        status.append(heading, instructions);
+      } else {
+        status.classList.remove('application-verification-notice');
+        status.textContent = preview ? (formCopy(form,'copyPreviewSuccess') || 'Your sample submission was saved in the preview.') :
+          (formCopy(form,'copyContactSuccess') || 'Your message was received.');
+      }
     } catch (error) {
       status.textContent = error.message || formCopy(form,'copySubmitError') || 'Could not submit the form.';
     } finally {

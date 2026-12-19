@@ -246,7 +246,7 @@ export const widgetCopyDefaults = {
   galleries:{previous:'Previous photo',next:'Next photo',viewPrefix:'View ',footerIntro:'And many more to come! ',footerLink:'View upcoming and past events.',pressLabel:'Media/Press contact: '},
   videos:{playPrefix:'Play '},
   events:{close:'Close event details',view:'View event and share'},
-  feedback:{captchaLoading:'The security check is loading. Try again in a moment.',captchaUnavailable:'The security check is unavailable. Try submitting again. If it still fails, check your browser’s content blockers.',captchaIncomplete:'Complete the security check before submitting.',submitting:'Submitting…',previewSuccess:'Your sample submission was saved in the preview.',applicationSuccess:'Check your email to verify your application.',contactSuccess:'Your message was received.',submitError:'Could not submit the form.'}
+  feedback:{captchaLoading:'The security check is loading. Try again in a moment.',captchaUnavailable:'The security check is unavailable. Try submitting again. If it still fails, check your browser’s content blockers.',captchaIncomplete:'Complete the security check before submitting.',submitting:'Submitting…',previewSuccess:'Your sample submission was saved in the preview.',applicationSuccess:'Your application was submitted. You must verify your email address to continue. Open the verification email we sent and click the confirmation link. Check spam or junk if you do not see it.',contactSuccess:'Your message was received.',submitError:'Could not submit the form.'}
 };
 function configureFormMarkup(markup,kind,settings){
   const custom=settings?.widgetCopy?.[kind];
