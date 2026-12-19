@@ -110,7 +110,7 @@ export function youtubeId(value){
 }
 
 export const faqDefaults={region:'Common questions',categories:'Question categories',questionSuffix:' questions',
-  homeButton:'View all frequently asked questions',footerLink:'FAQ'};
+  homeButton:'View all frequently asked questions',footerLink:'FAQ',searchPlaceholder:'Search questions',noSearchResults:'No matching questions. Try a different search.'};
 
 export function homepageQuestions(groups){
   return groups.flatMap(group=>group.questions).filter(item=>item.homePosition)

@@ -238,6 +238,7 @@ function initializeFaqSearch(faq, categories, controls, category, open) {
     '<button type="button" class="faq-search-clear" aria-label="Clear search" hidden><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="m6 6 8 8m0-8-8 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><p class="faq-search-status" role="status"></p>';
   faq.prepend(toolbar);
   const input = toolbar.querySelector('input');
+  input.placeholder = faq.dataset.searchPlaceholder || 'Search questions';
   const clear = toolbar.querySelector('button');
   const status = toolbar.querySelector('[role="status"]');
 
@@ -341,7 +342,7 @@ function initializeFaqSearch(faq, categories, controls, category, open) {
         .find(({question}) => question.getAttribute('aria-expanded') === 'true')?.question ?? null;
     }
     clearHighlights();
-    let count = 0;
+    let found = false;
     for (const {button, panel, heading, rows} of groups) {
       button.setAttribute('aria-pressed', 'false');
       let matches = 0;
@@ -358,9 +359,9 @@ function initializeFaqSearch(faq, categories, controls, category, open) {
       panel.hidden = !matches;
       heading.hidden = !matches;
       if (matches) highlight(heading, terms);
-      count += matches;
+      if (matches) found = true;
     }
-    status.textContent = count === 0 ? 'No matching questions. Try a different search.' : '';
+    status.textContent = found ? '' : (faq.dataset.noSearchResults || 'No matching questions. Try a different search.');
   }
   input.addEventListener('input', filter);
   input.addEventListener('keydown', event => {
@@ -903,11 +904,11 @@ for (const form of document.querySelectorAll('form[data-contact], form[data-appl
         symbol.innerHTML = '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="38" height="27" rx="4"/><path d="m7 14 17 13 17-13"/><circle cx="37" cy="36" r="9" fill="var(--wst-base-1-color,#f8f8fa)"/><path d="m33.5 36 2.5 2.5 4.5-5"/></svg>';
         const eyebrow = document.createElement('span');
         eyebrow.className = 'application-verification-eyebrow';
-        eyebrow.textContent = 'APPLICATION SUBMITTED';
+        eyebrow.textContent = formCopy(form,'copyApplicationSubmittedLabel') ?? 'APPLICATION SUBMITTED';
         const heading = document.createElement('h2');
-        heading.textContent = 'Verify your email';
+        heading.textContent = formCopy(form,'copyApplicationVerificationHeading') ?? 'Verify your email';
         const instructions = document.createElement('p');
-        instructions.textContent = 'Open the verification email we sent and click the confirmation link to continue. Check your spam or junk folder if you do not see it.';
+        instructions.textContent = formCopy(form,'copyApplicationSuccess') ?? 'Open the verification email we sent and click the confirmation link to continue. Check your spam or junk folder if you do not see it.';
         status.append(symbol, eyebrow, heading, instructions);
       } else {
         status.classList.remove('application-verification-notice');
