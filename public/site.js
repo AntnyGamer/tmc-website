@@ -345,7 +345,7 @@ function initializeFaqSearch(faq, categories, controls, category, open) {
     let found = false;
     for (const {button, panel, heading, rows} of groups) {
       button.setAttribute('aria-pressed', 'false');
-      let matches = 0;
+      let matches = false;
       for (const {row, question, title, answer, text} of rows) {
         const match = terms.every(term => text.includes(term));
         row.hidden = !match;
@@ -353,7 +353,7 @@ function initializeFaqSearch(faq, categories, controls, category, open) {
         if (match) {
           highlight(title, terms);
           highlight(answer, terms);
-          matches++;
+          matches = true;
         }
       }
       panel.hidden = !matches;
@@ -844,7 +844,7 @@ for (const form of document.querySelectorAll('form[data-contact], form[data-appl
   });
   form.addEventListener('submit', async event => {
     event.preventDefault();
-    if (active) return;
+    if (active || form.classList.contains('application-submitted')) return;
     clearValidation();
     const invalid = Array.from(form.elements).find(field => field.willValidate && !field.validity.valid);
     if (invalid) {
