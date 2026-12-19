@@ -268,7 +268,7 @@ test('shared section copies, uploaded crops and fonts, and custom intake cross t
   assert.match(published('main').text(),/Fixture intake/);
   assert.ok(published('main').text().includes(copiedText));
   assert.equal(new Set(published('[id]').toArray().map(node=>node.attribs.id)).size,published('[id]').length);
-  assert.equal(published('script[src="/_manage/editor.js"]').length,0);
+  assert.equal(published('script[src^="/_manage/"]').length,0);
   assert.equal((await get('/uploads/'+uploadedFont.file)).headers.get('content-type'),'font/woff2');
   assert.equal((await get('/uploads/'+crop.file)).status,200);
   assert.equal((await post('media-batch',{files:[crop.file],archived:true})).status,409);
