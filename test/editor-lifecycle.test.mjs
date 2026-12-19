@@ -341,6 +341,7 @@ test('the team collection is protected, uses published portraits and rolls back 
   const page=load(await(await get(teamPath)).text());
   assert.ok(page('main img').toArray().some(node=>node.attribs.alt===members.at(-1).altText && node.attribs.src===portrait));
   assert.ok(page('main').text().includes(members.at(-1).description));
+  assert.equal(page('mentoring').length,0);
   const publicPortrait=await get(portrait);
   assert.equal(publicPortrait.status,200);
   assert.match(publicPortrait.headers.get('cache-control'),/\bno-cache\b/);

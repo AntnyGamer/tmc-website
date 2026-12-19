@@ -150,6 +150,8 @@ test('public events display both portal recaps and historic events with their or
     assert.match($('main').text(),/A verified public recap/);
     assert.match($('main').text(),/The public recap\./);
     assert.match($('main').text(),/A verified future public event/);
+    const eventTime=$('main').text();
+    assert.match(eventTime,/\b(?:6(?::00)?\s*p\.?m\.?|18:00)(?!\d)/i);
     const canvas=load(await (await fetch(path.replace('/events','/_manage/canvas?path=%2Fevents&base=true'))).text());
     assert.match(canvas('main').text(),/A verified public recap/);
     assert.match(canvas('main').text(),/A verified future public event/);

@@ -9,8 +9,8 @@ for (const slot of ['contact','application']){
   const options={cms:{},variants:{},mode,portal:'https://portal.themoralcoalition.org',contactKey:'test-key'};
   const changed=renderSlot(slot,{...options,siteSettings:{widgetCopy:{[slot]:{submit:'Send <now>',firstName:'Given & name',email:'Email customized'},feedback:{submitting:'Working...'}}}});
   const $=load(changed,{},false);
-  assert.ok($('label').text().includes('Given & name'));
-  assert.ok($('label').text().includes('Email customized'));
+  assert.ok($('[name=firstName]').closest('label').text().includes('Given & name'));
+  assert.ok($('[name=email]').closest('label').text().includes('Email customized'));
   assert.equal($('button[type=submit]').text(),'Send <now>');
   assert.equal($('now').length,0,'Editable copy must never be interpreted as markup.');
   assert.ok($('[name=email]').is('[required]'));
