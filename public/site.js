@@ -906,7 +906,7 @@ for (const form of document.querySelectorAll('form[data-contact], form[data-appl
         eyebrow.className = 'application-verification-eyebrow';
         eyebrow.textContent = formCopy(form,'copyApplicationSubmittedLabel') ?? 'APPLICATION SUBMITTED';
         const heading = document.createElement('h2');
-        heading.textContent = formCopy(form,'copyApplicationVerificationHeading') ?? 'Verify your email';
+        heading.textContent = formCopy(form,'copyApplicationVerificationHeading') ?? 'Please verify your email!';
         const instructions = document.createElement('p');
         instructions.textContent = formCopy(form,'copyApplicationSuccess') ?? 'Open the verification email we sent and click the confirmation link to continue. Check your spam or junk folder if you do not see it.';
         status.append(symbol, eyebrow, heading, instructions);
