@@ -894,7 +894,6 @@ for (const form of document.querySelectorAll('form[data-contact], form[data-appl
       form.querySelector('[data-minor]')?.setAttribute('hidden', '');
       key = undefined;
       if (application && !preview) {
-        const message = formCopy(form,'copyApplicationSuccess') || 'Your application was submitted. You must verify your email address to continue. Open the verification email we sent and click the confirmation link. Check spam or junk if you do not see it.';
         status.replaceChildren();
         form.classList.add('application-submitted');
         status.classList.add('application-verification-notice');
@@ -908,7 +907,7 @@ for (const form of document.querySelectorAll('form[data-contact], form[data-appl
         const heading = document.createElement('h2');
         heading.textContent = 'Verify your email';
         const instructions = document.createElement('p');
-        instructions.textContent = message;
+        instructions.textContent = 'Open the verification email we sent and click the confirmation link to continue. Check your spam or junk folder if you do not see it.';
         status.append(symbol, eyebrow, heading, instructions);
       } else {
         status.classList.remove('application-verification-notice');
