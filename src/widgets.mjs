@@ -187,7 +187,7 @@ function application(mode, portal) {
     '<p class="signup-privacyNote">If approved, you’ll create your membership password in the TMC Portal. Sign in with your registered name and password. If another account has the same name, you may need your account number.</p>' +
     (mode === 'preview' ? '<div class="signup-captcha"><p class="signup-privacyNote" data-editor-only>Preview form. Use sample information. A confirmation email will not be sent.</p></div>' : '<div class="signup-captcha" data-captcha></div>') +
     '<button type="submit" class="signup-submit">Submit application</button>' +
-    formValidation('application-validation-error') + '<p class="form-status" role="status" tabindex="-1" data-form-status></p></form>';
+    formValidation('application-validation-error') + '<div class="form-status" role="status" tabindex="-1" data-form-status></div></form>';
 }
 
 export function eventCards(rows, past = false, copy = widgetCopyDefaults.events) {

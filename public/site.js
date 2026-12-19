@@ -360,8 +360,7 @@ function initializeFaqSearch(faq, categories, controls, category, open) {
       if (matches) highlight(heading, terms);
       count += matches;
     }
-    status.textContent = count === 0 ? 'No matching questions. Try a different search.' :
-      count + (count === 1 ? ' matching question' : ' matching questions');
+    status.textContent = count === 0 ? 'No matching questions. Try a different search.' : '';
   }
   input.addEventListener('input', filter);
   input.addEventListener('keydown', event => {
@@ -897,12 +896,20 @@ for (const form of document.querySelectorAll('form[data-contact], form[data-appl
       if (application && !preview) {
         const message = formCopy(form,'copyApplicationSuccess') || 'Your application was submitted. You must verify your email address to continue. Open the verification email we sent and click the confirmation link. Check spam or junk if you do not see it.';
         status.replaceChildren();
+        form.classList.add('application-submitted');
         status.classList.add('application-verification-notice');
-        const heading = document.createElement('strong');
-        heading.textContent = 'One more step: verify your email';
-        const instructions = document.createElement('span');
+        const symbol = document.createElement('span');
+        symbol.className = 'application-verification-icon';
+        symbol.setAttribute('aria-hidden', 'true');
+        symbol.innerHTML = '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="38" height="27" rx="4"/><path d="m7 14 17 13 17-13"/><circle cx="37" cy="36" r="9" fill="var(--wst-base-1-color,#f8f8fa)"/><path d="m33.5 36 2.5 2.5 4.5-5"/></svg>';
+        const eyebrow = document.createElement('span');
+        eyebrow.className = 'application-verification-eyebrow';
+        eyebrow.textContent = 'APPLICATION SUBMITTED';
+        const heading = document.createElement('h2');
+        heading.textContent = 'Verify your email';
+        const instructions = document.createElement('p');
         instructions.textContent = message;
-        status.append(heading, instructions);
+        status.append(symbol, eyebrow, heading, instructions);
       } else {
         status.classList.remove('application-verification-notice');
         status.textContent = preview ? (formCopy(form,'copyPreviewSuccess') || 'Your sample submission was saved in the preview.') :
