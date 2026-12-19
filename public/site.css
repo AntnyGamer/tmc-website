@@ -152,7 +152,7 @@ body{margin:0;font:10px Arial,Helvetica,sans-serif}
 .signup-card .application-verification-icon{display:grid;place-items:center;width:88px;height:88px;margin-bottom:6px;border-radius:50%;background:var(--wst-shade-1-color,#f4f0fa);color:var(--wst-accent-1-color,#5e4d8b)}
 .signup-card .application-verification-icon svg{display:block;width:52px;height:52px}
 .signup-card .application-verification-eyebrow{color:var(--wst-accent-1-color,#5e4d8b);font:700 14px/1.3 instrument-sans,sans-serif;letter-spacing:.1em}
-.signup-card .application-verification-notice h2{margin:0;font:400 clamp(28px,5vw,36px)/1.2 gloock,Georgia,serif;text-wrap:balance}
+.signup-card .application-verification-notice h2{margin:0;font:italic 400 clamp(28px,5vw,36px)/1.2 gloock,Georgia,serif;text-wrap:balance}
 .signup-card .application-verification-notice p{max-width:440px;margin:0;line-height:1.65}
 .editor-ricos-p .Vv-k5 :is(.WUr6A,ul.gl88m,ol.gl88m){font:var(--wst-paragraph-2-font,400 18px/1.7 instrument-sans,sans-serif)}
 .editor-ricos-p .Vv-k5 h2{font:500 28px/1.2 wix-madefor-display-v2,instrument-sans,sans-serif}
