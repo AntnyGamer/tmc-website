@@ -187,7 +187,7 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
   });
   app.get('/robots.txt', (_req, res) => res.set('Cache-Control','no-store').type('text').send(mode === 'preview'
     ? 'User-agent: *\nDisallow: /\n'
-    : 'User-agent: *\nAllow: /\nDisallow: /_manage/\nDisallow: /analytics/\nSitemap: ' + contentOrigin + '/sitemap.xml\n'));
+    : 'User-agent: *\nAllow: /\nDisallow: /_manage/\nDisallow: /analytics/\nDisallow: /cdn-cgi/\nSitemap: ' + contentOrigin + '/sitemap.xml\n'));
   app.get('/rss.xml', (_req,res)=>{
     res.set('Cache-Control','no-store');
     const snapshot=published();
