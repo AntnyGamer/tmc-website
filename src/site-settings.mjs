@@ -194,7 +194,7 @@ function renderDefaultFooter($,settings,options){
     title:'',formLabel:copy.newsletterHeading,emailLabel:copy.emailLabel,emailPlaceholder:copy.emailPlaceholder,
     consent:copy.consent,button:copy.subscribe
   }},{route:'/',contactKey:options.contactKey,preview:options.preview,showPrivacyLink:false})).attr({'data-shared-copy':'','data-footer-newsletter':''}));
-  const legal=$('<div class="tmc-footer-legal">').append($('<div class="tmc-footer-policies">').append(
+  const legal=$('<div class="tmc-footer-legal">').append(copyNode('p','nonprofitStatus').addClass('tmc-footer-status'),$('<div class="tmc-footer-policies">').append(
     link(privacy,copy.privacyLabel).attr('data-footer-copy','privacyLabel'),
     link(terms,copy.termsLabel).attr('data-footer-copy','termsLabel')),copyright);
   footer.empty().attr({'data-tmc-footer':'','data-shared-copy':''}).append($('<div class="tmc-footer-inner">').append(

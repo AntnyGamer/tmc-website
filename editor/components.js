@@ -134,7 +134,8 @@ export const footerDefaults={
   newsletterDescription:'Get updates on our latest articles, events and initiatives.',
   emailLabel:newsletterDefaults.emailLabel,emailPlaceholder:'Enter your email address',
   consent:newsletterDefaults.consent,privacyLabel:newsletterDefaults.privacyLabel,
-  subscribe:newsletterDefaults.button,contactLabel:'Contact form',termsLabel:'Terms & Conditions'
+  subscribe:newsletterDefaults.button,contactLabel:'Contact form',termsLabel:'Terms & Conditions',
+  nonprofitStatus:'The Moral Coalition Inc. is a 501(c)(3) nonprofit organization. EIN: 43-3185300.'
 };
 const validLink=value=>typeof value==='string'&&!/[\s\\]/.test(value)&&!value.startsWith('//')&&
   ['https:','mailto:','tel:'].includes(URL.parse(value,'https://www.themoralcoalition.org')?.protocol)?value:null;
