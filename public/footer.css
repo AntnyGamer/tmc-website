@@ -38,6 +38,7 @@
 #main_MF [data-tmc-footer] :is(a,button,input):focus-visible{outline:2px solid var(--wst-accent-1-color,#5e4d8b);outline-offset:3px}
 #main_MF [data-tmc-footer] [data-form-result]:empty,#main_MF [data-tmc-footer] [data-form-challenge]:empty{display:none}
 .tmc-footer-legal{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px 20px;border-top:1px solid var(--wst-shade-2-color,#c4c0d5);margin-top:24px;padding-top:14px;font-size:13px}
+.tmc-footer-status{flex-basis:100%}
 .tmc-footer-policies{display:flex;gap:8px 20px;flex-wrap:wrap}
 @media(max-width:1200px){
   .tmc-footer-columns{grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 24px}

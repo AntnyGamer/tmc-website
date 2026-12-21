@@ -340,10 +340,10 @@
       "key": "home",
       "lastmod": "2026-12-07",
       "meta": {
-        "description": "Join The Moral Coalition, a Christian nonprofit in South Jersey promoting faith, traditional values, community service, and youth involvement.",
+        "description": "Join The Moral Coalition, a 501(c)(3) Christian nonprofit in South Jersey promoting faith, traditional values, community service, and youth involvement.",
         "robots": "max-image-preview:large",
         "og:title": "Christian Youth Organization | The Moral Coalition",
-        "og:description": "Join The Moral Coalition, a Christian nonprofit in South Jersey promoting faith, traditional values, community service, and youth involvement.",
+        "og:description": "Join The Moral Coalition, a 501(c)(3) Christian nonprofit in South Jersey promoting faith, traditional values, community service, and youth involvement.",
         "og:image": "https://www.themoralcoalition.org/media/341bf8_5da41766a9864e7c8802bc6522c5ac0f~mv2.png",
         "og:image:width": "2500",
         "og:image:height": "1330",
@@ -352,7 +352,7 @@
         "og:type": "website",
         "twitter:card": "summary_large_image",
         "twitter:title": "Christian Youth Organization | The Moral Coalition",
-        "twitter:description": "Join The Moral Coalition, a Christian nonprofit in South Jersey promoting faith, traditional values, community service, and youth involvement.",
+        "twitter:description": "Join The Moral Coalition, a 501(c)(3) Christian nonprofit in South Jersey promoting faith, traditional values, community service, and youth involvement.",
         "twitter:image": "https://www.themoralcoalition.org/media/341bf8_5da41766a9864e7c8802bc6522c5ac0f~mv2.png"
       },
       "schema": [
@@ -363,6 +363,8 @@
           "name": "The Moral Coalition",
           "alternateName": "TMC",
           "legalName": "The Moral Coalition Inc.",
+          "nonprofitStatus": "https://schema.org/Nonprofit501c3",
+          "taxID": "43-3185300",
           "url": "https://www.themoralcoalition.org/",
           "description": "A youth-led Christian advocacy organization promoting faith in Christ, Christian morality, peaceful advocacy, community outreach and education.",
           "email": "themoralcoalition@gmail.com",
@@ -2495,7 +2497,7 @@
       {
         "categoryPosition": 1,
         "categoryId": "99394a78-8703-467f-a11d-4bff25816a26",
-        "answer": "Yes. The Moral Coalition Inc. incorporated in New Jersey as a nonprofit corporation on November 27, 2026.",
+        "answer": "Yes. The Moral Coalition Inc. incorporated in New Jersey on November 27, 2026, and received IRS recognition as a 501(c)(3) tax-exempt nonprofit organization on December 16, 2026. Our EIN is 43-3185300.",
         "category": "About us",
         "title": "Is The Moral Coalition a nonprofit organization?"
       },
@@ -2517,7 +2519,7 @@
       {
         "categoryPosition": 2,
         "categoryId": "a1ee3748-9099-4c63-ae7c-1c4c5da539af",
-        "answer": "No. The Moral Coalition is not affiliated with a political party or committed to a particular political ideology. We support positions that align with our values, regardless of which side of the political aisle they come from. Our members may hold different political views.",
+        "answer": "No. The Moral Coalition is not affiliated with a political party or committed to a particular political ideology. We support positions that align with our values, regardless of which side of the political aisle they come from. TMC does not support or oppose candidates for public office. Our members may hold different political views.",
         "category": "Beliefs & Principles",
         "title": "Does The Moral Coalition have a set political ideology?"
       },
@@ -2646,14 +2648,14 @@
       {
         "categoryPosition": 5,
         "categoryId": "2e6f806f-b6ff-4b53-a58d-8713a96487f3",
-        "answer": "You can donate online through our GoFundMe page or Cash App ($MoralCoalition). At events, ask an authorized TMC representative about donating in person. We may ask for your name and email for record-keeping. Donations of any amount are appreciated. Please do not assume that contributions are tax-deductible unless we provide valid documentation of qualifying status.",
+        "answer": "You can donate online through our GoFundMe page or Cash App ($MoralCoalition). At events, ask an authorized TMC representative about donating in person. We may ask for your name and email for record-keeping. Donations of any amount are appreciated. Contributions to The Moral Coalition Inc. are tax-deductible to the extent permitted by law.",
         "category": "Donations",
         "title": "How can I donate to The Moral Coalition?"
       },
       {
         "categoryPosition": 5,
         "categoryId": "2e6f806f-b6ff-4b53-a58d-8713a96487f3",
-        "answer": "Donations support our mission through community service, educational initiatives, public outreach, events, and organizational operating expenses. This may include supplies for charitable activities, educational and promotional materials, event expenses, and online outreach. Donations will never be used to directly fund a political party or politician.",
+        "answer": "Donations support our mission through community service, educational initiatives, public outreach, events, and organizational operating expenses. This may include supplies for charitable activities, educational and promotional materials, event expenses, and online outreach. TMC does not use donations to fund political parties or support or oppose candidates for public office.",
         "category": "Donations",
         "title": "What will my donation be used for?"
       },
