@@ -222,13 +222,7 @@ export function eventCards(rows, past = false, copy = widgetCopyDefaults.events)
     if (location) $('.comp-mx25f2151 p').text(location);
     else $('.comp-mx25f2151').attr('hidden', '');
     $('.comp-mx25f21b p').empty().append(detail);
-    const cardNote = isVirtual && registrationOpen
-      ? (item.registrationRequired ? 'Registration required. ' : '') + 'Joining link sent after registration. <a href="' + e(portalUrl) + '">Members: join in the TMC Portal</a>'
-      : isVirtual
-        ? 'Joining link is available in the TMC Portal.'
-        : item.registrationRequired && registrationOpen
-          ? 'Registration is required to attend.'
-          : '';
+    const cardNote = item.registrationRequired && registrationOpen ? 'Registration is required to attend.' : '';
     if (cardNote) $('.comp-mx25f21b').after('<p class="event-join-note">' + cardNote + '</p>');
     $('.comp-mx283sox').attr('href', '#' + id);
     const compact = timestamp => new Date(timestamp).toISOString().replace(/[-:]|\.\d{3}/g, '');
@@ -254,10 +248,8 @@ export function eventCards(rows, past = false, copy = widgetCopyDefaults.events)
     const actions = $('.event-card-actions');
     if (registrationOpen) {
       actions.prepend($('<a>').addClass('event-card-btn event-registration-action').attr('href', registrationUrl).text('Register'));
-      calendarBtn.addClass('event-card-calendar-secondary');
     } else if (isVirtual) {
       actions.prepend($('<a>').addClass('event-card-btn event-registration-action').attr('href', portalUrl).text('Join in Portal'));
-      calendarBtn.addClass('event-card-calendar-secondary');
     }
     const dialogNote = isVirtual
       ? (item.registrationRequired && registrationOpen ? 'Registration is required to attend. ' : '') +
