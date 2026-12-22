@@ -248,10 +248,8 @@ export function eventCards(rows, past = false, copy = widgetCopyDefaults.events)
     const actions = $('.event-card-actions');
     if (registrationOpen) {
       actions.prepend($('<a>').addClass('event-card-btn event-registration-action').attr('href', registrationUrl).text('Register'));
-      calendarBtn.addClass('event-card-calendar-secondary');
     } else if (isVirtual) {
       actions.prepend($('<a>').addClass('event-card-btn event-registration-action').attr('href', portalUrl).text('Join in Portal'));
-      calendarBtn.addClass('event-card-calendar-secondary');
     }
     const dialogNote = isVirtual
       ? (item.registrationRequired && registrationOpen ? 'Registration is required to attend. ' : '') +
