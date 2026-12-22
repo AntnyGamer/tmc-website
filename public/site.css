@@ -161,9 +161,27 @@ body{margin:0;font:10px Arial,Helvetica,sans-serif}
 .editor-ricos-p .Vv-k5 h2{font:500 28px/1.2 wix-madefor-display-v2,instrument-sans,sans-serif}
 .signup-card .form-validation{color:#8d1e30}
 .signup-card a{color:inherit;text-decoration:underline;text-underline-offset:2px}
+#main_MF .comp-mulqnkql2-container{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:14px 20px;padding-bottom:clamp(2.25rem,4vw,3.5rem);box-sizing:border-box}
+#main_MF .comp-mulqnkql2-container .comp-mulqnkqn2{flex:0 0 100%;width:100%;max-width:100%;box-sizing:border-box;padding-inline:6.15%;margin:clamp(2.5rem,6vw,5.25rem) 0 0;grid-area:auto;justify-self:auto;align-self:auto}
+#main_MF .comp-mulqnkql2-container .comp-mulqnkrm{flex:0 0 100%;width:100%;max-width:100%;box-sizing:border-box;padding-inline:6.15%;margin:0 0 clamp(.75rem,1.8vw,1.75rem);grid-area:auto;justify-self:auto;align-self:auto}
+#main_MF .comp-mulqnkql2-container .comp-mulqnkrm p{max-width:72ch;margin-inline:auto}
+#main_MF .comp-mulqnkql2-container :is(.comp-mulqnkrw,.comp-mulqnkt4,.comp-mulqnktv){flex:0 0 auto;box-sizing:border-box;width:auto;min-width:0;max-width:100%;height:auto;min-height:44px;margin:0;padding:12px 28px;border-radius:50px;grid-area:auto;align-self:center;justify-self:auto;white-space:nowrap}
+#main_MF .comp-mulqnkql2-container :is(.comp-mulqnkrw,.comp-mulqnkt4,.comp-mulqnktv) .label{white-space:nowrap}
+@media(max-width:1023px){
+  #main_MF .comp-mulqnkql2-container{padding-bottom:clamp(2rem,8vw,3.5rem)}
+  #main_MF .comp-mulqnkql2-container .comp-mulqnkqn2{margin-top:clamp(2rem,8vw,4rem)}
+  #main_MF .comp-mulqnkql2-container .comp-mulqnkrm{margin-bottom:.75rem}
+}
+@media(max-width:600px){
+  #main_MF .comp-mulqnkql2-container :is(.comp-mulqnkrw,.comp-mulqnkt4,.comp-mulqnktv){padding:12px 24px}
+}
 #main_MF .comp-mx25f1zi{display:flex;flex-direction:column;box-sizing:border-box;height:100%;padding:16px}
 #main_MF .comp-mx25f1zi :is(.comp-mx25f1zj,.comp-mx25f2021,.comp-mx25f20z,.comp-mx25f2151,.comp-mx25f21b){position:relative;width:100%;margin:0;align-self:stretch;justify-self:auto;grid-area:auto}
 #main_MF .comp-mx25f1zi .comp-mx25f1zj{margin-bottom:12px}
+#main_MF :is(.comp-mx25f1zj,li[data-live-recaps] .comp-mx25f23z1) ._wowImage_jjeep_30{background:var(--wst-base-1-color,#f8f7fa)}
+#main_MF :is(.comp-mx25f1zj,li[data-live-recaps] .comp-mx25f23z1) :is(picture,img){display:block;width:100%;height:100%}
+#main_MF :is(.comp-mx25f1zj,li[data-live-recaps] .comp-mx25f23z1) img{object-fit:contain}
+#main_MF :is(.comp-mx25f1zj,li[data-live-recaps] .comp-mx25f23z1) img[data-event-fit=cover]{object-fit:cover}
 #main_MF .comp-mx25f1zi .comp-mx283sox{width:auto;max-width:100%;min-height:24px;margin:2px 0 10px;align-self:flex-start;grid-area:auto}
 #main_MF .comp-mx25f1zi .comp-mx25f20z{margin-bottom:6px}
 #main_MF .comp-mx25f1zi .comp-mx25f2151{margin-bottom:4px}

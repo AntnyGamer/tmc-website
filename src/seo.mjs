@@ -4,10 +4,28 @@ const origin='https://www.themoralcoalition.org';
 const organization={'@type':'Organization','@id':origin+'/#organization',name:'The Moral Coalition'};
 const context='https://schema.org';
 export function eventStructuredData(event,{description=event.description,image=eventPhoto(event.photo)}={}){
-  if(typeof event.location!=='string'||!event.location.trim())return null;
+  const physicalLocation=typeof event.location==='string'?event.location.trim():'';
   const canonical=event.id?origin+'/events/'+event.id:null;
+  let location,attendanceMode;
+  if(event.mode==='remote'){
+    if(!canonical)return null;
+    attendanceMode='https://schema.org/OnlineEventAttendanceMode';
+    location={'@type':'VirtualLocation',url:canonical,...(physicalLocation?{name:physicalLocation}:{})};
+  }else if(event.mode==='hybrid'){
+    attendanceMode='https://schema.org/MixedEventAttendanceMode';
+    const locations=[
+      ...(physicalLocation?[{'@type':'Place',name:physicalLocation}]:[]),
+      ...(canonical?[{'@type':'VirtualLocation',url:canonical}]:[])
+    ];
+    if(!locations.length)return null;
+    location=locations.length===1?locations[0]:locations;
+  }else{
+    if(!physicalLocation)return null;
+    if(event.mode==='in_person')attendanceMode='https://schema.org/OfflineEventAttendanceMode';
+    location={'@type':'Place',name:physicalLocation};
+  }
   return {'@context':context,'@type':'Event',...(canonical?{'@id':canonical+'#event',url:canonical}:{}),name:event.title,startDate:event.start,
-    ...(Date.parse(event.end)>Date.parse(event.start)?{endDate:event.end}:{}),location:{'@type':'Place',name:event.location},
+    ...(Date.parse(event.end)>Date.parse(event.start)?{endDate:event.end}:{}),...(attendanceMode?{eventAttendanceMode:attendanceMode}:{}),location,
     ...(typeof description==='string'&&description?{description:description.replace(/\*\*|__/g,'').trim()}:{}),organizer:{...organization,url:origin+'/'},...(image?{image}:{})};
 }
 
