@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { load } from 'cheerio';
 import { address, escape as e, picture } from './html.mjs';
 import { applicationTermsVersion } from './forms.mjs';
-import {eventDateRange,eventPhoto} from './events.mjs';
+import {eventDateRange,eventLocationLabel,eventPhoto,formatEventDate,isVirtualEvent} from './events.mjs';
 import {canvasCopyKey, youtubeId, faqDefaults, footerDefaults, homepageQuestions, stepButton, teamMarkup, teamPortraitSizes} from '../editor/components.js';
 
 const partial = name => readFileSync(new URL('../content/partials/' + name + '.html', import.meta.url), 'utf8');
@@ -193,7 +193,7 @@ function application(mode, portal) {
 export function eventCards(rows, past = false, copy = widgetCopyDefaults.events) {
   return rows.map((item, index) => {
     const start = new Date(item.start);
-    const date = past ? dateFormatter({month:'long',day:'numeric',year:'numeric'},item.timeZone).format(start) :
+    const date = past ? formatEventDate(dateFormatter({month:'long',day:'numeric',year:'numeric'},item.timeZone), start) :
       eventDateRange(item,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
     const description = (past ? item.recap : item.description || '').replace(/\*\*|__/g, '');
     const candidate = past ? item.recapPhoto : item.photo;
@@ -210,22 +210,69 @@ export function eventCards(rows, past = false, copy = widgetCopyDefaults.events)
       return $.html();
     }
     const id = 'tmc-event-details-portal-' + item.id;
-    $('.comp-mx25f2021 p').text(description.replace(/\s+/g, ' ').trim());
-    $('.comp-mx25f2151 p').text(item.location || '');
+    const summary = description.replace(/\s+/g, ' ').trim();
+    const location = eventLocationLabel(item);
+    const isVirtual = isVirtualEvent(item);
+    const startMs = +start;
+    const registrationOpen = item.registration && startMs > Date.now();
+    const registrationUrl = 'https://portal.themoralcoalition.org/event-registration/' + item.id;
+    const portalUrl = 'https://portal.themoralcoalition.org/events#event-' + item.id;
+    if (summary) $('.comp-mx25f2021 p').text(summary);
+    else $('.comp-mx25f2021').attr('hidden', '');
+    if (location) $('.comp-mx25f2151 p').text(location);
+    else $('.comp-mx25f2151').attr('hidden', '');
     $('.comp-mx25f21b p').empty().append(detail);
+    const cardNote = isVirtual && registrationOpen
+      ? (item.registrationRequired ? 'Registration required. ' : '') + 'Joining link sent after registration. <a href="' + e(portalUrl) + '">Members: join in the TMC Portal</a>'
+      : isVirtual
+        ? 'Joining link is available in the TMC Portal.'
+        : item.registrationRequired && registrationOpen
+          ? 'Registration is required to attend.'
+          : '';
+    if (cardNote) $('.comp-mx25f21b').after('<p class="event-join-note">' + cardNote + '</p>');
     $('.comp-mx283sox').attr('href', '#' + id);
     const compact = timestamp => new Date(timestamp).toISOString().replace(/[-:]|\.\d{3}/g, '');
-    const end = Date.parse(item.end);
-    if(end>start){
-      const calendar = new URLSearchParams({ action:'TEMPLATE', text:item.title,
-        dates:compact(start) + '/' + compact(end), details:description, location:item.location || '' });
-      $('.comp-mx25f21g').attr('href', 'https://calendar.google.com/calendar/render?' + calendar);
-    }else $('.comp-mx25f21g').attr('hidden','');
+    const endMs = Date.parse(item.end);
+    const hasEnd = Number.isFinite(endMs) && endMs > startMs;
+    const calendarBtn = $('.comp-mx25f21g').addClass('event-card-btn');
+    if (Number.isFinite(startMs)) {
+      const calendarDetails = [
+        description,
+        hasEnd ? '' : 'End time not specified. The displayed calendar duration is a placeholder.',
+        isVirtual ? (registrationOpen ? 'Register for joining details: ' + registrationUrl : 'Joining details for members: ' + portalUrl) : ''
+      ].filter(Boolean).join('\n\n');
+      const calendarLocation = item.location?.trim() || (item.mode === 'remote' ? 'Online' : '');
+      const calendar = new URLSearchParams({
+        action:'TEMPLATE',
+        text:item.title,
+        dates:compact(startMs) + '/' + compact(hasEnd ? endMs : startMs + 3_600_000),
+        details:calendarDetails,
+        ...(calendarLocation ? { location:calendarLocation } : {})
+      });
+      calendarBtn.attr({ href:'https://calendar.google.com/calendar/render?' + calendar, rel:'noopener noreferrer' });
+    } else calendarBtn.attr('hidden', '');
+    const actions = $('.event-card-actions');
+    if (registrationOpen) {
+      actions.prepend($('<a>').addClass('event-card-btn event-registration-action').attr('href', registrationUrl).text('Register'));
+      calendarBtn.addClass('event-card-calendar-secondary');
+    } else if (isVirtual) {
+      actions.prepend($('<a>').addClass('event-card-btn event-registration-action').attr('href', portalUrl).text('Join in Portal'));
+      calendarBtn.addClass('event-card-calendar-secondary');
+    }
+    const dialogNote = isVirtual
+      ? (item.registrationRequired && registrationOpen ? 'Registration is required to attend. ' : '') +
+        (registrationOpen ? 'Register to receive the joining link by email. Members can also join in the TMC Portal.' : 'The joining link is available to members in the TMC Portal.')
+      : item.registrationRequired && registrationOpen
+        ? 'Registration is required to attend.'
+        : '';
     return $.html() + '<dialog class="event-details" id="' + id + '" aria-label="' + e(item.title) + '">' +
       '<form method="dialog"><button aria-label="' + e(copy.close) + '">×</button></form><h2>' + e(item.title) + '</h2>' +
-      '<p class="event-meta">' + e([date,item.location].filter(Boolean).join(' • ')) + '</p><p class="event-description">' +
-      e(description) + '</p><div class="event-actions">' + (item.registration && +start>Date.now()?'<a class="event-registration-action" href="https://portal.themoralcoalition.org/event-registration/'+e(item.id)+'">Register for this event</a>':'') +
-      '<a class="event-secondary-action" href="/events/'+e(item.id)+'">' + e(copy.view) + '</a></div></dialog>';
+      '<p class="event-meta">' + e([date, location].filter(Boolean).join(' • ')) + '</p>' +
+      (dialogNote ? '<p class="event-join-note">' + e(dialogNote) + '</p>' : '') +
+      '<p class="event-description">' + e(description) + '</p><div class="event-actions">' +
+      (registrationOpen ? '<a class="event-registration-action" href="' + e(registrationUrl) + '">Register for this event</a>' : '') +
+      (isVirtual ? '<a class="' + (registrationOpen ? 'event-secondary-action' : 'event-registration-action') + '" href="' + e(portalUrl) + '">Join in TMC Portal</a>' : '') +
+      '<a class="event-secondary-action" href="/events/' + e(item.id) + '">' + e(copy.view) + '</a></div></dialog>';
   }).join('');
 }
 

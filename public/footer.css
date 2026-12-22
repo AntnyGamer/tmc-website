@@ -35,7 +35,8 @@
 #main_MF [data-tmc-footer] form button[type=submit]{width:100%;min-height:44px;padding:9px 16px;background:var(--wst-accent-1-color,#5e4d8b);color:white;border:0;border-radius:6px;cursor:pointer;font:600 15px/1.4 instrument-sans,Arial,sans-serif}
 #main_MF [data-tmc-footer] form button:not(:disabled):hover{background:var(--wst-base-2-color,#2d2d3d)}
 #main_MF [data-tmc-footer] form button:disabled{opacity:.6;cursor:not-allowed}
-#main_MF [data-tmc-footer] :is(a,button,input):focus-visible{outline:2px solid var(--wst-accent-1-color,#5e4d8b);outline-offset:3px}
+#main_MF [data-tmc-footer] :is(a,button,input[type=checkbox]):focus-visible{outline:2px solid var(--wst-accent-1-color,#5e4d8b);outline-offset:3px}
+#main_MF [data-tmc-footer] input[type=email]:is(:focus,:focus-visible){border-color:var(--wst-accent-1-color,#5e4d8b);outline:2px solid var(--wst-accent-1-color,#5e4d8b);outline-offset:-1px}
 #main_MF [data-tmc-footer] [data-form-result]:empty,#main_MF [data-tmc-footer] [data-form-challenge]:empty{display:none}
 .tmc-footer-legal{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px 20px;border-top:1px solid var(--wst-shade-2-color,#c4c0d5);margin-top:24px;padding-top:14px;font-size:13px}
 .tmc-footer-status{flex-basis:100%}
