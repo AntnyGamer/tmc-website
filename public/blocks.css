@@ -12,6 +12,7 @@
 [data-managed-form]{max-width:42rem;display:grid;gap:.8rem}
 .managed-fields,.managed-fields label{display:grid;gap:.45rem}
 .managed-fields input:not([type=checkbox]),.managed-fields select,.managed-fields textarea{font:inherit;padding:.55rem;width:100%;box-sizing:border-box;max-width:100%;color:inherit;background:transparent;border:1px solid currentColor;border-radius:.3rem}
+.managed-fields :is(input:not([type=checkbox]),select,textarea):focus{border-color:var(--wst-accent-1-color,#5e4d8b);outline:2px solid var(--wst-accent-1-color,#5e4d8b);outline-offset:-1px}
 .managed-fields label.managed-check{display:flex;justify-content:flex-start}
 .managed-required{font-size:.85em}
 [data-managed-form] [role=status]:empty{display:none}
@@ -101,10 +102,10 @@ main.site-flow [data-page-section="new-newsletter-section"] [data-newsletter-for
   color:#2d2d3d;
   font:inherit;
 }
-main.site-flow [data-page-section="new-newsletter-section"] [data-newsletter-form] input[type=email]:focus-visible {
-  outline:2px solid var(--tmc-focus);
-  outline-offset:2px;
-  border-color:#655193;
+main.site-flow [data-page-section="new-newsletter-section"] [data-newsletter-form] input[type=email]:is(:focus,:focus-visible) {
+  border-color:var(--tmc-focus,#655193);
+  outline:2px solid var(--tmc-focus,#655193);
+  outline-offset:-1px;
 }
 main.site-flow [data-page-section="new-newsletter-section"] [data-newsletter-form] .managed-check {
   justify-content:flex-start;

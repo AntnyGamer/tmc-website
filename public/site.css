@@ -56,7 +56,7 @@ body :focus-visible{outline:2px solid var(--tmc-focus);outline-offset:3px}
 [data-site-slot]:is(form,[data-site-slot=application]){width:100%;justify-self:stretch}
 .site-user-section{font:400 1rem/1.55 instrument-sans,sans-serif;color:#2d2d3d}
 .site-user-section h2{font:400 clamp(1.45rem,3vw,2.2rem)/1.15 gloock,serif;margin:0 0 1rem}
-.contact-fields [aria-invalid="true"]{outline:2px solid #9c2235;outline-offset:2px}
+.contact-fields [aria-invalid="true"]{--field-error-color:#9c2235;border-color:var(--field-error-color);outline:2px solid var(--field-error-color);outline-offset:-1px}
 .form-validation{color:#8d1e30;font-weight:600}
 .site-honeypot{position:absolute!important;left:-9999px}
 /* The imported shared header has a different ID prefix on each page. */
@@ -139,8 +139,11 @@ body{margin:0;font:10px Arial,Helvetica,sans-serif}
 .contact-fields .contact-wide{grid-column:1/-1}
 .contact-fields :is(input,select,textarea){display:block;box-sizing:border-box;width:100%;min-width:0;margin-top:4px;
   height:42px;padding:8px 12px;background:#f8f7fa;color:#2d2d3d;border:1px solid #1f301799;border-radius:0;font:inherit}
+.contact-fields :is(input,select,textarea):focus{
+  --field-focus-color:var(--field-error-color,var(--wst-accent-1-color,#5e4d8b));
+  border-color:var(--field-focus-color);outline:2px solid var(--field-focus-color);outline-offset:-1px}
 .contact-fields textarea{height:84px;resize:vertical}
-.contact-submit{box-sizing:border-box;width:max(80px,30%);padding:11px max(4px,1%);margin-top:32px;border:0;border-radius:0;
+.contact-submit{display:block;box-sizing:border-box;width:max(80px,30%);padding:11px max(4px,1%);margin:32px auto 0;border:0;border-radius:0;
   background:#5e4d8b;color:white;font:400 16px/1.2 instrument-sans,sans-serif;cursor:pointer}
 .contact-shell [data-contact-captcha]{display:grid;justify-items:center;align-items:center;min-width:0;margin-block:16px}
 .contact-shell [data-contact-captcha]+.contact-submit{margin-top:0}
@@ -158,6 +161,44 @@ body{margin:0;font:10px Arial,Helvetica,sans-serif}
 .editor-ricos-p .Vv-k5 h2{font:500 28px/1.2 wix-madefor-display-v2,instrument-sans,sans-serif}
 .signup-card .form-validation{color:#8d1e30}
 .signup-card a{color:inherit;text-decoration:underline;text-underline-offset:2px}
+#main_MF .comp-mulqnkql2-container{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:14px 20px;padding-bottom:clamp(2.25rem,4vw,3.5rem);box-sizing:border-box}
+#main_MF .comp-mulqnkql2-container .comp-mulqnkqn2{flex:0 0 100%;width:100%;max-width:100%;box-sizing:border-box;padding-inline:6.15%;margin:clamp(2.5rem,6vw,5.25rem) 0 0;grid-area:auto;justify-self:auto;align-self:auto}
+#main_MF .comp-mulqnkql2-container .comp-mulqnkrm{flex:0 0 100%;width:100%;max-width:100%;box-sizing:border-box;padding-inline:6.15%;margin:0 0 clamp(.75rem,1.8vw,1.75rem);grid-area:auto;justify-self:auto;align-self:auto}
+#main_MF .comp-mulqnkql2-container .comp-mulqnkrm p{max-width:72ch;margin-inline:auto}
+#main_MF .comp-mulqnkql2-container :is(.comp-mulqnkrw,.comp-mulqnkt4,.comp-mulqnktv){flex:0 0 auto;box-sizing:border-box;width:auto;min-width:0;max-width:100%;height:auto;min-height:44px;margin:0;padding:12px 28px;border-radius:50px;grid-area:auto;align-self:center;justify-self:auto;white-space:nowrap}
+#main_MF .comp-mulqnkql2-container :is(.comp-mulqnkrw,.comp-mulqnkt4,.comp-mulqnktv) .label{white-space:nowrap}
+@media(max-width:1023px){
+  #main_MF .comp-mulqnkql2-container{padding-bottom:clamp(2rem,8vw,3.5rem)}
+  #main_MF .comp-mulqnkql2-container .comp-mulqnkqn2{margin-top:clamp(2rem,8vw,4rem)}
+  #main_MF .comp-mulqnkql2-container .comp-mulqnkrm{margin-bottom:.75rem}
+}
+@media(max-width:600px){
+  #main_MF .comp-mulqnkql2-container :is(.comp-mulqnkrw,.comp-mulqnkt4,.comp-mulqnktv){padding:12px 24px}
+}
+#main_MF .comp-mx25f1zi{display:flex;flex-direction:column;box-sizing:border-box;height:100%;padding:16px}
+#main_MF .comp-mx25f1zi :is(.comp-mx25f1zj,.comp-mx25f2021,.comp-mx25f20z,.comp-mx25f2151,.comp-mx25f21b){position:relative;width:100%;margin:0;align-self:stretch;justify-self:auto;grid-area:auto}
+#main_MF .comp-mx25f1zi .comp-mx25f1zj{margin-bottom:12px}
+#main_MF :is(.comp-mx25f1zj,li[data-live-recaps] .comp-mx25f23z1) ._wowImage_jjeep_30{background:var(--wst-base-1-color,#f8f7fa)}
+#main_MF :is(.comp-mx25f1zj,li[data-live-recaps] .comp-mx25f23z1) :is(picture,img){display:block;width:100%;height:100%}
+#main_MF :is(.comp-mx25f1zj,li[data-live-recaps] .comp-mx25f23z1) img{object-fit:contain}
+#main_MF :is(.comp-mx25f1zj,li[data-live-recaps] .comp-mx25f23z1) img[data-event-fit=cover]{object-fit:cover}
+#main_MF .comp-mx25f1zi .comp-mx283sox{width:auto;max-width:100%;min-height:24px;margin:2px 0 10px;align-self:flex-start;grid-area:auto}
+#main_MF .comp-mx25f1zi .comp-mx25f20z{margin-bottom:6px}
+#main_MF .comp-mx25f1zi .comp-mx25f2151{margin-bottom:4px}
+#main_MF .comp-mx25f1zi .comp-mx25f21b{margin-bottom:12px}
+.event-join-note{margin:0;font:400 13px/1.45 instrument-sans,Arial,sans-serif;color:var(--wst-shade-3-color,#6e6585)}
+#main_MF .comp-mx25f1zi .event-join-note{position:relative;margin:-4px 0 12px}
+.event-join-note a{color:var(--wst-accent-1-color,#5e4d8b);text-decoration:underline;text-underline-offset:2px}
+.event-details .event-join-note{margin:-8px 0 14px}
+.event-card-actions{position:relative;display:flex;flex-wrap:wrap;gap:10px;width:100%;margin-top:auto;padding-top:2px;pointer-events:auto}
+#main_MF .comp-mx25f1zi .event-card-btn{box-sizing:border-box;flex:1 1 auto;display:inline-flex;align-items:center;justify-content:center;
+  width:auto;min-width:0;min-height:44px;height:auto;margin:0;padding:10px 18px;border:1px solid var(--wst-accent-1-color,#5e4d8b);
+  border-radius:50px;background:var(--wst-accent-1-color,#5e4d8b);color:var(--wst-base-1-color,#f8f7fa);
+  font:600 15px/1.25 instrument-sans,Arial,sans-serif;text-align:center;text-decoration:none;white-space:nowrap;cursor:pointer;grid-area:auto}
+#main_MF .comp-mx25f1zi .event-card-btn:hover{background:#514277;border-color:#514277}
+#main_MF .comp-mx25f1zi .event-card-btn .label{color:inherit;font:inherit;line-height:inherit;text-decoration:none;white-space:nowrap}
+#main_MF .comp-mx25f1zi .event-card-calendar-secondary{background:var(--wst-base-1-color,#f8f7fa);color:var(--wst-accent-1-color,#5e4d8b)}
+#main_MF .comp-mx25f1zi .event-card-calendar-secondary:hover{background:#e4dfef;border-color:var(--wst-accent-1-color,#5e4d8b)}
 .comp-mx25f2021{min-width:0!important;overflow:hidden!important}
 #main_MF .comp-mx25f2021{text-transform:none;color:var(--wst-base-2-color,#2d2d3d)}
 .comp-mx25f2021 p{display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:2;max-width:100%!important;white-space:normal!important;overflow:hidden!important}
@@ -238,7 +279,7 @@ main.managed-content:has(>.managed-intro>[data-site-slot=faq-page]){background:v
 [data-site-slot=faq-page] .faq-root .faq-answer{padding:0 clamp(14px,3vw,24px) 20px;font-size:16px;line-height:1.7}
 [data-site-slot=faq-page] .faq-search{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;margin:0 auto 12px;max-width:260px}
 .faq-search input{grid-area:1/1;box-sizing:border-box;width:100%;min-width:0;min-height:40px;padding:7px 10px;border:1px solid var(--wst-shade-2-color,#c4c0d5);border-radius:6px;background:transparent;color:inherit;font:inherit;font-size:14px}
-.faq-search input:focus-visible{outline:3px solid #9b8bc6;outline-offset:2px}
+.faq-search input:is(:focus,:focus-visible){border-color:var(--wst-accent-1-color,#5e4d8b);outline:2px solid var(--wst-accent-1-color,#5e4d8b);outline-offset:-1px}
 .faq-search input::-webkit-search-cancel-button{display:none}
 .faq-search:has(.faq-search-clear:not([hidden])) input{padding-inline-end:42px}
 .faq-search-clear{grid-area:1/1;align-self:center;justify-self:end;display:grid;place-items:center;width:40px;height:40px;padding:0;border:0;border-radius:6px;background:transparent;color:inherit;cursor:pointer}
@@ -490,8 +531,8 @@ main.managed-content:has(>.managed-intro>[data-site-slot=faq-page]){background:v
 .signup-countryTrigger:focus {
   --field-focus-color: var(--field-error-color, var(--wst-accent-1-color, #5e4d8b));
   border-color: var(--field-focus-color);
-  box-shadow: inset 0 0 0 1px var(--field-focus-color);
-  outline: none;
+  outline: 2px solid var(--field-focus-color);
+  outline-offset: -1px;
 }
 
 @media (forced-colors: active) {
@@ -499,7 +540,7 @@ main.managed-content:has(>.managed-intro>[data-site-slot=faq-page]){background:v
   .signup-card textarea:focus,
   .signup-countryTrigger:focus {
     outline: 2px solid Highlight;
-    outline-offset: 2px;
+    outline-offset: -1px;
   }
 }
 

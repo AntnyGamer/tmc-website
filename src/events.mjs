@@ -3,11 +3,32 @@ export function pageEvents(rows, now = Date.now()) {
   for (const event of rows) {
     const started=Date.parse(event.start)<=now;
     const visible=started&&(event.registration||event.registrationRequired)?{...event,registration:false,registrationRequired:false}:event;
-    (Date.parse(event.end)>=now?upcoming:past).push(visible);
+    (Date.parse(event.end||event.start)>=now?upcoming:past).push(visible);
   }
   upcoming.sort((a,b)=>Date.parse(a.start)-Date.parse(b.start)||a.id.localeCompare(b.id));
   past.sort((a,b)=>Date.parse(b.start)-Date.parse(a.start)||a.id.localeCompare(b.id));
   return { upcoming, past };
+}
+
+function ordinalDay(day) {
+  const n = Number(day);
+  if (!Number.isInteger(n)) return day;
+  const mod100 = n % 100;
+  if (mod100 >= 11 && mod100 <= 13) return n + 'th';
+  return n + ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th');
+}
+
+export function formatEventDate(formatter, date) {
+  return formatter.formatToParts(date).map(part => part.type === 'day' ? ordinalDay(part.value) : part.value).join('');
+}
+
+export const isVirtualEvent = event => event?.mode === 'remote' || event?.mode === 'hybrid';
+
+export function eventLocationLabel(event) {
+  const location = (event?.location || '').trim();
+  if (event?.mode === 'remote') return location ? 'Online · ' + location : 'Online';
+  if (event?.mode === 'hybrid') return location ? location + ' & Online' : 'In-person & Online';
+  return location;
 }
 
 export function eventDateRange(event, style = {dateStyle:'full',timeStyle:'short'}) {
@@ -15,7 +36,10 @@ export function eventDateRange(event, style = {dateStyle:'full',timeStyle:'short
   try { format = new Intl.DateTimeFormat('en-US',{...style,timeZone:event.timeZone||'America/New_York'}); }
   catch { format = new Intl.DateTimeFormat('en-US',{...style,timeZone:'America/New_York'}); }
   const start = new Date(event.start), end = new Date(event.end);
-  return end > start ? format.formatRange(start,end) : format.format(start);
+  if (end > start) {
+    return format.formatRangeToParts(start, end).map(part => part.type === 'day' ? ordinalDay(part.value) : part.value).join('');
+  }
+  return formatEventDate(format, start);
 }
 
 export const eventPhoto=value=>/^https:\/\/portal\.themoralcoalition\.org\/tmc-event(?:-recap)?-photo\/\d+(?:\?v=\d+)?$/.test(value??'')?value:null;
@@ -39,6 +63,7 @@ export function publicEvents(fetcher = fetch) {
           const url=typeof value==='string'&&value&&URL.parse(value,portal);
           return url&&url.origin===portal&&!url.username&&!url.password?url.href:null;
         };
+        const mode=value=>['in_person','remote','hybrid'].includes(value)?value:'';
         const ids=new Set();
         current = items.filter(item => item && typeof item==='object' &&
           (typeof item.id==='string'||Number.isSafeInteger(item.id)) && /^[1-9]\d{0,17}$/.test(item.id) &&
@@ -46,7 +71,7 @@ export function publicEvents(fetcher = fetch) {
           !ids.has(String(item.id)) && ids.add(String(item.id)))
           .map(item => ({
             id: String(item.id), title: item.title, start: item.starts_at, end: item.ends_at || item.starts_at, timeZone:string(item.time_zone),
-            description: string(item.description), location: string(item.location), photo: photo(item.photo_url),
+            description: string(item.description), location: string(item.location), mode: mode(item.mode), photo: photo(item.photo_url),
             recap: string(item.recap_description), recapPhoto: photo(item.recap_photo_url),
             registration:item.registration_open===true,registrationRequired:item.registration_required===true
           }));

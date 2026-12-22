@@ -559,6 +559,15 @@ document.querySelector('.tmc-mobile-drawer')?.addEventListener('close', () => {
   document.querySelector('.tmc-menu-toggle')?.focus();
 });
 
+function updateEventImageFit(img){
+  if(!img.naturalWidth||!img.naturalHeight)return;
+  img.dataset.eventFit=img.naturalWidth/img.naturalHeight>1.15?'cover':'contain';
+}
+for(const img of document.querySelectorAll('.comp-mx25f1zj img,li[data-live-recaps] .comp-mx25f23z1 img')){
+  if(img.complete)updateEventImageFit(img);
+  else img.addEventListener('load',()=>updateEventImageFit(img),{once:true});
+}
+
 function eventFromHash() {
   if (!location.hash.startsWith('#tmc-event-details-')) return;
   const dialog = document.getElementById(location.hash.slice(1));
