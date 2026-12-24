@@ -2,8 +2,9 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { load } from 'cheerio';
 import { address, escape as e, homeHero, json, picture, pictureAttributes, siteIcon } from './html.mjs';
-import { defaultFaq, eventCards, renderSlot, widgetCopyDefaults } from './widgets.mjs';
+import { correctCashAppTag, defaultFaq, eventCards, renderSlot, widgetCopyDefaults } from './widgets.mjs';
 import { structuredData } from './seo.mjs';
+import { pastEventDate } from './events.mjs';
 import { applySiteSettings } from './site-settings.mjs';
 import { analyticsPath } from './analytics.mjs';
 import { emptyDocument } from './document.mjs';
@@ -24,7 +25,9 @@ export function faqQuestions($) {
   })).get();
 }
 export function sharedSettings(settings, home) {
-  if(settings?.faq)return settings;
+  if(settings?.faq)return {...settings,faq:settings.faq.map(group=>({...group,
+    questions:group.questions.map(item=>({...item,answer:correctCashAppTag(item.answer)}))
+  }))};
   return {...settings,faq:defaultFaq(seed.cms.TmcFaqQuestions,home?.canvasCopy)};
 }
 export const media = JSON.parse(read('media.json'));
@@ -352,9 +355,22 @@ export function buildPage(page, options = {}) {
     for(const slot of root.find('[data-site-slot]'))namespaceAnchors($,$(slot),root.attr('data-import-instance'),true);
   });
   if (page.path === '/events' && options.past?.length) {
-    const existing = new Set($('#comp-mukkyv651 h3').map((_,node) => $(node).text().trim().toLowerCase()).get());
-    const past = options.past.filter(item => item.recap?.trim() && !existing.has(item.title.trim().toLowerCase()));
-    $('#comp-mx25f23y ul').first().prepend(eventCards(past, true, {...widgetCopyDefaults.events,...options.siteSettings?.widgetCopy?.events}));
+    const list = $('#comp-mx25f23y ul').first();
+    const historic = list.find('h3').toArray();
+    const past = options.past.filter(item => {
+      // Match only the same dated historic event; recurring titles are distinct events.
+      const date = pastEventDate(item);
+      const title = item.title.trim().toLowerCase();
+      const match = historic.find(node => {
+        const heading = $(node);
+        return !heading.find('a').length && heading.text().trim().toLowerCase() === title &&
+          heading.closest('li').find('.comp-mx25f24g p').first().text().trim() === date;
+      });
+      if (!match) return true;
+      $(match).wrapInner($('<a>').attr('href','/events/'+item.id));
+      return false;
+    });
+    list.prepend(eventCards(past, true, {...widgetCopyDefaults.events,...options.siteSettings?.widgetCopy?.events}));
   }
   updateNavigation($,options.catalogue,options.siteSettings,page.path);
   $('.tmc-mobile-menu').each((_, element) => {
@@ -535,12 +551,20 @@ export function buildPage(page, options = {}) {
     (enhanced?'<script src="'+versioned('/blocks.js',canvasBase)+'" defer></script>':'');
   const style=styles||customDesign||imports.css?'<style>'+imports.css+'\n'+styles+'\n'+customDesign+'</style>':'';
   const blockStyles=enhanced||globalLayout?'<link rel="stylesheet" href="'+versioned('/blocks.css',canvasBase)+'">':'';
+  // Cloudflare's email obfuscation turns mailto links into /cdn-cgi/l/email-protection
+  // URLs that return 404 to crawlers and visitors without JavaScript. Keep the
+  // organization's intentionally public contact mailbox functional at the edge.
+  if(!options.canvas)$('a[href^="mailto:"]').each((_,element)=>{
+    const link=$(element);
+    if(!/^mailto:themoralcoalition@gmail\.com(?:\?|$)/i.test(link.attr('href')))return;
+    link.before('<!--email_off-->').after('<!--/email_off-->');
+  });
   const frameFix = '<div id="SITE_CONTAINER">'  + $('#main_MF').prop('outerHTML') + '</div>';
   const head = Object.entries(metadata).map(([name, value]) =>
     '<meta ' + (/^(og|article):/.test(name) ? 'property' : 'name') + '="' + e(name) + '" content="' + e(value) + '">').join('');
   return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
     preload + '<title>' + e(title) + '</title><link rel="canonical" href="' + e(page.canonical) + '">' + (questions.length && !options.noindex && page.indexable && document.seo.indexable!==false ? '<link rel="alternate" type="text/plain" href="'+e(new URL('/faq.txt',page.canonical).href)+'" title="Frequently asked questions (plain text)">' : '') + head + (options.canvas?'':'<link rel="icon" type="image/png" href="'+siteIcon+'"><link rel="alternate" type="application/rss+xml" title="The Moral Coalition" href="/rss.xml">') +
-    '<link rel="stylesheet" href="' + versioned('/layout/'+(layoutKeys.get(page.key??'home')??page.key??'home')+'.css',canvasBase) + '"><link rel="stylesheet" href="' + versioned('/site.css',canvasBase) + '">' + '<link rel="stylesheet" href="'+versioned(canvasBase?'/layout/footer.css':'/footer.css',canvasBase)+'">' + blockStyles + style +
+    '<link rel="stylesheet" href="' + versioned('/layout/'+(layoutKeys.get(page.key??'home')??page.key??'home')+'.css',canvasBase) + '"><link rel="stylesheet" href="' + versioned('/site.css',canvasBase) + '"><link rel="stylesheet" href="'+versioned(canvasBase?'/layout/footer.css':'/footer.css',canvasBase)+'">' + blockStyles + style +
     (options.canvas || !schema.length ? '' : schema.map(block => '<script type="application/ld+json">' + json(block) + '</script>').join('')) +
     '</head><body class="responsive"' + (options.canvas ? ' data-canvas="true" data-design-version="'+(options.designVersion??0)+'"' : '') + '><a class="site-skip" href="#' + e($('main').first().attr('id')) + '">Skip to content</a>' +
     prompt + frameFix + script + (analytics?'<script src="'+versioned('/analytics.js')+'" data-ga-path="'+e(analyticsPath(page))+'" data-campaigns="'+

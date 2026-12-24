@@ -129,8 +129,9 @@ export function linkChecker({store,published,render,knownAsset,getEvents,externa
     const snapshot=published();
     const events=await getEvents();
     if(stopped)return;
-    const eventIds=getEvents.ready?new Set(events.map(item=>item.id)):null;
-    const {links,anchors}=collect(snapshot,render,pageEvents(events));
+    const visibleEvents=pageEvents(events);
+    const eventIds=getEvents.ready?new Set([...visibleEvents.upcoming,...visibleEvents.past].map(item=>item.id)):null;
+    const {links,anchors}=collect(snapshot,render,visibleEvents);
     const results=[],outgoing=[];
     for(const [href,sources] of links){
       const url=new URL(href);

@@ -4,7 +4,7 @@ import { after, before, test } from 'node:test';
 import { load } from 'cheerio';
 import { createWebsite } from '../server.mjs';
 import { emptyDocument } from '../src/document.mjs';
-import { seed } from '../src/render.mjs';
+import { seed,sharedSettings } from '../src/render.mjs';
 
 let server, host, store;
 const eventFeed = async () => Response.json({ items: [] });
@@ -30,12 +30,21 @@ test('Public URLs have local HTML and canonical metadata', async () => {
   const expected=Object.values(seed.pages).filter(page=>page.indexable&&page.path!=='/error404').map(page=>'https://www.themoralcoalition.org'+page.path);
   assert.deepEqual(urls.toSorted(),expected.toSorted());
   const posts=new Map(seed.posts.map(post=>['/blog/post/'+post.slug,post]));
+  const rendered=new Map();
   for (const path of Object.keys(seed.pages)) {
     if (path==='/error404') continue;
     const response = await get(path);
     assert.equal(response.status,200,path);
     assert.equal(response.headers.get('x-robots-tag'),'noindex, nofollow');
     const $ = load(await response.text());
+    rendered.set(path,$);
+    $('a[href^="mailto:themoralcoalition@gmail.com"]').each((_,node)=>{
+      assert.equal(node.prev?.type,'comment',path);
+      assert.equal(node.prev?.data,'email_off',path);
+      assert.equal(node.next?.type,'comment',path);
+      assert.equal(node.next?.data,'/email_off',path);
+    });
+    assert.ok($('footer a[href="mailto:themoralcoalition@gmail.com"]').length,path);
     assert.ok($('title').text().trim(),path);
     const canonical='https://www.themoralcoalition.org'+path;
     assert.equal($('link[rel="canonical"]').length,1,path);
@@ -50,8 +59,53 @@ test('Public URLs have local HTML and canonical metadata', async () => {
     assert.ok(!$('[src*=".wixstatic.com"],[src*=".parastorage.com"],[src*=".wix.com"]').length,path);
   }
   assert.equal(posts.size,0);
+  const reachable=new Set(['/']);
+  const pending=['/'];
+  while(pending.length){
+    const path=pending.pop(),$=rendered.get(path);
+    for(const link of $('a[href]').toArray()){
+      const url=new URL($(link).attr('href'),'https://www.themoralcoalition.org'+path);
+      if(!['www.themoralcoalition.org','themoralcoalition.org'].includes(url.hostname))continue;
+      const destination=new Map(seed.redirects).get(url.pathname)??url.pathname;
+      if(!rendered.has(destination)||reachable.has(destination))continue;
+      reachable.add(destination);
+      pending.push(destination);
+    }
+  }
+  for(const url of urls)assert.ok(reachable.has(new URL(url).pathname),'Orphaned sitemap page: '+url);
+  for(const [path,$] of rendered){
+    $('a[href]').each((_,node)=>{
+      const href=$(node).attr('href');
+      assert.ok(href&&href!=='#',path+' contains a placeholder link');
+      const url=new URL(href,'https://www.themoralcoalition.org'+path);
+      if(!['www.themoralcoalition.org','themoralcoalition.org'].includes(url.hostname))return;
+      if(/^\/(?:media|uploads|crops|posters|fonts)\//.test(url.pathname))return;
+      const destination=rendered.get(url.pathname)??rendered.get(new Map(seed.redirects).get(url.pathname));
+      assert.ok(destination,path+' links to missing page '+href);
+      if(url.hash){
+        const id=decodeURIComponent(url.hash.slice(1));
+        assert.ok(destination('[id],a[name]').toArray().some(element=>element.attribs.id===id||element.attribs.name===id),
+          path+' links to missing anchor '+href);
+      }
+    });
+  }
+  const faq=rendered.get('/faq');
+  assert.match(faq('main').text(),/\$TheMoralCoalition/);
+  assert.ok(faq('main a[href="https://cash.app/$TheMoralCoalition"]').length);
+  assert.doesNotMatch(faq('main').text(),/\$MoralCoalition\b/);
+  assert.equal(faq('a[href="https://cash.app/$MoralCoalition"]').length,0);
+  assert.ok(faq('main a[href*="gofundme.com"]').length);
   assert.equal((await get('/missing-route')).status,404);
   assert.equal((await get('/error404')).status,404);
+});
+
+test('existing saved FAQ content receives the corrected public Cash App contact',()=>{
+  const settings={faq:[{id:'donations',label:'Donations',questions:[
+    {title:'How do I donate?',answer:'Use Cash App ($MoralCoalition) or X (@MoralCoalition).'}
+  ]}]};
+  const corrected=sharedSettings(settings,null);
+  assert.equal(corrected.faq[0].questions[0].answer,'Use Cash App ($TheMoralCoalition) or X (@MoralCoalition).');
+  assert.match(settings.faq[0].questions[0].answer,/\$MoralCoalition/);
 });
 
 test('redirects retain their public URLs',async()=>{
@@ -135,11 +189,17 @@ test('synthetic forms reject invalid values and never use a live delivery servic
   assert.ok(limited,'Malformed submissions must not bypass the rate limit.');
 });
 
-test('public events display both portal recaps and historic events with their original timezone', async () => {
+test('public event pages exist only for ongoing, upcoming or recapped events', async () => {
   const year=new Date().getUTCFullYear();
   const fixtures = [
-    {id:'200',title:'A verified public recap',starts_at:(year-1)+'-10-31T22:00:00Z',ends_at:(year-1)+'-10-31T23:00:00Z',time_zone:'America/New_York',recap_description:'The public recap.'},
-    {id:'201',title:'A verified future public event',starts_at:(year+1)+'-11-08T23:00:00Z',ends_at:null,time_zone:'America/New_York'}
+    {id:'200',title:'A verified public recap',starts_at:(year-1)+'-10-31T22:00:00Z',ends_at:(year-1)+'-10-31T23:00:00Z',time_zone:'America/New_York',recap_description:'The public recap.',photo_url:'/tmc-event-photo/200'},
+    {id:'201',title:'A verified future public event',starts_at:(year+1)+'-11-08T23:00:00Z',ends_at:null,time_zone:'America/New_York'},
+    {id:'202',title:'A public event without a recap',starts_at:(year-1)+'-11-02T22:00:00Z',time_zone:'America/New_York',recap_description:'  ',description:'Original event information.',photo_url:'/tmc-event-photo/202'},
+    {id:'203',title:'First Official Meeting',starts_at:'2025-06-29T22:00:00Z',time_zone:'America/New_York',recap_description:'An earlier meeting.'},
+    {id:'204',title:'First Official Meeting',starts_at:'2026-06-29T22:00:00Z',time_zone:'America/New_York',recap_description:'The historic meeting.'},
+    {id:'205',title:'A completed event with empty formatting',starts_at:(year-1)+'-11-03T22:00:00Z',recap_description:'** __'},
+    {id:'206',title:'A completed event without a recap field',starts_at:(year-1)+'-11-04T22:00:00Z'},
+    {id:'207',title:'An event in progress',starts_at:new Date(Date.now()-3600_000).toISOString(),ends_at:new Date(Date.now()+3600_000).toISOString(),registration_open:true}
   ];
   const testServer=createWebsite({fetcher:async()=>Response.json({items:fixtures})});
   const listener=testServer.app.listen(0,'127.0.0.1');
@@ -150,11 +210,47 @@ test('public events display both portal recaps and historic events with their or
     assert.match($('main').text(),/A verified public recap/);
     assert.match($('main').text(),/The public recap\./);
     assert.match($('main').text(),/A verified future public event/);
+    assert.equal($('h3 a[href="/events/200"]').closest('li').find('img').attr('src'),'https://portal.themoralcoalition.org/tmc-event-photo/200');
+    const origin=new URL(path).origin;
+    const sitemap=load(await (await fetch(origin+'/sitemap.xml')).text(),{xmlMode:true});
+    const urls=sitemap('url > loc').map((_,node)=>sitemap(node).text()).get();
+    const discovery=await (await fetch(origin+'/llms.txt')).text();
+    const excluded=new Set(['202','205','206']);
+    for(const event of fixtures){
+      const destination='/events/'+event.id;
+      const canonical='https://www.themoralcoalition.org'+destination;
+      const response=await fetch(origin+destination,{redirect:'manual'});
+      if(excluded.has(event.id)){
+        assert.ok(!urls.includes(canonical),destination+' must be absent from sitemap');
+        assert.ok(!discovery.includes(canonical),destination+' must be absent from discovery');
+        assert.equal($('a[href="'+destination+'"]').length,0,destination+' must not be listed');
+        assert.ok(!$('main').text().includes(event.title));
+        assert.equal(response.status,404,destination+' must not have a public page');
+        assert.match(response.headers.get('x-robots-tag'),/noindex/);
+        assert.ok(!(await response.text()).includes(event.title));
+        assert.equal((await fetch(origin+destination+'/',{redirect:'manual'})).status,404);
+        continue;
+      }
+      assert.ok(urls.includes(canonical),destination+' missing from sitemap');
+      assert.ok(discovery.includes(canonical),destination+' missing from discovery');
+      assert.equal($('h3 a[href="'+destination+'"]').length,1,destination+' must have exactly one linked card');
+      assert.equal(response.status,200,destination);
+      const detail=load(await response.text());
+      assert.equal(detail('main h1').text(),event.title);
+      assert.ok(detail('main a[href="/events"]').length,destination+' missing a link back to events');
+      if(event.id==='200'){
+        assert.equal(detail('.event-page-description').text(),'The public recap.');
+        assert.equal(detail('.event-page-content h2').text(),'Event recap');
+        assert.equal(detail('.discovery-event-image').attr('src'),'https://portal.themoralcoalition.org/tmc-event-photo/200');
+      }
+    }
+    assert.equal($('#comp-mx25f23y h3').filter((_,node)=>$(node).text()==='First Official Meeting').length,2,'Only the exact date-and-title historic duplicate should be merged');
     const eventTime=$('main').text();
     assert.match(eventTime,/\b(?:6(?::00)?\s*p\.?m\.?|18:00)(?!\d)/i);
     const canvas=load(await (await fetch(path.replace('/events','/_manage/canvas?path=%2Fevents&base=true'))).text());
     assert.match(canvas('main').text(),/A verified public recap/);
     assert.match(canvas('main').text(),/A verified future public event/);
+    assert.doesNotMatch(canvas('main').text(),/A public event without a recap|A completed event with empty formatting|A completed event without a recap field/);
   } finally {
     await new Promise(resolve=>listener.close(resolve));
     testServer.store.close();

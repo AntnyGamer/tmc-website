@@ -1,7 +1,7 @@
 import {escape as e,siteIcon} from './html.mjs';
 import {socialHost,socialLinks} from './socials.mjs';
 import {livePage} from './pages.mjs';
-import {eventDateRange,eventLocationLabel,eventPhoto,isVirtualEvent} from './events.mjs';
+import {eventDateRange,eventHasPublicPage,eventLocationLabel,eventPresentation,isVirtualEvent} from './events.mjs';
 import {eventStructuredData} from './seo.mjs';
 
 const origin='https://www.themoralcoalition.org';
@@ -50,13 +50,12 @@ export function publicMetadata(page,doc={}){
     titleOverride:Boolean(seo.title),descriptionOverride:seo.description!==undefined};
 }
 
-export function eventDiscovery(event){
+function eventDiscovery(event){
   const canonical=origin+'/events/'+event.id;
-  const description=(event.recap||event.description||'').replace(/\*\*|__/g,'').trim();
-  const candidate=eventPhoto(event.recap?event.recapPhoto:null)||eventPhoto(event.photo);
+  const {description,photo:candidate,hasRecap}=eventPresentation(event);
   const image=candidate||defaultImage;
   const schema=eventStructuredData(event,{description,image:candidate});
-  return {canonical,description,image,hasPhoto:Boolean(candidate),schema};
+  return {canonical,description,image,hasPhoto:Boolean(candidate),hasRecap,schema};
 }
 
 export function discoveryText(pages,events){
@@ -82,7 +81,7 @@ export function faqText(page,questions){
 }
 
 export function eventDetail(event,settings){
-  const title=event.title,{canonical,description,image,hasPhoto,schema}=eventDiscovery(event);
+  const title=event.title,{canonical,description,image,hasPhoto,hasRecap,schema}=eventDiscovery(event);
   const date=eventDateRange(event);
   const location=eventLocationLabel(event);
   const isVirtual=isVirtualEvent(event);
@@ -103,7 +102,7 @@ export function eventDetail(event,settings){
     (location?'<div><span class="event-meta-label">Location</span><span>'+e(location)+'</span></div>':'')+'</div>'+
     requirement+joinNote+actions+'</div><div class="event-page-content">'+
     (hasPhoto?'<div class="event-page-media"><img class="discovery-event-image" src="'+e(image)+'" alt="'+e(title)+'"></div>':'')+
-    '<h2>'+(event.recap?'Event recap':'Event details')+'</h2><p class="event-page-description">'+e(description)+'</p>'+
+    '<h2>'+(hasRecap?'Event recap':'Event details')+'</h2><p class="event-page-description">'+e(description)+'</p>'+
     '</div></div><div class="event-page-share"><h2>Share this event</h2>'+sharing(canonical,title,settings)+'</div></div></section>';
   return {title,canonical,image,description:description.replace(/\s+/g,' ').slice(0,250),schema,content};
 }
@@ -115,7 +114,7 @@ export function registerPublicDiscovery(app,{published,getEvents,renderEvent}){
     const events=await getEvents();
     if(!getEvents.ready)return res.set('Retry-After','60').sendStatus(503);
     const event=events.find(item=>item.id===req.params.id);
-    if(!event)return next();
+    if(!event||!eventHasPublicPage(event))return next();
     const snapshot=published();
     const detail=eventDetail(event,snapshot.documents['@site-settings']);
     const path=new URL(detail.canonical).pathname;
