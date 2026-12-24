@@ -38,7 +38,7 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
   };
   const observers = new Map();
   for (const node of document.querySelectorAll('[data-wix-motion]')) {
-    const [type,trigger,duration,delay,threshold]=node.dataset.wixMotion.split(',');
+    const [type,trigger,,,threshold]=node.dataset.wixMotion.split(',');
     if (type === 'BgReveal' && trigger === 'viewProgress') {
       node.classList.add('wix-bg-reveal');
       continue;

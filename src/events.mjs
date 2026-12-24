@@ -18,7 +18,7 @@ function ordinalDay(day) {
   return n + ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th');
 }
 
-export function formatEventDate(formatter, date) {
+function formatEventDate(formatter, date) {
   return formatter.formatToParts(date).map(part => part.type === 'day' ? ordinalDay(part.value) : part.value).join('');
 }
 
@@ -31,10 +31,17 @@ export function eventLocationLabel(event) {
   return location;
 }
 
+function eventDateFormatter(event, style) {
+  try { return new Intl.DateTimeFormat('en-US',{...style,timeZone:event.timeZone||'America/New_York'}); }
+  catch { return new Intl.DateTimeFormat('en-US',{...style,timeZone:'America/New_York'}); }
+}
+
+export function pastEventDate(event) {
+  return formatEventDate(eventDateFormatter(event,{month:'long',day:'numeric',year:'numeric'}),new Date(event.start));
+}
+
 export function eventDateRange(event, style = {dateStyle:'full',timeStyle:'short'}) {
-  let format;
-  try { format = new Intl.DateTimeFormat('en-US',{...style,timeZone:event.timeZone||'America/New_York'}); }
-  catch { format = new Intl.DateTimeFormat('en-US',{...style,timeZone:'America/New_York'}); }
+  const format = eventDateFormatter(event,style);
   const start = new Date(event.start), end = new Date(event.end);
   if (end > start) {
     return format.formatRangeToParts(start, end).map(part => part.type === 'day' ? ordinalDay(part.value) : part.value).join('');
@@ -43,6 +50,16 @@ export function eventDateRange(event, style = {dateStyle:'full',timeStyle:'short
 }
 
 export const eventPhoto=value=>/^https:\/\/portal\.themoralcoalition\.org\/tmc-event(?:-recap)?-photo\/\d+(?:\?v=\d+)?$/.test(value??'')?value:null;
+
+export function eventPresentation(event, includeRecap = true) {
+  const plain = value => (value || '').replace(/\*\*|__/g,'').trim();
+  const recap = includeRecap ? plain(event.recap) : '';
+  return {
+    hasRecap:Boolean(recap),
+    description:recap || plain(event.description),
+    photo:(includeRecap && eventPhoto(event.recapPhoto)) || eventPhoto(event.photo)
+  };
+}
 
 const portal = 'https://portal.themoralcoalition.org';
 export function publicEvents(fetcher = fetch) {

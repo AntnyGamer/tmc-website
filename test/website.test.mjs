@@ -59,6 +59,20 @@ test('Public URLs have local HTML and canonical metadata', async () => {
     assert.ok(!$('[src*=".wixstatic.com"],[src*=".parastorage.com"],[src*=".wix.com"]').length,path);
   }
   assert.equal(posts.size,0);
+  const reachable=new Set(['/']);
+  const pending=['/'];
+  while(pending.length){
+    const path=pending.pop(),$=rendered.get(path);
+    for(const link of $('a[href]').toArray()){
+      const url=new URL($(link).attr('href'),'https://www.themoralcoalition.org'+path);
+      if(!['www.themoralcoalition.org','themoralcoalition.org'].includes(url.hostname))continue;
+      const destination=new Map(seed.redirects).get(url.pathname)??url.pathname;
+      if(!rendered.has(destination)||reachable.has(destination))continue;
+      reachable.add(destination);
+      pending.push(destination);
+    }
+  }
+  for(const url of urls)assert.ok(reachable.has(new URL(url).pathname),'Orphaned sitemap page: '+url);
   for(const [path,$] of rendered){
     $('a[href]').each((_,node)=>{
       const href=$(node).attr('href');
@@ -179,7 +193,10 @@ test('public events display both portal recaps and historic events with their or
   const year=new Date().getUTCFullYear();
   const fixtures = [
     {id:'200',title:'A verified public recap',starts_at:(year-1)+'-10-31T22:00:00Z',ends_at:(year-1)+'-10-31T23:00:00Z',time_zone:'America/New_York',recap_description:'The public recap.'},
-    {id:'201',title:'A verified future public event',starts_at:(year+1)+'-11-08T23:00:00Z',ends_at:null,time_zone:'America/New_York'}
+    {id:'201',title:'A verified future public event',starts_at:(year+1)+'-11-08T23:00:00Z',ends_at:null,time_zone:'America/New_York'},
+    {id:'202',title:'A public event without a recap',starts_at:(year-1)+'-11-02T22:00:00Z',time_zone:'America/New_York',recap_description:'  ',description:'Original event information.',photo_url:'/tmc-event-photo/202'},
+    {id:'203',title:'First Official Meeting',starts_at:'2025-06-29T22:00:00Z',time_zone:'America/New_York'},
+    {id:'204',title:'First Official Meeting',starts_at:'2026-06-29T22:00:00Z',time_zone:'America/New_York'}
   ];
   const testServer=createWebsite({fetcher:async()=>Response.json({items:fixtures})});
   const listener=testServer.app.listen(0,'127.0.0.1');
@@ -190,6 +207,27 @@ test('public events display both portal recaps and historic events with their or
     assert.match($('main').text(),/A verified public recap/);
     assert.match($('main').text(),/The public recap\./);
     assert.match($('main').text(),/A verified future public event/);
+    assert.match($('main').text(),/Original event information\./);
+    assert.equal($('h3 a[href="/events/202"]').closest('li').find('img').attr('src'),'https://portal.themoralcoalition.org/tmc-event-photo/202');
+    const origin=new URL(path).origin;
+    const sitemap=load(await (await fetch(origin+'/sitemap.xml')).text(),{xmlMode:true});
+    const urls=sitemap('url > loc').map((_,node)=>sitemap(node).text()).get();
+    for(const event of fixtures){
+      const destination='/events/'+event.id;
+      assert.ok(urls.includes('https://www.themoralcoalition.org'+destination),destination+' missing from sitemap');
+      assert.equal($('h3 a[href="'+destination+'"]').length,1,destination+' must have exactly one linked card');
+      const response=await fetch(origin+destination);
+      assert.equal(response.status,200,destination);
+      const detail=load(await response.text());
+      assert.equal(detail('main h1').text(),event.title);
+      assert.ok(detail('main a[href="/events"]').length,destination+' missing a link back to events');
+      if(event.id==='202'){
+        assert.equal(detail('.event-page-description').text(),'Original event information.');
+        assert.equal(detail('.event-page-content h2').text(),'Event details');
+        assert.equal(detail('.discovery-event-image').attr('src'),'https://portal.themoralcoalition.org/tmc-event-photo/202');
+      }
+    }
+    assert.equal($('#comp-mx25f23y h3').filter((_,node)=>$(node).text()==='First Official Meeting').length,2,'Only the exact date-and-title historic duplicate should be merged');
     const eventTime=$('main').text();
     assert.match(eventTime,/\b(?:6(?::00)?\s*p\.?m\.?|18:00)(?!\d)/i);
     const canvas=load(await (await fetch(path.replace('/events','/_manage/canvas?path=%2Fevents&base=true'))).text());

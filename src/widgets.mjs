@@ -3,17 +3,12 @@ import { createHash } from 'node:crypto';
 import { load } from 'cheerio';
 import { address, escape as e, picture } from './html.mjs';
 import { applicationTermsVersion } from './forms.mjs';
-import {eventDateRange,eventLocationLabel,eventPhoto,formatEventDate,isVirtualEvent} from './events.mjs';
+import {eventDateRange,eventLocationLabel,eventPresentation,pastEventDate,isVirtualEvent} from './events.mjs';
 import {canvasCopyKey, youtubeId, faqDefaults, footerDefaults, homepageQuestions, stepButton, teamMarkup, teamPortraitSizes} from '../editor/components.js';
 
 const partial = name => readFileSync(new URL('../content/partials/' + name + '.html', import.meta.url), 'utf8');
 const upcomingLayout = partial('events-upcoming');
 const eventTemplates = { upcoming: partial('event-upcoming-card'), past: partial('event-past-card') };
-
-function dateFormatter(style, timeZone) {
-  try { return new Intl.DateTimeFormat('en-US',{...style,timeZone:timeZone||'America/New_York'}); }
-  catch { return new Intl.DateTimeFormat('en-US',{...style,timeZone:'America/New_York'}); }
-}
 
 function group(rows, property) {
   return [...Map.groupBy(rows, item => item[property]).values()];
@@ -200,11 +195,9 @@ function application(mode, portal) {
 export function eventCards(rows, past = false, copy = widgetCopyDefaults.events) {
   return rows.map((item, index) => {
     const start = new Date(item.start);
-    const date = past ? formatEventDate(dateFormatter({month:'long',day:'numeric',year:'numeric'},item.timeZone), start) :
-      eventDateRange(item,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
-    const description = (past ? item.recap : item.description || '').replace(/\*\*|__/g, '');
-    const candidate = past ? item.recapPhoto : item.photo;
-    const photo = eventPhoto(candidate) || 'https://portal.themoralcoalition.org/tmc-event-placeholder.svg';
+    const date = past ? pastEventDate(item) : eventDateRange(item,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+    const {description,photo:candidate} = eventPresentation(item,past);
+    const photo = candidate || 'https://portal.themoralcoalition.org/tmc-event-placeholder.svg';
     const $ = load(eventTemplates[past ? 'past' : 'upcoming'].replaceAll('__0', '__' + (100 + index)), {}, false);
     $('h3').text(item.title);
     $('h3').wrapInner($('<a>').attr('href','/events/'+item.id));
