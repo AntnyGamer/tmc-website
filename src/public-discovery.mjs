@@ -1,7 +1,7 @@
 import {escape as e,siteIcon} from './html.mjs';
 import {socialHost,socialLinks} from './socials.mjs';
 import {livePage} from './pages.mjs';
-import {eventDateRange,eventLocationLabel,eventPresentation,isVirtualEvent} from './events.mjs';
+import {eventDateRange,eventHasPublicPage,eventLocationLabel,eventPresentation,isVirtualEvent} from './events.mjs';
 import {eventStructuredData} from './seo.mjs';
 
 const origin='https://www.themoralcoalition.org';
@@ -114,7 +114,7 @@ export function registerPublicDiscovery(app,{published,getEvents,renderEvent}){
     const events=await getEvents();
     if(!getEvents.ready)return res.set('Retry-After','60').sendStatus(503);
     const event=events.find(item=>item.id===req.params.id);
-    if(!event)return next();
+    if(!event||!eventHasPublicPage(event))return next();
     const snapshot=published();
     const detail=eventDetail(event,snapshot.documents['@site-settings']);
     const path=new URL(detail.canonical).pathname;

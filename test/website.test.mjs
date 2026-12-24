@@ -189,14 +189,17 @@ test('synthetic forms reject invalid values and never use a live delivery servic
   assert.ok(limited,'Malformed submissions must not bypass the rate limit.');
 });
 
-test('public events display both portal recaps and historic events with their original timezone', async () => {
+test('public event pages exist only for ongoing, upcoming or recapped events', async () => {
   const year=new Date().getUTCFullYear();
   const fixtures = [
-    {id:'200',title:'A verified public recap',starts_at:(year-1)+'-10-31T22:00:00Z',ends_at:(year-1)+'-10-31T23:00:00Z',time_zone:'America/New_York',recap_description:'The public recap.'},
+    {id:'200',title:'A verified public recap',starts_at:(year-1)+'-10-31T22:00:00Z',ends_at:(year-1)+'-10-31T23:00:00Z',time_zone:'America/New_York',recap_description:'The public recap.',photo_url:'/tmc-event-photo/200'},
     {id:'201',title:'A verified future public event',starts_at:(year+1)+'-11-08T23:00:00Z',ends_at:null,time_zone:'America/New_York'},
     {id:'202',title:'A public event without a recap',starts_at:(year-1)+'-11-02T22:00:00Z',time_zone:'America/New_York',recap_description:'  ',description:'Original event information.',photo_url:'/tmc-event-photo/202'},
-    {id:'203',title:'First Official Meeting',starts_at:'2025-06-29T22:00:00Z',time_zone:'America/New_York'},
-    {id:'204',title:'First Official Meeting',starts_at:'2026-06-29T22:00:00Z',time_zone:'America/New_York'}
+    {id:'203',title:'First Official Meeting',starts_at:'2025-06-29T22:00:00Z',time_zone:'America/New_York',recap_description:'An earlier meeting.'},
+    {id:'204',title:'First Official Meeting',starts_at:'2026-06-29T22:00:00Z',time_zone:'America/New_York',recap_description:'The historic meeting.'},
+    {id:'205',title:'A completed event with empty formatting',starts_at:(year-1)+'-11-03T22:00:00Z',recap_description:'** __'},
+    {id:'206',title:'A completed event without a recap field',starts_at:(year-1)+'-11-04T22:00:00Z'},
+    {id:'207',title:'An event in progress',starts_at:new Date(Date.now()-3600_000).toISOString(),ends_at:new Date(Date.now()+3600_000).toISOString(),registration_open:true}
   ];
   const testServer=createWebsite({fetcher:async()=>Response.json({items:fixtures})});
   const listener=testServer.app.listen(0,'127.0.0.1');
@@ -207,24 +210,38 @@ test('public events display both portal recaps and historic events with their or
     assert.match($('main').text(),/A verified public recap/);
     assert.match($('main').text(),/The public recap\./);
     assert.match($('main').text(),/A verified future public event/);
-    assert.match($('main').text(),/Original event information\./);
-    assert.equal($('h3 a[href="/events/202"]').closest('li').find('img').attr('src'),'https://portal.themoralcoalition.org/tmc-event-photo/202');
+    assert.equal($('h3 a[href="/events/200"]').closest('li').find('img').attr('src'),'https://portal.themoralcoalition.org/tmc-event-photo/200');
     const origin=new URL(path).origin;
     const sitemap=load(await (await fetch(origin+'/sitemap.xml')).text(),{xmlMode:true});
     const urls=sitemap('url > loc').map((_,node)=>sitemap(node).text()).get();
+    const discovery=await (await fetch(origin+'/llms.txt')).text();
+    const excluded=new Set(['202','205','206']);
     for(const event of fixtures){
       const destination='/events/'+event.id;
-      assert.ok(urls.includes('https://www.themoralcoalition.org'+destination),destination+' missing from sitemap');
+      const canonical='https://www.themoralcoalition.org'+destination;
+      const response=await fetch(origin+destination,{redirect:'manual'});
+      if(excluded.has(event.id)){
+        assert.ok(!urls.includes(canonical),destination+' must be absent from sitemap');
+        assert.ok(!discovery.includes(canonical),destination+' must be absent from discovery');
+        assert.equal($('a[href="'+destination+'"]').length,0,destination+' must not be listed');
+        assert.ok(!$('main').text().includes(event.title));
+        assert.equal(response.status,404,destination+' must not have a public page');
+        assert.match(response.headers.get('x-robots-tag'),/noindex/);
+        assert.ok(!(await response.text()).includes(event.title));
+        assert.equal((await fetch(origin+destination+'/',{redirect:'manual'})).status,404);
+        continue;
+      }
+      assert.ok(urls.includes(canonical),destination+' missing from sitemap');
+      assert.ok(discovery.includes(canonical),destination+' missing from discovery');
       assert.equal($('h3 a[href="'+destination+'"]').length,1,destination+' must have exactly one linked card');
-      const response=await fetch(origin+destination);
       assert.equal(response.status,200,destination);
       const detail=load(await response.text());
       assert.equal(detail('main h1').text(),event.title);
       assert.ok(detail('main a[href="/events"]').length,destination+' missing a link back to events');
-      if(event.id==='202'){
-        assert.equal(detail('.event-page-description').text(),'Original event information.');
-        assert.equal(detail('.event-page-content h2').text(),'Event details');
-        assert.equal(detail('.discovery-event-image').attr('src'),'https://portal.themoralcoalition.org/tmc-event-photo/202');
+      if(event.id==='200'){
+        assert.equal(detail('.event-page-description').text(),'The public recap.');
+        assert.equal(detail('.event-page-content h2').text(),'Event recap');
+        assert.equal(detail('.discovery-event-image').attr('src'),'https://portal.themoralcoalition.org/tmc-event-photo/200');
       }
     }
     assert.equal($('#comp-mx25f23y h3').filter((_,node)=>$(node).text()==='First Official Meeting').length,2,'Only the exact date-and-title historic duplicate should be merged');
@@ -233,6 +250,7 @@ test('public events display both portal recaps and historic events with their or
     const canvas=load(await (await fetch(path.replace('/events','/_manage/canvas?path=%2Fevents&base=true'))).text());
     assert.match(canvas('main').text(),/A verified public recap/);
     assert.match(canvas('main').text(),/A verified future public event/);
+    assert.doesNotMatch(canvas('main').text(),/A public event without a recap|A completed event with empty formatting|A completed event without a recap field/);
   } finally {
     await new Promise(resolve=>listener.close(resolve));
     testServer.store.close();

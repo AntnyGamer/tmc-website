@@ -1,6 +1,13 @@
+const eventText=value=>(value||'').replace(/\*\*|__/g,'').trim();
+
+export function eventHasPublicPage(event, now = Date.now()) {
+  return Date.parse(event.end||event.start)>=now||Boolean(eventText(event.recap));
+}
+
 export function pageEvents(rows, now = Date.now()) {
   const upcoming = [], past = [];
   for (const event of rows) {
+    if(!eventHasPublicPage(event,now))continue;
     const started=Date.parse(event.start)<=now;
     const visible=started&&(event.registration||event.registrationRequired)?{...event,registration:false,registrationRequired:false}:event;
     (Date.parse(event.end||event.start)>=now?upcoming:past).push(visible);
@@ -52,11 +59,10 @@ export function eventDateRange(event, style = {dateStyle:'full',timeStyle:'short
 export const eventPhoto=value=>/^https:\/\/portal\.themoralcoalition\.org\/tmc-event(?:-recap)?-photo\/\d+(?:\?v=\d+)?$/.test(value??'')?value:null;
 
 export function eventPresentation(event, includeRecap = true) {
-  const plain = value => (value || '').replace(/\*\*|__/g,'').trim();
-  const recap = includeRecap ? plain(event.recap) : '';
+  const recap = includeRecap ? eventText(event.recap) : '';
   return {
     hasRecap:Boolean(recap),
-    description:recap || plain(event.description),
+    description:recap || eventText(event.description),
     photo:(includeRecap && eventPhoto(event.recapPhoto)) || eventPhoto(event.photo)
   };
 }
