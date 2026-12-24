@@ -341,7 +341,7 @@ function configureFormMarkup(markup,kind,settings){
   return $.html();
 }
 
-export function renderSlot(slot, { cms, variants, mode, portal, upcoming, past, contactKey, teamMembers, teamLabels, siteSettings, canvas, interactive, catalogue, donationHref }) {
+export function renderSlot(slot, { cms, variants, mode, portal, upcoming, contactKey, teamMembers, teamLabels, siteSettings, canvas, interactive, catalogue, donationHref }) {
   const labels = group => ({...widgetCopyDefaults[group],...siteSettings?.widgetCopy?.[group]});
   const videos=siteSettings?.featuredVideos??cms.TmcFeaturedVideos;
   switch (slot) {
