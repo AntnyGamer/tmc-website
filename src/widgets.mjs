@@ -19,9 +19,16 @@ function group(rows, property) {
   return [...Map.groupBy(rows, item => item[property]).values()];
 }
 
+export const correctCashAppTag = text => text.replace(/\$MoralCoalition\b/gi, () => '$TheMoralCoalition');
+
 export function defaultFaq(rows, overrides) {
   // Before FAQs were shared, edits were stored against the original homepage text paths.
-  const value = (path, source) => overrides?.[canvasCopyKey(path + '/#text:0', source)]?.trim() || source;
+  const value = (path, source) => {
+    const key=path+'/#text:0';
+    const legacy=source.replace(/\$TheMoralCoalition\b/g, () => '$MoralCoalition');
+    return correctCashAppTag(overrides?.[canvasCopyKey(key,source)]?.trim() ||
+      (legacy!==source&&overrides?.[canvasCopyKey(key,legacy)]?.trim()) || source);
+  };
   const groups = group(rows.toSorted((a,b) => a.categoryPosition - b.categoryPosition), 'categoryId');
   return groups.map((items, i) => ({
     id: items[0].categoryId,
@@ -53,14 +60,14 @@ function faqAnswerRenderer(settings, portal, catalogue, donationHref) {
     'events page': events,
     'general contact form': events && events + '#contact',
     'gofundme page': /^https:\/\/(?:www\.)?gofundme\.com\//i.test(donation || '') ? donation : undefined,
-    '$moralcoalition': 'https://cash.app/$MoralCoalition',
+    '$themoralcoalition': 'https://cash.app/$TheMoralCoalition',
     '@moralcoalition': 'https://x.com/MoralCoalition',
     'newsletter': newsletter,
     'join us': settings?.join?.href || pagePath('/apply'),
     'join the coalition': settings?.join?.href || pagePath('/apply')
   };
   // Only known destinations and plain email addresses become links; escape all authored text.
-  const pattern = /\b(?:Privacy Policy|Terms & Conditions|TMC Portal|10 Moral Points|Events page|General Contact form|GoFundMe page|newsletter|Join us|Join the Coalition)\b|[$@]MoralCoalition\b|[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
+  const pattern = /\b(?:Privacy Policy|Terms & Conditions|TMC Portal|10 Moral Points|Events page|General Contact form|GoFundMe page|newsletter|Join us|Join the Coalition)\b|\$TheMoralCoalition\b|@MoralCoalition\b|[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
   return text => {
     let html = '', offset = 0;
     for (const match of text.matchAll(pattern)) {
@@ -98,7 +105,7 @@ function faq(categories, copy, full, editing, settings, portal, catalogue, donat
           '" aria-controls="' + id + '"' + (editing ? '' : ' disabled') + '><span>' + e(item.title) + '</span>' +
           '<svg class="faq-chevron" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="m4 7 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
           '</button></' + heading + '><div class="faq-answerPanel" id="' + id + '" aria-hidden="' + !expanded +
-          '"><div class="faq-answerClip"><p class="faq-answer">' + renderAnswer(item.answer) + '</p>' +
+          '"><div class="faq-answerClip"><p class="faq-answer">' + renderAnswer(correctCashAppTag(item.answer)) + '</p>' +
           (anchor ? '<a class="faq-question-link" href="#' + anchor + '" aria-label="Link to this question" title="Link to this question"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.7l-1.7 1.7M14 11a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.7l1.7-1.7"/><path class="faq-link-check" d="m5 12 4 4 10-10"/></svg><span class="faq-link-status" role="status"></span></a>' : '') + '</div></div></div>';
       }).join('') + '</div>';
   }).join('');

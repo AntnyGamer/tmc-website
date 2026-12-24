@@ -4,7 +4,7 @@ import { after, before, test } from 'node:test';
 import { load } from 'cheerio';
 import { createWebsite } from '../server.mjs';
 import { emptyDocument } from '../src/document.mjs';
-import { seed } from '../src/render.mjs';
+import { seed,sharedSettings } from '../src/render.mjs';
 
 let server, host, store;
 const eventFeed = async () => Response.json({ items: [] });
@@ -30,12 +30,21 @@ test('Public URLs have local HTML and canonical metadata', async () => {
   const expected=Object.values(seed.pages).filter(page=>page.indexable&&page.path!=='/error404').map(page=>'https://www.themoralcoalition.org'+page.path);
   assert.deepEqual(urls.toSorted(),expected.toSorted());
   const posts=new Map(seed.posts.map(post=>['/blog/post/'+post.slug,post]));
+  const rendered=new Map();
   for (const path of Object.keys(seed.pages)) {
     if (path==='/error404') continue;
     const response = await get(path);
     assert.equal(response.status,200,path);
     assert.equal(response.headers.get('x-robots-tag'),'noindex, nofollow');
     const $ = load(await response.text());
+    rendered.set(path,$);
+    $('a[href^="mailto:themoralcoalition@gmail.com"]').each((_,node)=>{
+      assert.equal(node.prev?.type,'comment',path);
+      assert.equal(node.prev?.data,'email_off',path);
+      assert.equal(node.next?.type,'comment',path);
+      assert.equal(node.next?.data,'/email_off',path);
+    });
+    assert.ok($('footer a[href="mailto:themoralcoalition@gmail.com"]').length,path);
     assert.ok($('title').text().trim(),path);
     const canonical='https://www.themoralcoalition.org'+path;
     assert.equal($('link[rel="canonical"]').length,1,path);
@@ -50,8 +59,39 @@ test('Public URLs have local HTML and canonical metadata', async () => {
     assert.ok(!$('[src*=".wixstatic.com"],[src*=".parastorage.com"],[src*=".wix.com"]').length,path);
   }
   assert.equal(posts.size,0);
+  for(const [path,$] of rendered){
+    $('a[href]').each((_,node)=>{
+      const href=$(node).attr('href');
+      assert.ok(href&&href!=='#',path+' contains a placeholder link');
+      const url=new URL(href,'https://www.themoralcoalition.org'+path);
+      if(!['www.themoralcoalition.org','themoralcoalition.org'].includes(url.hostname))return;
+      if(/^\/(?:media|uploads|crops|posters|fonts)\//.test(url.pathname))return;
+      const destination=rendered.get(url.pathname)??rendered.get(new Map(seed.redirects).get(url.pathname));
+      assert.ok(destination,path+' links to missing page '+href);
+      if(url.hash){
+        const id=decodeURIComponent(url.hash.slice(1));
+        assert.ok(destination('[id],a[name]').toArray().some(element=>element.attribs.id===id||element.attribs.name===id),
+          path+' links to missing anchor '+href);
+      }
+    });
+  }
+  const faq=rendered.get('/faq');
+  assert.match(faq('main').text(),/\$TheMoralCoalition/);
+  assert.ok(faq('main a[href="https://cash.app/$TheMoralCoalition"]').length);
+  assert.doesNotMatch(faq('main').text(),/\$MoralCoalition\b/);
+  assert.equal(faq('a[href="https://cash.app/$MoralCoalition"]').length,0);
+  assert.ok(faq('main a[href*="gofundme.com"]').length);
   assert.equal((await get('/missing-route')).status,404);
   assert.equal((await get('/error404')).status,404);
+});
+
+test('existing saved FAQ content receives the corrected public Cash App contact',()=>{
+  const settings={faq:[{id:'donations',label:'Donations',questions:[
+    {title:'How do I donate?',answer:'Use Cash App ($MoralCoalition) or X (@MoralCoalition).'}
+  ]}]};
+  const corrected=sharedSettings(settings,null);
+  assert.equal(corrected.faq[0].questions[0].answer,'Use Cash App ($TheMoralCoalition) or X (@MoralCoalition).');
+  assert.match(settings.faq[0].questions[0].answer,/\$MoralCoalition/);
 });
 
 test('redirects retain their public URLs',async()=>{

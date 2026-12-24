@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { load } from 'cheerio';
 import { address, escape as e, homeHero, json, picture, pictureAttributes, siteIcon } from './html.mjs';
-import { defaultFaq, eventCards, renderSlot, widgetCopyDefaults } from './widgets.mjs';
+import { correctCashAppTag, defaultFaq, eventCards, renderSlot, widgetCopyDefaults } from './widgets.mjs';
 import { structuredData } from './seo.mjs';
 import { applySiteSettings } from './site-settings.mjs';
 import { analyticsPath } from './analytics.mjs';
@@ -24,7 +24,9 @@ export function faqQuestions($) {
   })).get();
 }
 export function sharedSettings(settings, home) {
-  if(settings?.faq)return settings;
+  if(settings?.faq)return {...settings,faq:settings.faq.map(group=>({...group,
+    questions:group.questions.map(item=>({...item,answer:correctCashAppTag(item.answer)}))
+  }))};
   return {...settings,faq:defaultFaq(seed.cms.TmcFaqQuestions,home?.canvasCopy)};
 }
 export const media = JSON.parse(read('media.json'));
@@ -535,6 +537,14 @@ export function buildPage(page, options = {}) {
     (enhanced?'<script src="'+versioned('/blocks.js',canvasBase)+'" defer></script>':'');
   const style=styles||customDesign||imports.css?'<style>'+imports.css+'\n'+styles+'\n'+customDesign+'</style>':'';
   const blockStyles=enhanced||globalLayout?'<link rel="stylesheet" href="'+versioned('/blocks.css',canvasBase)+'">':'';
+  // Cloudflare's email obfuscation turns mailto links into /cdn-cgi/l/email-protection
+  // URLs that return 404 to crawlers and visitors without JavaScript. Keep the
+  // organization's intentionally public contact mailbox functional at the edge.
+  if(!options.canvas)$('a[href^="mailto:"]').each((_,element)=>{
+    const link=$(element);
+    if(!/^mailto:themoralcoalition@gmail\.com(?:\?|$)/i.test(link.attr('href')))return;
+    link.before('<!--email_off-->').after('<!--/email_off-->');
+  });
   const frameFix = '<div id="SITE_CONTAINER">'  + $('#main_MF').prop('outerHTML') + '</div>';
   const head = Object.entries(metadata).map(([name, value]) =>
     '<meta ' + (/^(og|article):/.test(name) ? 'property' : 'name') + '="' + e(name) + '" content="' + e(value) + '">').join('');
