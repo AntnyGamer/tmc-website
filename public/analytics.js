@@ -14,7 +14,8 @@
   const ads='AW-18654893410';
   const cookiePrefix='tmc_site';
   const disable='ga-disable-'+measurement;
-  const tag='https://www.googletagmanager.com/gtag/js?id='+measurement;
+  const adsPage=!verification&&path!=='/apply';
+  const tag='https://www.googletagmanager.com/gtag/js?id='+(adsPage?ads:measurement);
   const sources=new Set(['google','bing','duckduckgo','yahoo','youtube','facebook','instagram','linkedin','tiktok','x','newsletter','tmc','wix','resend']);
   const mediums=new Set(['email','organic','social','referral','cpc','paid_social','qr','print']);
   const campaigns=new Set((script.dataset.campaigns||'').split(',').filter(Boolean));
@@ -84,7 +85,7 @@
     gtag('js',new Date());
     gtag('config',measurement,settings);
     // Register Ads only on ordinary public pages; keep advertising consent denied.
-    if(!verification&&path!=='/apply')gtag('config',ads,{...settings,allow_ad_personalization_signals:false});
+    if(adsPage)gtag('config',ads,{...settings,allow_ad_personalization_signals:false});
     const loader=document.createElement('script');
     loader.src=tag;
     loader.async=true;
