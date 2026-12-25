@@ -1275,7 +1275,8 @@ function showTree() {
       handle:'.layer-sort-handle',
       draggable:'[data-block-id]',
       animation:140,
-      onEnd:()=>{
+      onEnd:evt=>{
+        if(evt.oldIndex===evt.newIndex)return;
         const orderedIds=[...layerBox.querySelectorAll('[data-block-id]')].map(el=>el.dataset.blockId);
         const byId=new Map(activeSection.blocks.map(block=>[block.id,block]));
         const next=orderedIds.map(id=>byId.get(id)).filter(Boolean);
@@ -4149,7 +4150,7 @@ $('global-publish').addEventListener('click',()=>task(async()=>{
       showToast('success','Site settings published','Changes are live across the website at '+lastPublishedAt+'.',liveUrl?{href:liveUrl,label:'View live site ↗'}:null);
     }
     reloadDesign(message);
-  }catch(error){$('global-status').textContent=error.message;}
+  }catch(error){delete $('global-status').dataset.state;$('global-status').textContent=error.message;}
 }));
 document.addEventListener('keydown',keyboard);
 window.addEventListener('beforeunload',event => { if (state.dirty) event.preventDefault(); });
