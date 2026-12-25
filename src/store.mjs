@@ -12,6 +12,8 @@ export function contentStore(file) {
     'CREATE TABLE IF NOT EXISTS publication (id INTEGER PRIMARY KEY CHECK(id=1), revision_id INTEGER REFERENCES revision(id));' +
     'CREATE TABLE IF NOT EXISTS submission (id TEXT PRIMARY KEY, kind TEXT NOT NULL, received_at TEXT NOT NULL, data TEXT NOT NULL);' +
     'CREATE TABLE IF NOT EXISTS contact_delivery (id TEXT PRIMARY KEY REFERENCES submission(id), attempts INTEGER NOT NULL DEFAULT 0, retry_at INTEGER NOT NULL DEFAULT 0, notified_at INTEGER);' +
+    'CREATE INDEX IF NOT EXISTS submission_received_at ON submission(received_at DESC);' +
+    'CREATE INDEX IF NOT EXISTS contact_delivery_pending ON contact_delivery(retry_at) WHERE notified_at IS NULL AND attempts<10;' +
     'CREATE TABLE IF NOT EXISTS uploaded_media (file TEXT PRIMARY KEY,name TEXT NOT NULL,kind TEXT NOT NULL,width INTEGER NOT NULL,height INTEGER NOT NULL,sizes TEXT NOT NULL,bytes INTEGER NOT NULL,alt TEXT NOT NULL,archived INTEGER NOT NULL DEFAULT 0);' +
     'CREATE TABLE IF NOT EXISTS section_template (id TEXT PRIMARY KEY, actor TEXT NOT NULL, saved_at TEXT NOT NULL, data TEXT NOT NULL);' +
     'CREATE TABLE IF NOT EXISTS analytics_event (id TEXT PRIMARY KEY, expires INTEGER NOT NULL);' +

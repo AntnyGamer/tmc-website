@@ -77,7 +77,10 @@ export function publicEvents(fetcher = fetch) {
     update ??= (async () => {
       try {
         const response = await fetcher(portal + '/tmc-events.json', { signal: AbortSignal.timeout(3500), redirect: 'error' });
-        if (!response.ok) throw Error('HTTP ' + response.status);
+        if (!response.ok) {
+          await response.body?.cancel().catch(()=>{});
+          throw Error('HTTP ' + response.status);
+        }
         const { items } = await response.json();
         if (!Array.isArray(items) || items.length > 1000) throw Error('Unexpected public event feed');
         const string=value=>typeof value==='string'?value:'';

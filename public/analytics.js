@@ -6,7 +6,9 @@
   if(!path||document.querySelector('script[data-tmc-google-tag]'))return;
   const consent=document.querySelector('[data-ga-consent]');
   const prompt=document.querySelector('[data-ga-prompt]');
-  const preferences=typeof BroadcastChannel==='function'?new BroadcastChannel('tmc-ga4-choice'):null;
+  let preferences;
+  // Some privacy-restricted browser contexts block BroadcastChannel.
+  try{if(typeof BroadcastChannel==='function')preferences=new BroadcastChannel('tmc-ga4-choice');}catch{}
   const status=consent?.querySelector('[role=status]');
   const buttons=consent?[...consent.querySelectorAll('button[data-choice]')]:[];
   const verification=script.dataset.verification;
@@ -19,6 +21,10 @@
   const sources=new Set(['google','bing','duckduckgo','yahoo','youtube','facebook','instagram','linkedin','tiktok','x','newsletter','tmc','wix','resend']);
   const mediums=new Set(['email','organic','social','referral','cpc','paid_social','qr','print']);
   const campaigns=new Set((script.dataset.campaigns||'').split(',').filter(Boolean));
+  // Keep validated ad-click parameters out of our explicit page URL. Google may
+  // still process those identifiers from the actual landing URL for measurement.
+  const clickIds=new Set(['gclid','gbraid','wbraid','dclid']);
+  const clickMetadata=new Set(['gad_source','gad_campaignid','gclsrc']);
   const referrals=[
     [/(^|\.)google\.(?:com|[a-z]{2}|co\.[a-z]{2})$/,'https://www.google.com'],
     [/(^|\.)bing\.com$/,'https://www.bing.com'],
@@ -31,7 +37,7 @@
     [/(^|\.)tiktok\.com$/,'https://www.tiktok.com'],
     [/(^|\.)(?:twitter\.com|x\.com|t\.co)$/,'https://x.com']
   ];
-  let choice='decline',activePage=null,scrolled=false,changing=false;
+  let choice='decline',activePage=null,scrolled=false,changing=false,checking=false,recheckPending=false,preferenceRequest=0;
 
   function context(){
     const url=new URL(path,location.origin);
@@ -46,8 +52,20 @@
       const visited=new URL(location.href);
       if(visited.hash&&(!/^#[a-z][a-z0-9_-]{0,32}$/i.test(visited.hash)||path==='/apply'))return null;
       const allowed={utm_source:sources,utm_medium:mediums,utm_campaign:campaigns};
+      const seen=new Set();
       for(const [name,value] of visited.searchParams){
-        if(!Object.hasOwn(allowed,name)||!allowed[name].has(value)||url.searchParams.has(name))return null;
+        if(seen.has(name))return null;
+        seen.add(name);
+        if(clickIds.has(name)){
+          if(!/^[a-zA-Z0-9._~-]{1,512}$/.test(value))return null;
+          continue;
+        }
+        if(clickMetadata.has(name)){
+          const valid=name==='gclsrc'?/^[a-z.]{1,16}$/.test(value):/^\d{1,20}$/.test(value);
+          if(!valid)return null;
+          continue;
+        }
+        if(!Object.hasOwn(allowed,name)||!allowed[name].has(value))return null;
         url.searchParams.set(name,value);
       }
     }
@@ -85,7 +103,9 @@
     gtag('js',new Date());
     gtag('config',measurement,settings);
     // Register Ads only on ordinary public pages; keep advertising consent denied.
-    if(adsPage)gtag('config',ads,{...settings,allow_ad_personalization_signals:false});
+    // The Ads destination needs an actual page hit to verify the tag. This does not
+    // record a conversion; ad storage, ad user data and personalization stay denied.
+    if(adsPage)gtag('config',ads,{...settings,send_page_view:true,allow_ad_personalization_signals:false});
     const loader=document.createElement('script');
     loader.src=tag;
     loader.async=true;
@@ -102,7 +122,7 @@
   }
 
   function observeScroll(){
-    if(scrolled||choice!=='allow')return;
+    if(scrolled||checking||choice!=='allow')return;
     const height=document.documentElement.scrollHeight;
     if(height>innerHeight&&scrollY+innerHeight>=height*.9){
       scrolled=true;
@@ -112,7 +132,7 @@
   }
 
   function emit(name,parameters={}){
-    if(activePage&&choice==='allow'&&navigator.globalPrivacyControl!==true){
+    if(activePage&&!checking&&choice==='allow'&&navigator.globalPrivacyControl!==true){
       gtag('event',name,{send_to:measurement,...activePage,...parameters});
     }
   }
@@ -145,17 +165,33 @@
   }
 
   function loadPreference(){
+    // Pause explicit measurement while refreshing a possibly changed consent choice.
+    if(changing){recheckPending=true;return;}
+    const request=++preferenceRequest;
+    checking=true;
     return fetch('/analytics/consent',{credentials:'same-origin',cache:'no-store'})
       .then(response=>response.ok?response.json():Promise.reject())
-      .then(result=>{if(!changing)apply(result);})
-      .catch(()=>{if(status)status.textContent='Analytics preferences are temporarily unavailable.';});
+      .then(result=>{
+        if(changing||request!==preferenceRequest)return;
+        checking=false;
+        apply(result);
+      })
+      .catch(()=>{
+        if(changing||request!==preferenceRequest)return;
+        checking=false;
+        apply({choice:'decline'});
+        if(status)status.textContent='Analytics preferences are temporarily unavailable.';
+      });
   }
   void loadPreference();
   window.addEventListener('pageshow',event=>{if(event.persisted)void loadPreference();});
-  preferences?.addEventListener('message',()=>{if(!changing)void loadPreference();});
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void loadPreference();});
+  preferences?.addEventListener('message',()=>{void loadPreference();});
   for(const button of buttons)button.addEventListener('click',async()=>{
     if(changing)return;
     changing=true;
+    ++preferenceRequest; // A response started before this choice must never overwrite it.
+    checking=false;
     const selecting=button.dataset.choice;
     if(selecting==='decline'){
       choice='decline';
@@ -169,11 +205,14 @@
         headers:{'Content-Type':'application/json'},body:JSON.stringify({choice:selecting})});
       if(!response.ok)throw Error('Preference could not be saved');
       apply(await response.json());
-      preferences?.postMessage('changed');
+      try{preferences?.postMessage('changed');}catch{}
     }catch{
       show();
-      status.textContent='Your choice could not be saved. Try again.';
-    }finally{changing=false;}
+      if(status)status.textContent='Your choice could not be saved. Try again.';
+    }finally{
+      changing=false;
+      if(recheckPending){recheckPending=false;void loadPreference();}
+    }
   });
 
   document.addEventListener('tmc:contact-stored',()=>emit('contact_submission_completed'));

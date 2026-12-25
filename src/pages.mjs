@@ -32,6 +32,33 @@ const conflict = message => Object.assign(Error(message),{status:409});
 export const newPageId = () => 'new-page-' + randomUUID();
 export const livePage = page => ['public','unlisted'].includes(page.visibility);
 
+// Preserve bounded, known attribution parameters on internal canonical redirects.
+// Do not forward arbitrary query data or send attribution to an external site.
+export function redirectLocation(destination,originalUrl,campaigns=[]){
+  if(!destination.startsWith('/')||destination.startsWith('//'))return destination;
+  const query=originalUrl.indexOf('?');
+  if(query<0||originalUrl.length-query>4096)return destination;
+  const input=new URLSearchParams(originalUrl.slice(query+1));
+  const output=new URLSearchParams();
+  const campaignValues={
+    utm_source:new Set(['google','bing','duckduckgo','yahoo','youtube','facebook','instagram','linkedin','tiktok','x','newsletter','tmc','wix','resend']),
+    utm_medium:new Set(['email','organic','social','referral','cpc','paid_social','qr','print']),
+    utm_campaign:new Set(campaigns)
+  };
+  for(const name of new Set(input.keys())){
+    const values=input.getAll(name);
+    if(values.length!==1)continue;
+    const [value]=values;
+    const valid=Object.hasOwn(campaignValues,name)?campaignValues[name].has(value):
+      ['gclid','gbraid','wbraid','dclid'].includes(name)?/^[a-zA-Z0-9._~-]{1,512}$/.test(value):
+      ['gad_source','gad_campaignid'].includes(name)?/^\d{1,20}$/.test(value):
+      name==='gclsrc'?/^[a-z.]{1,16}$/.test(value):
+      name==='ref'&&destination==='/apply'&&/^[2-9A-HJ-NP-Z]{8}$/i.test(value);
+    if(valid)output.set(name,value);
+  }
+  return output.size?destination+'?'+output:destination;
+}
+
 function articleDefaults(seed,page) {
   if (!page.path.startsWith(articleRoot)) return undefined;
   const post=seed.posts.find(item=>articleRoot+item.slug===page.path);
