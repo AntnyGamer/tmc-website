@@ -526,22 +526,24 @@ export function buildPage(page, options = {}) {
   }
   if(options.fragment)return {html:imports.fragment.root.toString(),css:imports.css,keys:imports.fragment.keys};
   const analytics=options.analytics&&!options.canvas;
-  const controls='<button type="button" data-choice="allow">Allow analytics</button> '+
-    '<button type="button" data-choice="decline">Turn analytics off</button>';
+  const controls='<button type="button" data-choice="allow">Allow measurement</button> '+
+    '<button type="button" data-choice="analytics">Analytics only</button> '+
+    '<button type="button" data-choice="decline">Turn measurement off</button>';
   const prompt=analytics&&page.id!=='/privacy-policy'?
-    '<aside hidden data-ga-consent data-ga-prompt aria-label="Optional website analytics">'+
-    '<p>Allow optional Google Analytics to help us understand how people use the site? '+
+    '<aside hidden data-ga-consent data-ga-prompt aria-label="Optional website measurement">'+
+    '<p>Allow optional site analytics and non-personalized Google Ads measurement? '+
     '<a href="/privacy-policy#analytics-privacy">Privacy Policy</a></p>'+controls+
     '<p role="status" aria-live="polite"></p></aside>':'';
   if(analytics&&page.id==='/privacy-policy')$('main').append(
-    '<section id="analytics-privacy" class="site-user-section" data-ga-consent><h2>Optional website analytics</h2>'+
+    '<section id="analytics-privacy" class="site-user-section" data-ga-consent><h2>Optional website measurement</h2>'+
     '<p>Google Analytics helps us understand visits, device types, broad location, and how people find and use the website. '+
-    'For ordinary browsing from a verified U.S. connection, analytics can start automatically. For other visits, we wait for you to choose. '+
+    'On ordinary public pages, Google Ads measurement can attribute ad visits and contact submissions; we do not enable personalized advertising or remarketing. '+
+    'For ordinary browsing from a verified U.S. connection, analytics and non-personalized advertising measurement can start automatically. For other visits, we wait for you to choose. '+
     'Google uses browser cookies and processes your connection address to estimate location. '+
-    'The website excludes form answers, applicant information, and verification links from analytics. You can change your choice here anytime. '+
+    'The website excludes form answers, applicant information, and verification links from measurement; membership application and verification pages do not enable advertising measurement. You can change your choice here anytime. '+
     'Approximate country lookup uses <a href="https://db-ip.com/db/lite.php">IP Geolocation by DB-IP</a>.</p>'+
     controls+
-    '<p role="status" aria-live="polite">Analytics is optional.</p></section>');
+    '<p role="status" aria-live="polite">Measurement is optional.</p></section>');
   const hero=$('main img[src="'+homeHero+'"]').filter((_,node)=>!$(node).is('[hidden]')).first();
   if(page.id==='/')hero.attr('data-home-hero','true');
   const heroHints=page.id==='/'&&!options.canvas&&hero.length;

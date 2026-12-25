@@ -5,7 +5,7 @@ import { z } from 'zod';
 const enabledCookie='__Host-tmc-ga4-choice';
 const age=180*86400_000;
 const cookie={httpOnly:true,secure:true,sameSite:'lax',path:'/'};
-const decision=z.strictObject({choice:z.enum(['allow','decline'])});
+const decision=z.strictObject({choice:z.enum(['allow','analytics','decline'])});
 const receiptPattern=/^v1\.(\d{13})\.([0-9a-f-]{36})\.([123])\.([a-f0-9]{64})$/;
 const origin='https://www.themoralcoalition.org';
 const portal='https://portal.themoralcoalition.org';
@@ -38,14 +38,17 @@ export function registerAnalyticsPreferences(app,{enabled,receiptKey,store,count
   function preference(req){
     if(req.get('sec-gpc')==='1')return {choice:'blocked'};
     const values=(req.get('cookie')??'').split(';').map(value=>value.trim());
-    if(values.includes(enabledCookie+'=decline'))return {choice:'decline',explicit:true};
-    if(values.includes(enabledCookie+'=allow'))return {choice:'allow',explicit:true};
 
     // Only the configured direct Caddy ingress may make the geographic decision.
     const direct=req.get('x-tmc-geo-client-ip');
     const proxied=req.get('cf-ray')||req.get('cf-connecting-ip')||req.get('via');
     const country=!proxied&&direct&&direct===req.ip?countryLookup?.(direct):undefined;
-    if(country==='US')return {choice:'allow',automatic:true};
+    if(values.includes(enabledCookie+'=decline'))return {choice:'decline',explicit:true};
+    if(values.includes(enabledCookie+'=analytics'))return {choice:'allow',explicit:true,ads:false};
+    if(values.includes(enabledCookie+'=measure'))return {choice:'allow',explicit:true,ads:true};
+    // Existing analytics-only grants stay analytics-only outside verified US traffic.
+    if(values.includes(enabledCookie+'=allow'))return {choice:'allow',explicit:true,ads:country==='US'};
+    if(country==='US')return {choice:'allow',automatic:true,ads:true};
     return {choice:'decline',offer:Boolean(country)};
   }
   const available=req=>enabled&&req.secure&&req.get('host')?.toLowerCase()===new URL(origin).host;
@@ -61,9 +64,10 @@ export function registerAnalyticsPreferences(app,{enabled,receiptKey,store,count
   router.post('/consent',requireOrigin(origin),json({limit:'1kb',strict:true}),(req,res)=>{
     const change=decision.safeParse(req.body);
     if(!req.is('application/json')||!change.success)return res.sendStatus(400);
-    const choice=req.get('sec-gpc')==='1'?'blocked':change.data.choice;
-    res.cookie(enabledCookie,choice==='allow'?'allow':'decline',{...cookie,maxAge:age});
-    return res.json({choice,explicit:choice!=='blocked'});
+    const selected=req.get('sec-gpc')==='1'?'blocked':change.data.choice;
+    res.cookie(enabledCookie,selected==='blocked'?'decline':selected==='allow'?'measure':selected,{...cookie,maxAge:age});
+    return res.json({choice:selected==='analytics'?'allow':selected,
+      explicit:selected!=='blocked',ads:selected==='allow'});
   });
   router.post('/verification',requireOrigin(portal),urlencoded({extended:false,limit:'1kb',parameterLimit:1}),(req,res)=>{
     const result=verification(req.body?.receipt,receiptKey);
