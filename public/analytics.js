@@ -11,6 +11,7 @@
   const buttons=consent?[...consent.querySelectorAll('button[data-choice]')]:[];
   const verification=script.dataset.verification;
   const measurement='G-ZEL3RRECJP';
+  const ads='AW-18654893410';
   const cookiePrefix='tmc_site';
   const disable='ga-disable-'+measurement;
   const tag='https://www.googletagmanager.com/gtag/js?id='+measurement;
@@ -82,6 +83,8 @@
     gtag('set',settings);
     gtag('js',new Date());
     gtag('config',measurement,settings);
+    // Register Ads only on ordinary public pages; keep advertising consent denied.
+    if(!verification&&path!=='/apply')gtag('config',ads,{...settings,allow_ad_personalization_signals:false});
     const loader=document.createElement('script');
     loader.src=tag;
     loader.async=true;
