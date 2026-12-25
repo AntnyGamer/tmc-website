@@ -16,8 +16,9 @@
   const ads='AW-18654893410';
   const cookiePrefix='tmc_site';
   const disable='ga-disable-'+measurement;
+  const adsDisable='ga-disable-'+ads;
   const adsPage=!verification&&path!=='/apply';
-  const tag='https://www.googletagmanager.com/gtag/js?id='+(adsPage?ads:measurement);
+  const tagBase='https://www.googletagmanager.com/gtag/js?id=';
   const sources=new Set(['google','bing','duckduckgo','yahoo','youtube','facebook','instagram','linkedin','tiktok','x','newsletter','tmc','wix','resend']);
   const mediums=new Set(['email','organic','social','referral','cpc','paid_social','qr','print']);
   const campaigns=new Set((script.dataset.campaigns||'').split(',').filter(Boolean));
@@ -37,7 +38,8 @@
     [/(^|\.)tiktok\.com$/,'https://www.tiktok.com'],
     [/(^|\.)(?:twitter\.com|x\.com|t\.co)$/,'https://x.com']
   ];
-  let choice='decline',activePage=null,scrolled=false,changing=false,checking=false,recheckPending=false,preferenceRequest=0;
+  let choice='decline',adAllowed=false,activePage=null,tagSettings=null,adsStarted=false,
+    scrolled=false,changing=false,checking=false,recheckPending=false,preferenceRequest=0;
 
   function context(){
     const url=new URL(path,location.origin);
@@ -77,37 +79,59 @@
     return page;
   }
 
-  function clearCookies(){
+  function clearCookies(adsOnly=false){
     for(const item of document.cookie.split(';')){
       const name=item.split('=')[0].trim();
-      if(/^[a-zA-Z0-9_]+$/.test(name)&&name.startsWith(cookiePrefix+'_')){
+      if(/^[a-zA-Z0-9_]+$/.test(name)&&(
+        (!adsOnly&&name.startsWith(cookiePrefix+'_'))||name.startsWith('_gcl_')||name.startsWith('_gac_')||
+        name==='__gads'||name==='__gpi')){
         document.cookie=name+'=; Max-Age=0; Path=/; Secure; SameSite=Lax';
+        document.cookie=name+'=; Max-Age=0; Path=/; Domain=themoralcoalition.org; Secure; SameSite=Lax';
       }
     }
   }
 
   function gtag(){ window.dataLayer.push(arguments); }
 
+  function consentUpdate(allowed){
+    return {analytics_storage:allowed?'granted':'denied',
+      ad_storage:allowed&&adAllowed?'granted':'denied',
+      ad_user_data:allowed&&adAllowed?'granted':'denied',ad_personalization:'denied'};
+  }
+
+  function registerAds(){
+    if(!adAllowed||adsStarted||!tagSettings||!activePage)return;
+    const landing=new URL(activePage.page_location);
+    // Ads attribution receives only explicitly validated click IDs and metadata.
+    for(const [name,value] of new URL(location.href).searchParams){
+      if(clickIds.has(name)||clickMetadata.has(name))landing.searchParams.set(name,value);
+    }
+    gtag('config',ads,{...tagSettings,page_location:landing.href,send_page_view:true,
+      allow_ad_personalization_signals:false});
+    adsStarted=true;
+  }
+
   function start(){
     const page=context();
     if(activePage||choice!=='allow'||!page||navigator.globalPrivacyControl===true)return;
     activePage=page;
     window[disable]=false;
+    window[adsDisable]=!adAllowed;
     window.dataLayer=window.dataLayer||[];
     gtag('consent','default',{analytics_storage:'denied',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});
-    gtag('consent','update',{analytics_storage:'granted'});
+    gtag('consent','update',consentUpdate(true));
     const settings={...page,send_page_view:false,allow_google_signals:false,
       allow_ad_personalization_signals:false,cookie_domain:'none',cookie_prefix:cookiePrefix};
+    tagSettings=settings;
     // Apply the protected context to destination initialization as well as explicit events.
     gtag('set',settings);
     gtag('js',new Date());
     gtag('config',measurement,settings);
-    // Register Ads only on ordinary public pages; keep advertising consent denied.
-    // The Ads destination needs an actual page hit to verify the tag. This does not
-    // record a conversion; ad storage, ad user data and personalization stay denied.
-    if(adsPage)gtag('config',ads,{...settings,send_page_view:true,allow_ad_personalization_signals:false});
+    // Never register Ads on membership/verification pages or without advertising
+    // measurement permission. The Ads page hit is not a conversion.
+    registerAds();
     const loader=document.createElement('script');
-    loader.src=tag;
+    loader.src=tagBase+(adAllowed?ads:measurement);
     loader.async=true;
     loader.referrerPolicy='no-referrer';
     loader.dataset.tmcGoogleTag='';
@@ -139,21 +163,29 @@
 
   function show(){
     if(!status)return;
-    status.textContent=choice==='blocked'?'Analytics is off because your browser sends Global Privacy Control.':
-      choice==='allow'?'Analytics is allowed on this browser.':'Analytics is off on this browser.';
+    status.textContent=choice==='blocked'?'Website measurement is off because your browser sends Global Privacy Control.':
+      choice==='allow'?(adAllowed?'Website measurement is allowed on this browser.':
+        'Analytics is allowed; advertising measurement is off.'):
+        'Website measurement is off on this browser.';
     buttons.forEach(button=>{button.disabled=choice==='blocked';});
   }
 
   function apply(response){
+    const previouslyAllowedAds=adAllowed;
     choice=navigator.globalPrivacyControl===true?'blocked':
       path==='/apply'&&response.automatic?'decline':response.choice;
+    adAllowed=choice==='allow'&&adsPage&&response.ads===true;
+    if(previouslyAllowedAds&&!adAllowed)clearCookies(true);
     if(prompt)prompt.hidden=choice!=='decline'||response.offer!==true;
     window[disable]=choice!=='allow';
+    window[adsDisable]=!adAllowed;
     if(choice==='allow'){
-      if(activePage)gtag('consent','update',{analytics_storage:'granted'});
-      else start();
+      if(activePage){
+        gtag('consent','update',consentUpdate(true));
+        registerAds();
+      }else start();
     }else{
-      if(activePage)gtag('consent','update',{analytics_storage:'denied'});
+      if(activePage)gtag('consent','update',consentUpdate(false));
       if(response.explicit||choice==='blocked')clearCookies();
     }
     show();
@@ -180,7 +212,7 @@
         if(changing||request!==preferenceRequest)return;
         checking=false;
         apply({choice:'decline'});
-        if(status)status.textContent='Analytics preferences are temporarily unavailable.';
+        if(status)status.textContent='Measurement preferences are temporarily unavailable.';
       });
   }
   void loadPreference();
@@ -195,9 +227,16 @@
     const selecting=button.dataset.choice;
     if(selecting==='decline'){
       choice='decline';
+      adAllowed=false;
       window[disable]=true;
-      if(activePage)gtag('consent','update',{analytics_storage:'denied'});
+      window[adsDisable]=true;
+      if(activePage)gtag('consent','update',consentUpdate(false));
       clearCookies();
+    }else if(selecting==='analytics'){
+      adAllowed=false;
+      window[adsDisable]=true;
+      if(activePage)gtag('consent','update',consentUpdate(true));
+      clearCookies(true);
     }
     buttons.forEach(control=>{control.disabled=true;});
     try{

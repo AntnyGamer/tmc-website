@@ -68,7 +68,9 @@ test('production serves safe analytics page paths and verifies the cross-site ou
   body:JSON.stringify({choice:'allow'})});
  const cookie=choice.headers.getSetCookie()[0].split(';')[0];
  assert.match(choice.headers.getSetCookie()[0],/HttpOnly/);
- assert.equal((await(await request('/analytics/consent',{headers:{Cookie:cookie}})).json()).choice,'allow');
+ assert.equal(cookie,'__Host-tmc-ga4-choice=measure');
+ assert.deepEqual(await(await request('/analytics/consent',{headers:{Cookie:cookie}})).json(),
+  {choice:'allow',explicit:true,ads:true});
  const verified=(value,{origin=portal,extra={}}={})=>request('/analytics/verification',{method:'POST',headers:{
   Origin:origin,Cookie:cookie,'Content-Type':'application/x-www-form-urlencoded',...extra
  },body:new URLSearchParams({receipt:value}).toString()});
@@ -103,14 +105,17 @@ test('ordinary U.S. traffic can opt out and ambiguous or overseas traffic waits 
  const get=async(address,extra={})=>(await forwardedFetch(base+'/analytics/consent',{headers:{
   ...headers,'X-Forwarded-For':address,'X-TMC-Geo-Client-IP':address,...extra
  }})).json();
- assert.deepEqual(await get(us),{choice:'allow',automatic:true});
+ assert.deepEqual(await get(us),{choice:'allow',automatic:true,ads:true});
  assert.deepEqual(await get(uk),{choice:'decline',offer:true});
  assert.deepEqual(await get('203.0.113.4'),{choice:'decline',offer:false});
  assert.deepEqual(await get(uk,{'X-TMC-Geo-Client-IP':us}),{choice:'decline',offer:false});
  assert.deepEqual(await get(us,{'CF-Ray':'fixture'}),{choice:'decline',offer:false});
  assert.deepEqual(await get(us,{'Sec-GPC':'1'}),{choice:'blocked'});
  assert.deepEqual(await get(us,{Cookie:'__Host-tmc-ga4-choice=decline'}),{choice:'decline',explicit:true});
- assert.deepEqual(await get(uk,{Cookie:'__Host-tmc-ga4-choice=allow'}),{choice:'allow',explicit:true});
+ assert.deepEqual(await get(uk,{Cookie:'__Host-tmc-ga4-choice=allow'}),{choice:'allow',explicit:true,ads:false});
+ assert.deepEqual(await get(us,{Cookie:'__Host-tmc-ga4-choice=allow'}),{choice:'allow',explicit:true,ads:true});
+ assert.deepEqual(await get(uk,{Cookie:'__Host-tmc-ga4-choice=measure'}),{choice:'allow',explicit:true,ads:true});
+ assert.deepEqual(await get(uk,{Cookie:'__Host-tmc-ga4-choice=analytics'}),{choice:'allow',explicit:true,ads:false});
  const membership=await forwardedFetch(base+'/analytics/verification',{method:'POST',headers:{
   ...headers,Origin:portal,'X-Forwarded-For':us,'X-TMC-Geo-Client-IP':us,
   'Content-Type':'application/x-www-form-urlencoded'
