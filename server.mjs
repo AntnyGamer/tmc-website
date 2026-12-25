@@ -86,9 +86,9 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
       'Permissions-Policy': 'camera=(), microphone=(), geolocation=()', 'X-Frame-Options': 'DENY',
       'Content-Security-Policy': "default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://challenges.cloudflare.com" +
         (analyticsOrigins?' https://www.googletagmanager.com':'') + "; style-src 'self' 'unsafe-inline'; img-src 'self' data: " +
-        portal + (analyticsOrigins?' https://*.google-analytics.com https://*.googletagmanager.com https://www.googleadservices.com https://www.google.com':'')+
+        portal + (analyticsOrigins?' https://*.google-analytics.com https://*.googletagmanager.com https://www.googleadservices.com https://www.google.com https://pagead2.googlesyndication.com':'')+
         "; font-src 'self'; media-src 'self'; connect-src 'self' https://challenges.cloudflare.com " + portal +
-        (analyticsOrigins?' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://www.googleadservices.com https://www.google.com':'')+
+        (analyticsOrigins?' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://www.googleadservices.com https://www.google.com https://pagead2.googlesyndication.com':'')+
         "; frame-src https://www.youtube-nocookie.com https://challenges.cloudflare.com"
     });
     if (mode === 'preview') {
