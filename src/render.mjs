@@ -48,7 +48,7 @@ for(const name of ['site.css','site.js','blocks.css','blocks.js','analytics.js',
 const versioned=(path,base='')=>base+path+(!base&&assetVersions.has(path)?'?v='+assetVersions.get(path):'');
 const sharedFooter = load(sources.get('home'))('footer').toString();
 const blogCard = load(sources.get('blog'))('main .repeater-items-container > li').first().toString();
-const componentSelector = 'main section, main h1, main h2, main h3, main h4, main p, main img, main video, main a, main [data-testid="internal-container-content"]';
+const componentSelector = 'main section, main h1, main h2, main h3, main h4, main h5, main h6, main p, main blockquote, main ul:not(.repeater-items-container):not(.managed-photos), main ol, main hr, main button, main img, main video, main a, main [data-testid="internal-container-content"], main [data-testid="internal-container-root"]';
 
 function identify($) {
   const registry = new Map();
@@ -57,16 +57,22 @@ function identify($) {
     const $element = $(element);
     const container = element.attribs.id || $element.parent().closest('[id]').attr('id') || 'section';
     const layout=$element.is(blogLayoutSelector);
-    const base = 'p-' + (container + '-' + element.name+(layout?'-layout':'')).replace(/[^\w-]/g, '-').slice(0, 99);
+    const box=!layout&&$element.is('[data-testid="internal-container-root"]');
+    const base = 'p-' + (container + '-' + element.name+(layout?'-layout':box?'-box':'')).replace(/[^\w-]/g, '-').slice(0, 99);
     if(layout)$element.attr(layoutMarker,'');
     const ordinal = (indexes.get(base) ?? 0) + 1;
     indexes.set(base, ordinal);
     const id = base + '-' + ordinal;
-    const editableText = $element.is('h1,h2,h3,h4,p,a') && !$element.find('a,img,svg').length;
+    const editableText = $element.is('h1,h2,h3,h4,h5,h6,p,blockquote,a,button') && !$element.find('a,img,svg').length;
     const text = $element.text().trim();
-    if (['h1','h2','h3','h4','p','a'].includes(element.name) && text.length === 0 && !element.attribs.href) return;
+    if (['h1','h2','h3','h4','h5','h6','p','blockquote','a','button'].includes(element.name) && text.length === 0 && !element.attribs.href) return;
     const label = element.name === 'section' ? $element.find('h1,h2,h3').first().text().trim() || 'Section' :
-      element.name === 'img' ? element.attribs.alt || 'Image' : $element.is('.category-header') ? 'Category header' : $element.is('.category-header + .wix-presets-wrapper > .repeater') ? 'Blog posts' : element.name === 'div' ? 'Layout group' :
+      element.name === 'img' ? element.attribs.alt || 'Image' :
+      element.name === 'hr' ? 'Divider' :
+      element.name === 'ul' || element.name === 'ol' ? 'List' :
+      $element.is('.category-header') ? 'Category header' : $element.is('.category-header + .wix-presets-wrapper > .repeater') ? 'Blog posts' :
+      box ? ($element.find('img,video,h1,h2,h3,h4,p').length ? 'Box' : 'Divider / Box') :
+      element.name === 'div' ? 'Layout group' :
       text || element.name;
     if (element.name === 'section' && $element.parent().is('main')) $element.attr('data-page-section', id);
     $element.attr('data-component', id);

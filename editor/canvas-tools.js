@@ -7,7 +7,8 @@ function move(items,from,to){
 
 export function createCanvasTools({
   $,state,button,control,task,request,saveDesign,reloadDesign,edit,select,isLocked,findBlock,showFaqControl,
-  openTeam,openSiteDesign,openArticle,assetOptions,assetThumbnail,openMedia,mediaUrl,setStatus,sections,assets,getDocument,finishText,editText,teamPageId
+  openTeam,openSiteDesign,openArticle,assetOptions,assetThumbnail,openMedia,mediaUrl,setStatus,sections,assets,getDocument,finishText,editText,teamPageId,
+  labelFor,canEditText,openFormat,moveBlock,duplicateNode,toggleHidden,removeNode,addSection,focusInspector,canDuplicate
 }){
   const bar=$('canvas-actions'),dialog=$('quick-edit'),form=$('quick-form'),fields=$('quick-fields');
   let anchor,sorter,editing;
@@ -542,11 +543,17 @@ export function createCanvasTools({
     const id=node.dataset.component;
     panel(node,label,false,root=>{
       const link=property==='href';
-      const input=control(root,label,node.getAttribute(property)??(node.matches('video')?node.getAttribute('aria-label'):'')??'',{length:link?1800:350,required:link});
+      const isText=property==='text';
+      const current=isText?node.textContent:(node.getAttribute(property)??(node.matches('video')?node.getAttribute('aria-label'):'')??'');
+      const input=control(root,label,current,{length:link?1800:isText?10000:350,required:link,multiline:isText});
       return ()=>{
         const value=link?safeLink(input.value.trim()):input.value;
         if(link&&!value)throw Error('Enter a valid URL or page path.');
-        edit(()=>{(state.doc.changes[id]??={})[property]=value;});
+        edit(()=>{
+          const patch=state.doc.changes[id]??={};
+          patch[property]=value;
+          if(isText)delete patch.richText;
+        });
       };
     });
   }
@@ -555,20 +562,59 @@ export function createCanvasTools({
     if(node&&!isLocked(node))toolbar(node,false,button('Edit link',()=>localField(node,'Destination','href')));
   }
   function selected(node){
+    const tagPill=label=>{
+      const pill=document.createElement('span');
+      pill.className='canvas-action-label';
+      pill.textContent=label;
+      return pill;
+    };
+    const kindLabel=labelFor?labelFor(node).slice(0,22):node.localName;
     if(node.matches('img,video')){
-      toolbar(node,false,button('Replace',()=>{
-        openMedia(null,'',node.localName==='img'?'image':'video');
-      }),!$('crop-open').hidden&&button('Crop',()=>$('crop-open').click()),
-      button('Alt text',()=>localField(node,'Alt text','alt')));
-    }else if(node.matches('a'))link(node);
-    else if(node.matches('main > [data-page-section]')){
+      toolbar(node,false,
+        tagPill(node.localName==='img'?'Image':'Video'),
+        button('Replace',()=>{openMedia(null,'',node.localName==='img'?'image':'video');}),
+        !$('crop-open').hidden&&button('Crop',()=>$('crop-open').click()),
+        button('Alt text',()=>localField(node,'Alt text','alt')),
+        button('Style',()=>focusInspector?.('Appearance')),
+        canDuplicate?.()&&button('Duplicate',()=>duplicateNode?.()),
+        button(node.hidden?'Show':'Hide',()=>toggleHidden?.()),
+        button('Delete',()=>removeNode?.()));
+    }else if(node.matches('a')){
+      toolbar(node,false,
+        tagPill(node.matches('.button,.site-action')?'Button':'Link'),
+        canEditText?.(node)&&button('Edit text',()=>localField(node,'Text','text')),
+        button('Link',()=>localField(node,'Destination','href')),
+        button('Style',()=>focusInspector?.('Typography')),
+        canDuplicate?.()&&button('Duplicate',()=>duplicateNode?.()),
+        button('Delete',()=>removeNode?.()));
+    }else if(node.matches('main > [data-page-section]')){
       const items=sections();
       const controls=reorder(node,items,(from,to)=>{
         const order=items.map(item=>item.dataset.pageSection);
         move(order,from,to);
         edit(()=>{state.doc.order=order;});
       });
-      if(controls.length)toolbar(node,false,...controls);
+      toolbar(node,false,
+        tagPill(kindLabel||'Section'),
+        ...controls,
+        button('+ Section',()=>addSection?.()),
+        button('Style',()=>focusInspector?.('Appearance')),
+        canDuplicate?.()&&button('Duplicate',()=>duplicateNode?.()),
+        button('Hide',()=>toggleHidden?.()),
+        button('Delete',()=>removeNode?.()));
+    }else{
+      const found=findBlock(node.dataset.component);
+      const isText=canEditText?.(node);
+      toolbar(node,false,
+        tagPill(kindLabel||'Element'),
+        isText&&button('Edit text',()=>localField(node,'Text','text')),
+        isText&&!node.matches('a')&&button('Format',()=>openFormat?.()),
+        button('Style',()=>focusInspector?.(isText?'Typography':'Appearance')),
+        found&&button('Up',()=>moveBlock?.(-1)),
+        found&&button('Down',()=>moveBlock?.(1)),
+        canDuplicate?.()&&button('Duplicate',()=>duplicateNode?.()),
+        button('Hide',()=>toggleHidden?.()),
+        button('Delete',()=>removeNode?.()));
     }
   }
   function managedPhoto(node){

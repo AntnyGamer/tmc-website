@@ -220,6 +220,13 @@ body{margin:0;font:10px Arial,Helvetica,sans-serif}
 #main_MF #comp-mu4d6qn3{margin-bottom:clamp(2rem,9vw,7rem)}
 #main_MF #comp-mu4d53rr{font:400 clamp(17px,2vw,23px)/1.6 instrument-sans,sans-serif;text-align:center;max-width:52rem;justify-self:center;margin-inline:auto;text-shadow:0 1px 5px #000b}
 #main_MF #comp-mu4d53ri{text-shadow:0 1px 5px #000b}
+/* Keep the Peaceful Advocacy background photo framed reliably below the text layer on all viewports. */
+#main_MF #comp-mu4d2k862 ._backgroundLayer_1xyyz_25{z-index:0;isolation:isolate}
+#main_MF #comp-mu4d2key .comp-mu4d2key-container{position:relative;z-index:1}
+#main_MF #comp-mu4d2kez2{z-index:0;isolation:isolate}
+#main_MF #comp-mu4d2kez2 [data-motion-part="BG_MEDIA comp-mu4d2kez2"]{height:100%;margin-top:0;isolation:auto}
+#main_MF #comp-mu4d2kez2 [data-motion-part="BG_IMG comp-mu4d2kez2"]{position:absolute;inset:0;height:100%;width:100%;margin-bottom:0;display:block}
+#main_MF #comp-mu4d2kez2 img{width:100%;height:100%;object-fit:cover;object-position:50% 42%}
 @media(max-width:700px){
   #main_MF #comp-mu4d4ygm{margin-top:clamp(2.25rem,9vw,3.5rem)}
   #main_MF #comp-mu4d4f9t{width:max-content;max-width:87%;height:auto;min-height:44px;justify-self:center;margin-inline:0;padding:.75rem 1.25rem}
@@ -230,6 +237,26 @@ body{margin:0;font:10px Arial,Helvetica,sans-serif}
   #main_MF :is(#comp-mu4d4bt7,#comp-mu4d6qn3) .label{font:500 1rem/1.3 instrument-sans,sans-serif;white-space:normal}
   #main_MF #comp-mu4d53ri{margin-top:clamp(2rem,8vw,5rem)}
   #main_MF #comp-mu4d53rr{margin-bottom:clamp(2rem,7vw,4rem)}
+  /* Fix mobile Our Actions layout: divider at top (collapsed to line height), centered heading, matching desktop card order, balanced spacing. */
+  #main_MF #comp-mu4d5fhl{width:87.7%;margin:clamp(.75rem,3vw,1.25rem) auto clamp(1.5rem,6vw,2.5rem);justify-self:center}
+  #main_MF #comp-mu4d2kff .comp-mu4d2kff-container{grid-template-rows:repeat(11,min-content);row-gap:0}
+  #main_MF #comp-mwv583pi{grid-area:1/1/2/2;width:87.7%;min-height:0;height:auto;margin:clamp(1.25rem,5vw,2rem) auto 0;justify-self:center;align-self:start}
+  #main_MF #comp-mwv583qs{min-height:0;height:auto}
+  #main_MF #comp-mwv583qs.comp-mwv583qs-container{grid-template-rows:2px;min-height:0}
+  #main_MF #comp-mu4d5h8n{grid-area:2/1/3/2;width:87.7%;margin:clamp(1.5rem,6vw,2.5rem) auto clamp(1.5rem,5.5vw,2rem);justify-self:center;text-align:center}
+  #main_MF #comp-mu4d5h8n h2{margin:0}
+  #main_MF :is(#comp-mu4d5h9i,#comp-mu4d5hb6,#comp-mu4d5hcm){width:87.7%;margin:0 auto 1rem;justify-self:center}
+  #main_MF :is(#comp-mu4d5han,#comp-mu4d5hc7,#comp-mu4d5hdp){width:87.7%;margin:0 auto .5rem;justify-self:center;text-align:center}
+  #main_MF :is(#comp-mu4d5hau,#comp-mu4d5hcc,#comp-mu4d5hdu){width:87.7%;margin:0 auto clamp(2rem,7vw,2.75rem);justify-self:center;text-align:center}
+  #main_MF #comp-mu4d5h9i{grid-area:3/1/4/2}
+  #main_MF #comp-mu4d5han{grid-area:4/1/5/2}
+  #main_MF #comp-mu4d5hau{grid-area:5/1/6/2}
+  #main_MF #comp-mu4d5hb6{grid-area:6/1/7/2}
+  #main_MF #comp-mu4d5hc7{grid-area:7/1/8/2}
+  #main_MF #comp-mu4d5hcc{grid-area:8/1/9/2}
+  #main_MF #comp-mu4d5hcm{grid-area:9/1/10/2}
+  #main_MF #comp-mu4d5hdp{grid-area:10/1/11/2}
+  #main_MF #comp-mu4d5hdu{grid-area:11/1/12/2;margin-bottom:clamp(2.5rem,9vw,3.5rem)}
 }
 
 .album-cover>.album-slideFrame{width:100%;height:100%;grid-template-rows:minmax(0,1fr)}
