@@ -12,7 +12,10 @@ export function contactDelivery(env=process.env, fetcher=fetch) {
       if (typeof token!=='string' || !token || token.length>2048) return false;
       const response=await fetcher(turnstileEndpoint,{method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({secret,response:token,idempotency_key:id}),redirect:'error',signal:AbortSignal.timeout(8000)});
-      if (!response.ok) return false;
+      if (!response.ok) {
+        await response.body?.cancel().catch(()=>{});
+        return false;
+      }
       const result=await response.json();
       return result.success===true && result.action===action && ['www.themoralcoalition.org','themoralcoalition.org'].includes(result.hostname);
     },

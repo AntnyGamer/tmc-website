@@ -15,7 +15,7 @@ import { analyticsCampaigns, registerAnalyticsPreferences } from './src/analytic
 import { loadCountryLookup } from './src/country-geolocation.mjs';
 import { siteSettingsId } from './src/site-settings.mjs';
 import {teamPageId} from './editor/components.js';
-import { livePage, pageCatalogue } from './src/pages.mjs';
+import { livePage, pageCatalogue, redirectLocation } from './src/pages.mjs';
 import { digest, indexNowWorker } from './src/indexnow.mjs';
 import { publicEvents, pageEvents,eventPhoto } from './src/events.mjs';
 import { commitScheduledArticle, registerEditor } from './src/editor-routes.mjs';
@@ -81,15 +81,21 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
   app.use(compression());
   app.use((req, res, next) => {
     const analyticsOrigins=analyticsAvailable(req);
+    // The Ads destination uses additional documented endpoints. Do not enable them
+    // for the application page or the separate consent/verification routes.
+    const adsOrigins=analyticsOrigins&&!/^\/(?:apply|analytics)(?:\/|$)/i.test(req.path);
     res.set({
       'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin',
       'Permissions-Policy': 'camera=(), microphone=(), geolocation=()', 'X-Frame-Options': 'DENY',
       'Content-Security-Policy': "default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://challenges.cloudflare.com" +
-        (analyticsOrigins?' https://www.googletagmanager.com':'') + "; style-src 'self' 'unsafe-inline'; img-src 'self' data: " +
-        portal + (analyticsOrigins?' https://*.google-analytics.com https://*.googletagmanager.com https://www.googleadservices.com https://www.google.com https://pagead2.googlesyndication.com':'')+
+        (analyticsOrigins?' https://www.googletagmanager.com':'') +
+        (adsOrigins?' https://www.googleadservices.com https://www.google.com':'') + "; style-src 'self' 'unsafe-inline'; img-src 'self' data: " +
+        portal + (analyticsOrigins?' https://*.google-analytics.com https://*.googletagmanager.com':'')+
+        (adsOrigins?' https://www.googleadservices.com https://www.google.com https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net':'')+
         "; font-src 'self'; media-src 'self'; connect-src 'self' https://challenges.cloudflare.com " + portal +
-        (analyticsOrigins?' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://www.googleadservices.com https://www.google.com https://pagead2.googlesyndication.com':'')+
-        "; frame-src https://www.youtube-nocookie.com https://challenges.cloudflare.com"
+        (analyticsOrigins?' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com':'')+
+        (adsOrigins?' https://www.googleadservices.com https://www.google.com https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net https://ad.doubleclick.net':'')+
+        "; frame-src https://www.youtube-nocookie.com https://challenges.cloudflare.com"+(adsOrigins?' https://www.googletagmanager.com':'')
     });
     if (mode === 'preview') {
       res.set('X-Robots-Tag', 'noindex, nofollow');
@@ -263,7 +269,7 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     return buildPage(page,{siteSettings:documents[siteSettingsId],catalogue,library,mode,portal,eventDetail:event.content,
       noindex:mode==='preview'});
   }
-  registerPublicDiscovery(app,{published,getEvents,renderEvent});
+  registerPublicDiscovery(app,{published,getEvents,renderEvent,campaigns});
   app.get(/.*/, async (req, res) => {
     // Public HTML may embed shared FAQ content on any page, including imported sections.
     // Keep revision-aware origin caching, but never let an HTTP cache retain a stale publication.
@@ -282,13 +288,13 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     const destination=catalogue.aliases.get(path);
     if(destination&&destination!==path){
       const page=[...catalogue.byId.values()].find(candidate=>candidate.path===destination);
-      if(!page||livePage(page))return res.redirect(301,destination);
+      if(!page||livePage(page))return res.redirect(301,redirectLocation(destination,req.originalUrl,campaigns));
     }
-    if(req.path!==path&&catalogue.paths.has(path))return res.redirect(301,path);
+    if(req.path!==path&&catalogue.paths.has(path))return res.redirect(301,redirectLocation(path,req.originalUrl,campaigns));
     if(!catalogue.paths.has(path)){
       const manual=store.redirect(path);
       const target=manual&&catalogue.byId.get(manual.target);
-      if(target&&livePage(target)&&path!==target.path)return res.redirect(manual.status,target.path);
+      if(target&&livePage(target)&&path!==target.path)return res.redirect(manual.status,redirectLocation(target.path,req.originalUrl,campaigns));
     }
     const page=catalogue.paths.get(path)??catalogue.byId.get('/error404');
     const status=page.id==='/error404'?404:200;

@@ -6,7 +6,9 @@
   if(!path||document.querySelector('script[data-tmc-google-tag]'))return;
   const consent=document.querySelector('[data-ga-consent]');
   const prompt=document.querySelector('[data-ga-prompt]');
-  const preferences=typeof BroadcastChannel==='function'?new BroadcastChannel('tmc-ga4-choice'):null;
+  let preferences;
+  // Some privacy-restricted browser contexts block BroadcastChannel.
+  try{if(typeof BroadcastChannel==='function')preferences=new BroadcastChannel('tmc-ga4-choice');}catch{}
   const status=consent?.querySelector('[role=status]');
   const buttons=consent?[...consent.querySelectorAll('button[data-choice]')]:[];
   const verification=script.dataset.verification;
@@ -19,8 +21,8 @@
   const sources=new Set(['google','bing','duckduckgo','yahoo','youtube','facebook','instagram','linkedin','tiktok','x','newsletter','tmc','wix','resend']);
   const mediums=new Set(['email','organic','social','referral','cpc','paid_social','qr','print']);
   const campaigns=new Set((script.dataset.campaigns||'').split(',').filter(Boolean));
-  // Ignore, rather than publish, validated ad-click parameters in the sanitized page URL.
-  // The Google tag can still inspect the actual landing URL for click attribution.
+  // Keep validated ad-click parameters out of our explicit page URL. Google may
+  // still process those identifiers from the actual landing URL for measurement.
   const clickIds=new Set(['gclid','gbraid','wbraid','dclid']);
   const clickMetadata=new Set(['gad_source','gad_campaignid','gclsrc']);
   const referrals=[
@@ -35,7 +37,7 @@
     [/(^|\.)tiktok\.com$/,'https://www.tiktok.com'],
     [/(^|\.)(?:twitter\.com|x\.com|t\.co)$/,'https://x.com']
   ];
-  let choice='decline',activePage=null,scrolled=false,changing=false;
+  let choice='decline',activePage=null,scrolled=false,changing=false,preferenceRequest=0;
 
   function context(){
     const url=new URL(path,location.origin);
@@ -50,7 +52,10 @@
       const visited=new URL(location.href);
       if(visited.hash&&(!/^#[a-z][a-z0-9_-]{0,32}$/i.test(visited.hash)||path==='/apply'))return null;
       const allowed={utm_source:sources,utm_medium:mediums,utm_campaign:campaigns};
+      const seen=new Set();
       for(const [name,value] of visited.searchParams){
+        if(seen.has(name))return null;
+        seen.add(name);
         if(clickIds.has(name)){
           if(!/^[a-zA-Z0-9._~-]{1,512}$/.test(value))return null;
           continue;
@@ -60,7 +65,7 @@
           if(!valid)return null;
           continue;
         }
-        if(!Object.hasOwn(allowed,name)||!allowed[name].has(value)||url.searchParams.has(name))return null;
+        if(!Object.hasOwn(allowed,name)||!allowed[name].has(value))return null;
         url.searchParams.set(name,value);
       }
     }
@@ -160,10 +165,11 @@
   }
 
   function loadPreference(){
+    const request=++preferenceRequest;
     return fetch('/analytics/consent',{credentials:'same-origin',cache:'no-store'})
       .then(response=>response.ok?response.json():Promise.reject())
-      .then(result=>{if(!changing)apply(result);})
-      .catch(()=>{if(status)status.textContent='Analytics preferences are temporarily unavailable.';});
+      .then(result=>{if(!changing&&request===preferenceRequest)apply(result);})
+      .catch(()=>{if(status&&!changing&&request===preferenceRequest)status.textContent='Analytics preferences are temporarily unavailable.';});
   }
   void loadPreference();
   window.addEventListener('pageshow',event=>{if(event.persisted)void loadPreference();});
@@ -171,6 +177,7 @@
   for(const button of buttons)button.addEventListener('click',async()=>{
     if(changing)return;
     changing=true;
+    ++preferenceRequest; // A response started before this choice must never overwrite it.
     const selecting=button.dataset.choice;
     if(selecting==='decline'){
       choice='decline';

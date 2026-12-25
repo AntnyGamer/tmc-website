@@ -1,6 +1,6 @@
 import {escape as e,siteIcon} from './html.mjs';
 import {socialHost,socialLinks} from './socials.mjs';
-import {livePage} from './pages.mjs';
+import {livePage,redirectLocation} from './pages.mjs';
 import {eventDateRange,eventHasPublicPage,eventLocationLabel,eventPresentation,isVirtualEvent} from './events.mjs';
 import {eventStructuredData} from './seo.mjs';
 
@@ -107,7 +107,7 @@ export function eventDetail(event,settings){
   return {title,canonical,image,description:description.replace(/\s+/g,' ').slice(0,250),schema,content};
 }
 
-export function registerPublicDiscovery(app,{published,getEvents,renderEvent}){
+export function registerPublicDiscovery(app,{published,getEvents,renderEvent,campaigns=[]}){
   app.get('/events/:id',async(req,res,next)=>{
     if(!/^[1-9]\d{0,17}$/.test(req.params.id))return next();
     res.set('Cache-Control','no-store');
@@ -118,7 +118,7 @@ export function registerPublicDiscovery(app,{published,getEvents,renderEvent}){
     const snapshot=published();
     const detail=eventDetail(event,snapshot.documents['@site-settings']);
     const path=new URL(detail.canonical).pathname;
-    if(req.path!==path)return res.redirect(301,path);
+    if(req.path!==path)return res.redirect(301,redirectLocation(path,req.originalUrl,campaigns));
     const page=snapshot.catalogue.paths.get('/events');
     if(!page||!publicMetadata(page,snapshot.documents[page.id]).indexable)res.set('X-Robots-Tag','noindex, nofollow');
     res.type('html').send(renderEvent(snapshot,detail));
