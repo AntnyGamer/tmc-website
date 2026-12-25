@@ -19,6 +19,10 @@
   const sources=new Set(['google','bing','duckduckgo','yahoo','youtube','facebook','instagram','linkedin','tiktok','x','newsletter','tmc','wix','resend']);
   const mediums=new Set(['email','organic','social','referral','cpc','paid_social','qr','print']);
   const campaigns=new Set((script.dataset.campaigns||'').split(',').filter(Boolean));
+  // Ignore, rather than publish, validated ad-click parameters in the sanitized page URL.
+  // The Google tag can still inspect the actual landing URL for click attribution.
+  const clickIds=new Set(['gclid','gbraid','wbraid','dclid']);
+  const clickMetadata=new Set(['gad_source','gad_campaignid','gclsrc']);
   const referrals=[
     [/(^|\.)google\.(?:com|[a-z]{2}|co\.[a-z]{2})$/,'https://www.google.com'],
     [/(^|\.)bing\.com$/,'https://www.bing.com'],
@@ -47,6 +51,15 @@
       if(visited.hash&&(!/^#[a-z][a-z0-9_-]{0,32}$/i.test(visited.hash)||path==='/apply'))return null;
       const allowed={utm_source:sources,utm_medium:mediums,utm_campaign:campaigns};
       for(const [name,value] of visited.searchParams){
+        if(clickIds.has(name)){
+          if(!/^[a-zA-Z0-9._~-]{1,512}$/.test(value))return null;
+          continue;
+        }
+        if(clickMetadata.has(name)){
+          const valid=name==='gclsrc'?/^[a-z.]{1,16}$/.test(value):/^\d{1,20}$/.test(value);
+          if(!valid)return null;
+          continue;
+        }
         if(!Object.hasOwn(allowed,name)||!allowed[name].has(value)||url.searchParams.has(name))return null;
         url.searchParams.set(name,value);
       }
@@ -85,7 +98,9 @@
     gtag('js',new Date());
     gtag('config',measurement,settings);
     // Register Ads only on ordinary public pages; keep advertising consent denied.
-    if(adsPage)gtag('config',ads,{...settings,allow_ad_personalization_signals:false});
+    // The Ads destination needs an actual page hit to verify the tag. This does not
+    // record a conversion; ad storage, ad user data and personalization stay denied.
+    if(adsPage)gtag('config',ads,{...settings,send_page_view:true,allow_ad_personalization_signals:false});
     const loader=document.createElement('script');
     loader.src=tag;
     loader.async=true;
