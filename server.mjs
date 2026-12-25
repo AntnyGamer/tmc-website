@@ -83,7 +83,7 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     const analyticsOrigins=analyticsAvailable(req);
     // The Ads destination uses additional documented endpoints. Do not enable them
     // for the application page or the separate consent/verification routes.
-    const adsOrigins=analyticsOrigins&&!/^\/(?:apply|analytics)(?:\/|$)/i.test(req.path);
+    const adsOrigins=analyticsOrigins&&!/^\/(?:apply\/*$|analytics(?:\/|$))/i.test(req.path);
     res.set({
       'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin',
       'Permissions-Policy': 'camera=(), microphone=(), geolocation=()', 'X-Frame-Options': 'DENY',

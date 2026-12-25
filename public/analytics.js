@@ -37,7 +37,7 @@
     [/(^|\.)tiktok\.com$/,'https://www.tiktok.com'],
     [/(^|\.)(?:twitter\.com|x\.com|t\.co)$/,'https://x.com']
   ];
-  let choice='decline',activePage=null,scrolled=false,changing=false,preferenceRequest=0;
+  let choice='decline',activePage=null,scrolled=false,changing=false,checking=false,recheckPending=false,preferenceRequest=0;
 
   function context(){
     const url=new URL(path,location.origin);
@@ -122,7 +122,7 @@
   }
 
   function observeScroll(){
-    if(scrolled||choice!=='allow')return;
+    if(scrolled||checking||choice!=='allow')return;
     const height=document.documentElement.scrollHeight;
     if(height>innerHeight&&scrollY+innerHeight>=height*.9){
       scrolled=true;
@@ -132,7 +132,7 @@
   }
 
   function emit(name,parameters={}){
-    if(activePage&&choice==='allow'&&navigator.globalPrivacyControl!==true){
+    if(activePage&&!checking&&choice==='allow'&&navigator.globalPrivacyControl!==true){
       gtag('event',name,{send_to:measurement,...activePage,...parameters});
     }
   }
@@ -165,19 +165,33 @@
   }
 
   function loadPreference(){
+    // Pause explicit measurement while refreshing a possibly changed consent choice.
+    if(changing){recheckPending=true;return;}
     const request=++preferenceRequest;
+    checking=true;
     return fetch('/analytics/consent',{credentials:'same-origin',cache:'no-store'})
       .then(response=>response.ok?response.json():Promise.reject())
-      .then(result=>{if(!changing&&request===preferenceRequest)apply(result);})
-      .catch(()=>{if(status&&!changing&&request===preferenceRequest)status.textContent='Analytics preferences are temporarily unavailable.';});
+      .then(result=>{
+        if(changing||request!==preferenceRequest)return;
+        checking=false;
+        apply(result);
+      })
+      .catch(()=>{
+        if(changing||request!==preferenceRequest)return;
+        checking=false;
+        apply({choice:'decline'});
+        if(status)status.textContent='Analytics preferences are temporarily unavailable.';
+      });
   }
   void loadPreference();
   window.addEventListener('pageshow',event=>{if(event.persisted)void loadPreference();});
-  preferences?.addEventListener('message',()=>{if(!changing)void loadPreference();});
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void loadPreference();});
+  preferences?.addEventListener('message',()=>{void loadPreference();});
   for(const button of buttons)button.addEventListener('click',async()=>{
     if(changing)return;
     changing=true;
     ++preferenceRequest; // A response started before this choice must never overwrite it.
+    checking=false;
     const selecting=button.dataset.choice;
     if(selecting==='decline'){
       choice='decline';
@@ -191,11 +205,14 @@
         headers:{'Content-Type':'application/json'},body:JSON.stringify({choice:selecting})});
       if(!response.ok)throw Error('Preference could not be saved');
       apply(await response.json());
-      preferences?.postMessage('changed');
+      try{preferences?.postMessage('changed');}catch{}
     }catch{
       show();
-      status.textContent='Your choice could not be saved. Try again.';
-    }finally{changing=false;}
+      if(status)status.textContent='Your choice could not be saved. Try again.';
+    }finally{
+      changing=false;
+      if(recheckPending){recheckPending=false;void loadPreference();}
+    }
   });
 
   document.addEventListener('tmc:contact-stored',()=>emit('contact_submission_completed'));
