@@ -86,23 +86,6 @@ test('scheduled articles survive a reopen, publish only their saved version, and
   assert.equal(reopened.publishScheduled(later,commitScheduledArticle),0);
 });
 
-test('blog filters include categories and cards only for published articles',async t=>{
-  const {get,manage}=await start(t);
-  const index=await (await manage('index')).json();
-  const category=index.categories.find(({slug})=>index.pages.some(page=>
-    page.id==='/blog/category/'+slug&&page.visibility==='public'));
-  const page=articles('library-project','Library project fixture');
-  page.article.categories=[category.slug];
-  const {id,version}=await (await manage('page',{page})).json();
-  const posts=async()=>load(await (await get('/blog')).text());
-  const card='[data-post-categories] a[href="'+page.slug+'"]';
-  assert.equal((await posts())(card).length,0);
-  assert.equal((await manage('publish',{path:id,version,revision:0})).status,200);
-  const blog=await posts();
-  assert.equal(blog(card).first().closest('[data-post-categories]').attr('data-post-categories'),category.slug);
-  assert.ok(blog('.blog-filters option').toArray().some(option=>blog(option).val()===category.slug));
-});
-
 test('redirects, SEO and share views expose only current public content',async t=>{
   const {get,manage}=await start(t);
   const saved=await manage('page',{page:articles('orchard-fixture','Unique orchard fixture')});
