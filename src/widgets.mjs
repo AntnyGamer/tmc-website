@@ -242,7 +242,6 @@ export function eventCards(rows, past = false, copy = widgetCopyDefaults.events)
     const calendarBtn = $('.comp-mx25f21g').addClass('event-card-btn');
     calendarBtn.attr({ href:'https://calendar.google.com/calendar/render?' + calendar, rel:'noopener noreferrer' });
     calendarBtn.find('.label').text('Google Calendar');
-    calendarBtn.closest('.wix-presets-wrapper').after($('<a class="event-calendar" download>').attr('href','/events/'+item.id+'?calendar=ics').text('Download .ics'));
     const actions = $('.event-card-actions');
     if (registrationOpen) {
       actions.prepend($('<a>').addClass('event-card-btn event-registration-action').attr('href', registrationUrl).text('Register'));
