@@ -123,7 +123,9 @@ body{margin:0;font:10px Arial,Helvetica,sans-serif}
 #main_MF .category-header-content{flex-shrink:0;min-width:0}
 
 [data-ga-consent]{pointer-events:auto}
-#analytics-privacy{background:var(--wst-base-1-color,#f8f7fa)}
+#analytics-privacy{background:var(--wst-base-1-color,#f8f7fa);font-size:.9rem;padding-block:clamp(1rem,2vw,1.75rem)}
+#analytics-privacy h2{font-size:clamp(1.25rem,2vw,1.6rem);margin-bottom:.65rem}
+#analytics-privacy button{margin:.25rem .5rem .25rem 0;padding:.5rem .75rem}
 [data-ga-prompt]{font:400 1rem/1.5 instrument-sans,sans-serif;padding:.75rem max(1rem,calc((100% - 68rem)/2));color:#2d2d3d;background:#f4f0fa}
 [data-ga-prompt] p{margin:.35rem 0}
 [data-ga-prompt] a{text-decoration:underline}
