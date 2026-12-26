@@ -919,8 +919,7 @@ body>header.studio-bar{
   background:var(--paper);
 }
 #global-dialog .design-group>summary{
-  display:flex;
-  align-items:center;
+  display:list-item;
   min-height:44px;
   padding:10px 13px;
   background:var(--surface);
@@ -951,6 +950,7 @@ body>header.studio-bar{
 #global-dialog .design-group .fields details>summary{padding:9px 11px;cursor:pointer;font-weight:600}
 #global-dialog .design-group .fields details[open]>summary{border-bottom:1px solid var(--line);background:var(--surface)}
 #global-dialog .site-design-fields{padding-inline:13px}
+.file-upload-field[hidden]{display:none}
 .file-upload-field{
   display:grid;
   justify-items:center;

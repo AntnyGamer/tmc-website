@@ -289,7 +289,7 @@ export function applySiteSettings($,settings={},variants={},options={}){
   if(card.buttonRadius!==undefined)buttonRules.push('border-radius:'+card.buttonRadius+'px');
   if(card.buttonTextSize!==undefined)buttonRules.push('font-size:'+card.buttonTextSize+'px');
   const buttonCss=buttonRules.length?cardSelector+' .event-card-btn{'+buttonRules.join(';')+'!important}':'';
-  const hoverCss=card.hoverLift===undefined?'':cardSelector+':hover{transform:translateY(-'+card.hoverLift+'px)!important}';
+  const hoverCss=card.hoverLift===undefined?'':'@media(prefers-reduced-motion:no-preference){'+cardSelector+':hover{transform:translateY(-'+card.hoverLift+'px)!important}}';
   const css=roots.length?'#main_MF,#main_MF .theme-vars{'+roots.join(';')+'}':'';
   const fonts=new Set();
   const family=value=>{
