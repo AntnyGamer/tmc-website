@@ -193,6 +193,14 @@ body{margin:0;font:10px Arial,Helvetica,sans-serif}
 #main_MF .comp-mx25f1zi .event-join-note{position:relative;margin:-4px 0 12px}
 .event-join-note a{color:var(--wst-accent-1-color,#5e4d8b);text-decoration:underline;text-underline-offset:2px}
 .event-details .event-join-note{margin:-8px 0 14px}
+.events-empty,.event-calendar{font:500 16px/1.5 instrument-sans,Arial,sans-serif;color:var(--wst-accent-1-color,#5e4d8b)}
+.events-empty{text-align:center;margin:12px auto 24px}
+.event-calendar{display:inline-block;padding:10px 0;text-decoration:underline;text-underline-offset:3px}
+.event-card-actions .event-calendar{flex:1 0 100%;text-align:center;font-size:14px}
+@media(max-width:600px){
+  #main_MF .member-signup>div>img._logo_1og05_23{display:none}
+  #main_MF [data-site-slot="upcoming"] .comp-mukl2exs{margin-top:24px}
+}
 .event-card-actions{position:relative;display:flex;flex-wrap:wrap;gap:10px;width:100%;margin-top:auto;padding-top:2px;pointer-events:auto}
 #main_MF .comp-mx25f1zi .event-card-btn{box-sizing:border-box;flex:1 1 auto;display:inline-flex;align-items:center;justify-content:center;
   width:auto;min-width:0;min-height:44px;height:auto;margin:0;padding:10px 18px;border:1px solid var(--wst-accent-1-color,#5e4d8b);
@@ -819,3 +827,9 @@ main.managed-content:has(>.managed-intro>[data-site-slot=faq-page]){background:v
 #main_MF .blog-listing .repeater-items-container{height:auto;max-height:none}
 #main_MF .blog-listing .blog-card-no-cover [data-hook="cover-media-link"]{display:block;width:100%;height:100%;background:var(--wst-shade-1-color,#edebf5)}
 #main_MF .blog-listing a{pointer-events:auto}
+#main_MF .blog-listing [hidden]{display:none!important}
+.blog-filters{position:relative;display:flex;flex-wrap:wrap;gap:12px;pointer-events:auto;margin:0 auto 24px;font:500 16px/1.4 instrument-sans,Arial,sans-serif}
+.blog-filters :is(input,select){box-sizing:border-box;flex:1 1 200px;min-width:0;max-width:100%;padding:10px 14px;min-height:46px;background:var(--wst-base-1-color,#f8f7fa);border:1px solid var(--wst-shade-3-color,#6e6585);border-radius:8px;color:var(--wst-base-2-color,#2d2d3d);font:inherit}
+.blog-filters input{flex-grow:2}
+.blog-filters p{flex:1 0 100%;margin:0}
+.blog-filters p:empty{display:none}

@@ -102,11 +102,40 @@ export function pageRecord(seed,id,document) {
   };
 }
 
+// Derive listing text without writing it into the article's optional introduction.
+function bodyExcerpt({sections=[],order=[],changes={}}){
+  const hidden=id=>changes[id]?.removed||Object.values(changes[id]?.styles??{}).some(style=>style.hidden);
+  const byId=new Map(sections.map(section=>[section.id,section]));
+  const parts=[];
+  for(const id of new Set([...order,...byId.keys()])){
+    const section=byId.get(id);
+    if(!section||hidden(id))continue;
+    const excluded=new Set();
+    for(const group of [...section.groups??[]].reverse()){
+      if(hidden(group.id)||excluded.has(group.id))for(const member of group.members)excluded.add(member);
+    }
+    for(const block of [section,...section.blocks]){
+      if(excluded.has(block.id)||hidden(block.id))continue;
+      const patch=changes[block.id]??{};
+      const runsText=runs=>runs.map(run=>run.text).join('');
+      const text=patch.prose?patch.prose.map(line=>runsText(line.runs)).join(' '):
+        patch.richText?runsText(patch.richText):patch.text??block.text??block.items?.join(' ')??'';
+      if(!patch.prose&&block.type!=='paragraph'&&block.type!=='list'&&(block!==section||text.length<=220))continue;
+      const clean=text.replace(/\s+/g,' ').trim();
+      if(clean)parts.push(clean);
+      const excerpt=parts.join(' ');
+      if(excerpt.length>320)return excerpt.slice(0,320).replace(/\s+\S*$/,'')+'…';
+    }
+  }
+  return parts.join(' ');
+}
+
 export function pageCatalogue(seed,documents) {
   const ids=new Set([...Object.keys(seed.pages),...Object.keys(documents).filter(id=>documents[id]?.page)]);
   const byId=new Map(), paths=new Map(), aliases=new Map(seed.redirects);
   for(const id of ids){
     const record=pageRecord(seed,id,documents[id]);
+    if(record.article&&!record.article.summary&&documents[id])record.excerpt=bodyExcerpt(documents[id]);
     byId.set(id,record);
     if(livePage(record))paths.set(record.path,record);
     for(const alias of documents[id]?.aliases??[])aliases.set(alias,record.path);

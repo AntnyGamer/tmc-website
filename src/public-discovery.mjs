@@ -2,7 +2,7 @@ import {widgetCopyDefaults} from '../editor/components.js';
 import {escape as e,siteIcon} from './html.mjs';
 import {socialHost,socialLinks} from './socials.mjs';
 import {livePage,redirectLocation} from './pages.mjs';
-import {eventDateRange,eventHasPublicPage,eventLocationLabel,eventPresentation,isVirtualEvent} from './events.mjs';
+import {eventCalendar,eventDateRange,eventHasPublicPage,eventLocationLabel,eventPresentation,isVirtualEvent} from './events.mjs';
 import {eventStructuredData} from './seo.mjs';
 
 const origin='https://www.themoralcoalition.org';
@@ -102,7 +102,7 @@ export function eventDetail(event,settings){
     '<h1>'+e(title)+'</h1><div class="event-page-grid">'+
     '<div class="event-page-info"><div class="event-page-meta"><div><span class="event-meta-label">'+e(copy.date)+'</span><time datetime="'+e(event.start)+'">'+e(date)+'</time></div>'+
     (location?'<div><span class="event-meta-label">'+e(copy.location)+'</span><span>'+e(location)+'</span></div>':'')+'</div>'+
-    requirement+joinNote+actions+'</div><div class="event-page-content">'+
+    requirement+joinNote+actions+(active?'<a class="event-calendar" href="/events/'+event.id+'?calendar=ics" download>Add to calendar (.ics)</a>':'')+'</div><div class="event-page-content">'+
     (hasPhoto?'<div class="event-page-media"><img class="discovery-event-image" src="'+e(image)+'" alt="'+e(title)+'"></div>':'')+
     '<h2>'+(hasRecap?e(copy.recap):e(copy.details))+'</h2><p class="event-page-description">'+e(description)+'</p>'+
     '</div></div><div class="event-page-share"><h2>'+e(copy.share)+'</h2>'+sharing(canonical,title,settings)+'</div></div></section>';
@@ -117,6 +117,11 @@ export function registerPublicDiscovery(app,{published,getEvents,renderEvent,cam
     if(!getEvents.ready)return res.set('Retry-After','60').sendStatus(503);
     const event=events.find(item=>item.id===req.params.id);
     if(!event||!eventHasPublicPage(event))return next();
+    if(req.query.calendar==='ics'){
+      if(Date.parse(event.end||event.start)<Date.now())return next();
+      return res.set('X-Robots-Tag','noindex').attachment('tmc-event-'+event.id+'.ics')
+        .type('text/calendar').send(eventCalendar(event));
+    }
     const snapshot=published();
     const detail=eventDetail(event,snapshot.documents['@site-settings']);
     const path=new URL(detail.canonical).pathname;

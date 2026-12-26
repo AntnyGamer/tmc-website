@@ -21,7 +21,7 @@ const writeDraft = z.strictObject({ path: z.string(), version, document: documen
 const publication = z.strictObject({ path: z.string(), version, revision: version, sharedVersion:version.optional() });
 const restore = z.strictObject({ version, revision: version });
 const discard = z.strictObject({ path: z.string(), version });
-const create = z.strictObject({ page: pageSettingsSchema, from:z.string().max(180).optional() });
+const create = z.strictObject({ page: pageSettingsSchema, from:z.string().max(180).optional(), fromVersion:version.optional() });
 const mediaEdit=z.strictObject({file:z.string(),name:z.string().min(1).max(120),alt:z.string().max(350),archived:z.boolean()});
 const mediaBatch=z.strictObject({files:z.array(z.string().max(80)).min(1).max(100)
   .refine(files=>new Set(files).size===files.length),archived:z.boolean()});
@@ -171,7 +171,7 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
     const drafts=store.draftDocuments();
     const routes=pageCatalogue(seed,{...published.documents,...drafts});
     res.json({
-      pages:[...routes.byId.values()].map(page=>({id:page.id,path:page.path,title:page.title,visibility:page.visibility})),
+      pages:[...routes.byId.values()].map(page=>({id:page.id,path:page.path,title:page.title,defaultHeading:page.defaultHeading,visibility:page.visibility})),
       categories:seed.categories.map(({slug,label,title})=>({slug,label:label||title})),
       media:Object.keys(media).filter(name=>!name.endsWith('.mp4'))
     });
@@ -268,9 +268,13 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
     return res.json({source,destination:destination.path,status});
   });
   router.post('/page', (req,res)=>{
-    const {page:fields,from}=parse(create,req.body);
+    const {page:fields,from,fromVersion}=parse(create,req.body);
+    const source=from?store.draft(from):null;
+    if(fromVersion!==undefined&&source?.version!==fromVersion){
+      throw Object.assign(Error('The original draft changed. Reload it before duplicating.'),{status:409});
+    }
     const id=newPageId();
-    const doc=from?store.draft(from).document:null;
+    const doc=source?.document;
     const template=from?findPage(from,doc??emptyDocument()).key:undefined;
     const created={...(doc??emptyDocument()),page:fields};
     if(!from&&fields.article)appendArticleBody(created);
@@ -328,15 +332,15 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
   router.get('/site-settings',(req,res)=>{
     const draft=store.draft(siteSettingsId);
     const {id,documents}=store.published();
-    const settings=sharedSettings(draft.document,documents['/']);
+    const settings=effectiveSettings(draft.document,documents);
+    const current=effectiveSettings(documents[siteSettingsId],documents);
     const defaults={};
     if(req.query.faq==='true'){
       defaults.faq=sharedSettings({},null).faq;
-      const published=sharedSettings(documents[siteSettingsId],documents['/']).faq;
       // Compare known FAQ fields, independent of JSON property order.
       const canonical=groups=>JSON.stringify(groups.map(group=>[group.id,group.label,group.questions.map(item=>[item.title,item.answer,item.homePosition??null])]));
       const expected=canonical(defaults.faq);
-      defaults.faqPublishedMatches=canonical(published)===expected;
+      defaults.faqPublishedMatches=canonical(current.faq)===expected;
       defaults.faqDraftMatches=canonical(settings.faq)===expected;
     }
     if(req.query.media==='albums'&&!settings.albums){
@@ -344,7 +348,8 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
         ({gallery,photo,altText,caption,description})));
     }
     if(req.query.media==='featuredVideos'&&!settings.featuredVideos)defaults.featuredVideos=seed.cms.TmcFeaturedVideos;
-    res.json({version:draft.version,revision:id,defaults,pending:!sameSettings(draft.document,documents[siteSettingsId],documents),settings:{...settings,socials:socialLinks(settings.socials)}});
+    const changedKeys=Object.keys({...current,...settings}).filter(key=>!isDeepStrictEqual(current[key],settings[key]));
+    res.json({version:draft.version,revision:id,defaults,pending:changedKeys.length>0,changedKeys,settings});
   });
   router.post('/site-settings',(req,res)=>{
     if(Object.hasOwn(req.body??{},'settings')){
@@ -394,7 +399,7 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
     const page = findPage(req.query.path);
     const document=req.query.base==='true'?null:store.draft(page.id).document;
     const events = page.path === '/events' || document?.sections.some(section=>section.imported?.source==='events') ?
-      pageEvents(await getEvents()) : {};
+      {...pageEvents(await getEvents()),eventsUnavailable:!getEvents.ready} : {};
     res.set('Content-Security-Policy', "default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'self'; form-action 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://portal.themoralcoalition.org; media-src 'self'; frame-src https://www.youtube-nocookie.com");
     const teamDocument=page.id===teamPageId?document:store.draft(teamPageId).document;
     const published=store.published().documents;

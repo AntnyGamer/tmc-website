@@ -16,11 +16,11 @@ Run npm run check -- --media and npm test. The CI workflow checks the portable t
 
 Click a question or answer to edit it. Use the chevron to expand a question. Select a category to switch to it, then click it again to rename it. Use **Drag**, **Earlier** or **Later** to change the order. The homepage list has its own order. Manage membership in that list and add or remove questions under **Site design → Frequently asked questions**.
 
-Click the announcement, donation button, logo, navigation items, social icons, featured videos or event photos to edit shared content. **Save shared draft** updates the editor preview. Use the main **Publish** button to review and include saved shared changes, or publish the shared draft alone under **More → Site design → Publish site settings**. Editing an automatic navigation link creates a custom menu. Clear the custom menu to resume automatic page links.
+Click the announcement, donation button, logo, navigation items, social icons, featured videos or event photos to edit shared content. **Save shared draft** updates the editor preview. Use the main **Publish** button to review and include saved shared changes, or publish the shared draft alone under **More → Site design → Publish site settings**. Editing an automatic navigation link creates a custom menu. Under **Site design**, drag links or use the up and down buttons to reorder them. Turn off **Use a custom menu** to resume automatic page links.
 
 Page changes use the page's **Save** and **Publish** buttons. Select an image to replace, crop or describe it. Select a link to edit its destination. Click a team portrait to open that member. Click the title, cover or summary on a blog card to edit the article itself.
 
-Use **Alt+F10** to focus the selection tools, **Escape** to cancel editing, and **Ctrl+Z** or **Ctrl+Shift+Z** for undo and redo. Undoing a shared change updates the draft. Publishing remains a separate action.
+Use **Ctrl+S** or **Cmd+S** to save a draft. When switching pages with unsaved edits, choose whether to save, discard or stay. Use **Alt+F10** to focus the selection tools, **Escape** to cancel editing, and **Ctrl+Z** or **Ctrl+Shift+Z** for undo and redo. Undoing a shared change updates the draft. Publishing remains a separate action.
 
 ## Importing and delivering media
 
@@ -111,7 +111,7 @@ Click the title or body on the writing canvas to edit. Enter starts a paragraph 
 
 Use **Add** or **Media** to insert content. Within a managed text block, media is placed at the cursor and the following text stays below it. **Details** holds article metadata. **Publishing** contains visibility, scheduling and distribution. SEO, title typography and element properties are available from **More**.
 
-The article editor loads ProseMirror on demand. Drafts store validated text runs and paragraph settings. Scheduling uses the saved revision of the article and accepts the device time zone or UTC. Saving or discarding the draft cancels its schedule. Manual publication consumes the schedule. Restoring an older publication pauses existing schedules for review. A scheduled publication updates one article in the current public snapshot and uses the usual RSS, sitemap and IndexNow pipeline.
+The article editor loads ProseMirror on demand. Drafts store validated text runs and paragraph settings. Scheduling uses the saved revision of the article and accepts the device time zone or UTC. Saving changed content or discarding the draft cancels its schedule. Saving the same draft again keeps its schedule. Manual publication consumes the schedule. Restoring an older publication pauses existing schedules for review. A scheduled publication updates one article in the current public snapshot and uses the usual RSS, sitemap and IndexNow pipeline.
 
 The portal editor proxy provides the SEO overview, same-site redirects, link scans and form inbox. Manual redirects reference a published page by its stable identifier, so a later slug change keeps the manual destination current. Imported and automatic redirects retain precedence. SEO shows sitemap eligibility and metadata issues. Use the search engine's own tools for actual indexing status.
 

@@ -50,10 +50,44 @@ export function pastEventDate(event) {
 export function eventDateRange(event, style = {dateStyle:'full',timeStyle:'short'}) {
   const format = eventDateFormatter(event,style);
   const start = new Date(event.start), end = new Date(event.end);
-  if (end > start) {
-    return format.formatRangeToParts(start, end).map(part => part.type === 'day' ? ordinalDay(part.value) : part.value).join('');
+  const range=end>start?format.formatRangeToParts(start,end)
+    .map(part=>part.type==='day'?ordinalDay(part.value):part.value).join(''):formatEventDate(format,start);
+  const zone=eventDateFormatter(event,{timeZoneName:'shortGeneric'}).formatToParts(start)
+    .find(part=>part.type==='timeZoneName');
+  return zone?range+' '+zone.value:range;
+}
+
+const stamp=date=>new Date(date).toISOString().replace(/[-:]|\.\d{3}/g,'');
+export function calendarTimes(event){
+  const start=Date.parse(event.start),end=Date.parse(event.end);
+  return {
+    start:stamp(start),end:stamp(end>start?end:start+3_600_000),
+    note:end>start?'':'End time not specified. The calendar shows a one-hour placeholder.'
+  };
+}
+
+// RFC 5545 content lines fold at 75 octets, including continuation whitespace.
+function foldLine(line){
+  let result='',width=0;
+  for(const character of line){
+    const bytes=Buffer.byteLength(character);
+    if(width+bytes>75){result+='\r\n ';width=1;}
+    result+=character;
+    width+=bytes;
   }
-  return formatEventDate(format, start);
+  return result;
+}
+export function eventCalendar(event){
+  const escape=value=>value.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g,'')
+    .replace(/[\\;,]/g,'\\$&').replace(/\r\n?|\n/g,'\\n');
+  const {start,end,note}=calendarTimes(event);
+  const url='https://www.themoralcoalition.org/events/'+event.id;
+  const notes=[eventText(event.description),note,url];
+  return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//The Moral Coalition//Events//EN','BEGIN:VEVENT',
+    'UID:event-'+event.id+'@themoralcoalition.org','DTSTAMP:'+stamp(Date.now()),'DTSTART:'+start,
+    'DTEND:'+end,'SUMMARY:'+escape(event.title),
+    'LOCATION:'+escape(eventLocationLabel(event)),'DESCRIPTION:'+escape(notes.filter(Boolean).join('\n\n')),
+    'URL:'+url,'END:VEVENT','END:VCALENDAR',''].map(foldLine).join('\r\n');
 }
 
 export const eventPhoto=value=>/^https:\/\/portal\.themoralcoalition\.org\/tmc-event(?:-recap)?-photo\/\d+(?:\?v=\d+)?$/.test(value??'')?value:null;

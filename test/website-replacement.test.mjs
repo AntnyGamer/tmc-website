@@ -55,6 +55,9 @@ test('scheduled articles survive a reopen, publish only their saved version, and
   const later=new Date(Date.now()+2*86400_000).toISOString();
   const validate=(draft,docs)=>commitScheduledArticle(slug,draft,docs);
   first.scheduleArticle(slug,1,due,'1',validate,null);
+  assert.throws(()=>first.save(slug,0,content,'1'),{status:409});
+  assert.equal(first.save(slug,1,structuredClone(content),'1').version,1);
+  assert.equal(first.articleSchedules()[0].due,due);
   assert.throws(()=>first.scheduleArticle(slug,1,later,'1',validate,null),{status:409});
   assert.throws(()=>first.cancelSchedule(slug,1,later),{status:409});
   first.scheduleArticle(slug,1,later,'1',validate,due);
@@ -92,6 +95,10 @@ test('redirects, SEO and share views expose only current public content',async t
   const later=new Date(Date.now()+2*86400_000).toISOString();
   const schedule={path:id,version};
   assert.equal((await manage('article-schedule',{...schedule,due,previousDue:null})).status,200);
+  const draft=await (await manage('draft?path='+encodeURIComponent(id))).json();
+  const unchanged=await manage('draft',{path:id,version,document:draft.document});
+  assert.equal((await unchanged.json()).version,version);
+  // Rescheduling with the existing date proves the original schedule survived.
   assert.equal((await manage('article-schedule',{...schedule,due:later,previousDue:due})).status,200);
   assert.equal((await manage('article-schedule',{...schedule,due,cancel:true})).status,409);
   assert.equal((await manage('article-schedule',{...schedule,due:later,cancel:true})).status,200);

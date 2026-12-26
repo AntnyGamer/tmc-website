@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { load } from 'cheerio';
 import { address, escape as e, picture } from './html.mjs';
 import { applicationTermsVersion } from './forms.mjs';
-import {eventDateRange,eventLocationLabel,eventPresentation,pastEventDate,isVirtualEvent} from './events.mjs';
+import {calendarTimes,eventDateRange,eventLocationLabel,eventPresentation,pastEventDate,isVirtualEvent} from './events.mjs';
 import {widgetCopyDefaults,canvasCopyKey, youtubeId, faqDefaults, footerDefaults, homepageQuestions, stepButton, teamMarkup, teamPortraitSizes} from '../editor/components.js';
 
 const partial = name => readFileSync(new URL('../content/partials/' + name + '.html', import.meta.url), 'utf8');
@@ -31,7 +31,7 @@ export function defaultFaq(rows, overrides) {
     questions: items.map(({title, answer, homePosition}, j) => ({
       title: value('id:faq-questions-' + i + '/div:' + j + '/h3:0/button:0/span:0', title),
       answer: value('id:faq-answer-' + i + '-' + j + '/div:0/p:0', answer),
-      homePosition
+      ...(homePosition?{homePosition}:{})
     }))
   }));
 }
@@ -225,26 +225,24 @@ export function eventCards(rows, past = false, copy = widgetCopyDefaults.events)
     const cardNote = item.registrationRequired && registrationOpen ? 'Registration is required to attend.' : '';
     if (cardNote) $('.comp-mx25f21b').after('<p class="event-join-note">' + cardNote + '</p>');
     $('.comp-mx283sox').attr('href', '#' + id);
-    const compact = timestamp => new Date(timestamp).toISOString().replace(/[-:]|\.\d{3}/g, '');
-    const endMs = Date.parse(item.end);
-    const hasEnd = Number.isFinite(endMs) && endMs > startMs;
+    const times=calendarTimes(item);
     const calendarBtn = $('.comp-mx25f21g').addClass('event-card-btn');
-    if (Number.isFinite(startMs)) {
-      const calendarDetails = [
-        description,
-        hasEnd ? '' : 'End time not specified. The displayed calendar duration is a placeholder.',
-        isVirtual ? (registrationOpen ? 'Register for joining details: ' + registrationUrl : 'Joining details for members: ' + portalUrl) : ''
-      ].filter(Boolean).join('\n\n');
-      const calendarLocation = item.location?.trim() || (item.mode === 'remote' ? 'Online' : '');
-      const calendar = new URLSearchParams({
-        action:'TEMPLATE',
-        text:item.title,
-        dates:compact(startMs) + '/' + compact(hasEnd ? endMs : startMs + 3_600_000),
-        details:calendarDetails,
-        ...(calendarLocation ? { location:calendarLocation } : {})
-      });
-      calendarBtn.attr({ href:'https://calendar.google.com/calendar/render?' + calendar, rel:'noopener noreferrer' });
-    } else calendarBtn.attr('hidden', '');
+    const calendarDetails = [
+      description,
+      times.note,
+      isVirtual ? (registrationOpen ? 'Register for joining details: ' + registrationUrl : 'Joining details for members: ' + portalUrl) : ''
+    ].filter(Boolean).join('\n\n');
+    const calendarLocation = item.location?.trim() || (item.mode === 'remote' ? 'Online' : '');
+    const calendar = new URLSearchParams({
+      action:'TEMPLATE',
+      text:item.title,
+      dates:times.start + '/' + times.end,
+      details:calendarDetails,
+      ...(calendarLocation ? { location:calendarLocation } : {})
+    });
+    calendarBtn.attr({ href:'https://calendar.google.com/calendar/render?' + calendar, rel:'noopener noreferrer' });
+    calendarBtn.find('.label').text('Google Calendar');
+    calendarBtn.after($('<a class="event-calendar" download>').attr('href','/events/'+item.id+'?calendar=ics').text('Apple Calendar / Outlook (.ics)'));
     const actions = $('.event-card-actions');
     if (registrationOpen) {
       actions.prepend($('<a>').addClass('event-card-btn event-registration-action').attr('href', registrationUrl).text('Register'));
@@ -268,9 +266,14 @@ export function eventCards(rows, past = false, copy = widgetCopyDefaults.events)
   }).join('');
 }
 
-function upcomingEvents(rows, copy = widgetCopyDefaults.events) {
+function upcomingEvents(rows, copy, unavailable) {
   const $ = load(upcomingLayout, {}, false);
   const list = $('ul');
+  if(!rows.length){
+    const message=unavailable?'We couldn’t load upcoming events. Please try again shortly.':'No upcoming events are scheduled right now.';
+    list.replaceWith($('<p class="events-empty">').text(message));
+    return $.html();
+  }
   const cards = load(eventCards(rows, false, copy), {}, false);
   list.append(cards('li').toArray().map(card=>cards.html(card)).join(''));
   return $.html() + cards('dialog').toArray().map(dialog=>cards.html(dialog)).join('');
@@ -332,7 +335,7 @@ function configureFormMarkup(markup,kind,settings){
   return $.html();
 }
 
-export function renderSlot(slot, { cms, variants, mode, portal, upcoming, contactKey, teamMembers, teamLabels, siteSettings, canvas, interactive, catalogue, donationHref }) {
+export function renderSlot(slot, { cms, variants, mode, portal, upcoming, eventsUnavailable, contactKey, teamMembers, teamLabels, siteSettings, canvas, interactive, catalogue, donationHref }) {
   const labels = group => ({...widgetCopyDefaults[group],...siteSettings?.widgetCopy?.[group]});
   const videos=siteSettings?.featuredVideos??cms.TmcFeaturedVideos;
   switch (slot) {
@@ -344,7 +347,7 @@ export function renderSlot(slot, { cms, variants, mode, portal, upcoming, contac
     case 'videos': return '<div class="video-root"><div class="video-gallery">' + videos.map(item=>youtubeVideo(item,false,labels('videos'))).join('') + '</div></div>';
     case 'team': return team(teamMembers ?? cms.TmcTeamMembers, variants, teamLabels);
     case 'galleries': return galleries(siteSettings?.albums??eventAlbums(cms.TmcEventPhotos), variants,labels('galleries'));
-    case 'upcoming': return upcomingEvents(upcoming,labels('events'));
+    case 'upcoming': return upcomingEvents(upcoming,labels('events'),eventsUnavailable);
     default: throw Error('Unknown site widget: ' + slot);
   }
 }

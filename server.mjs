@@ -301,7 +301,7 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     const noindex=status===404||!page.indexable||documents[page.id]?.seo.indexable===false;
     if(noindex)res.set('X-Robots-Tag','noindex');
     const eventsPage=dependsOnEvents(page,documents);
-    const events=eventsPage?pageEvents(await getEvents()):{};
+    const events=eventsPage?{...pageEvents(await getEvents()),eventsUnavailable:!getEvents.ready}:{};
     if(eventsPage){
       // An asynchronous event lookup can overlap publication of a newer FAQ.
       // Do not return old rendered content or populate the cache from a superseded snapshot.
