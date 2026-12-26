@@ -1928,14 +1928,16 @@ function bindCanvas() {
 function saveShortcut(event){
   if(event.defaultPrevented||event.isComposing||event.altKey||event.shiftKey||
     !(event.ctrlKey||event.metaKey)||event.key.toLowerCase()!=='s')return;
-  if(document.querySelector('dialog[open]:not(#global-dialog)'))return;
-  const designOpen=$('global-dialog').open;
+  const dialog=document.activeElement?.closest('dialog[open]');
+  if(dialog&&dialog!==mediaDialog&&dialog!==$('global-dialog'))return;
   event.preventDefault();
   event.stopPropagation();
   if(event.repeat||state.busy||!state.doc)return;
   // Inspector values are committed on change, which normally runs on blur.
   if(event.target.ownerDocument===document&&event.target.matches('input,textarea,select'))event.target.blur();
-  $(designOpen?'global-save':'save').click();
+  if(mediaDialog.open){
+    if(mediaDetailsChanged())$('media-save').click();
+  }else $($('global-dialog').open?'global-save':'save').click();
 }
 function keyboard(event) {
   if(event.defaultPrevented||document.querySelector('dialog[open]'))return;
@@ -3592,16 +3594,67 @@ function renderAssetChoice(input){
   cached.trigger.replaceChildren(...(item?[assetThumbnail(item)]:[]),text);
   cached.trigger.setAttribute('aria-label',cached.title+': '+title);
 }
-let mediaRequest;
-async function reloadMedia(){
-  const result=await (mediaRequest??=request('media-library').finally(()=>{mediaRequest=null;}));
-  assetList=result.assets;
+const mediaDialog=$('media-dialog'),mediaBrowser=mediaDialog.querySelector('.media-browser');
+const currentAsset=()=>assetList.find(item=>item.file===selectedAsset);
+function mediaDetailsChanged(){
+  if(!mediaDialog.open)return false;
+  const asset=currentAsset();
+  return Boolean(asset&&!asset.bundled&&($('media-name').value!==asset.name||$('media-alt').value!==asset.alt));
+}
+async function saveMediaDetails(archive=false){
+  const asset=currentAsset();
+  if(!asset||asset.bundled||mediaBrowser.inert||state.busy)return false;
+  const name=$('media-name').value.trim();
+  if(!name){
+    $('media-status').textContent='Enter an asset name before saving.';
+    $('media-metadata').open=true;
+    $('media-name').focus();
+    return false;
+  }
+  mediaBrowser.inert=true;
+  $('media-status').textContent='Saving…';
+  try{
+    const updated=await request('media-library',{file:asset.file,name,alt:$('media-alt').value,
+      archived:archive?!asset.archived:asset.archived});
+    // Ignore a library read that started before this save.
+    mediaRequest=null;
+    setMediaAssets(assetList.map(item=>item.file===asset.file?{...item,...updated}:item));
+    $('media-status').textContent='Asset updated.';
+    return true;
+  }catch(error){
+    $('media-status').textContent=error.message;
+    return false;
+  }finally{mediaBrowser.inert=false;}
+}
+async function leaveMediaDetails(){
+  if(mediaBrowser.inert)return false;
+  if(!mediaDetailsChanged())return true;
+  const choice=await confirmAction('Save asset details?',
+    'You edited the name or description of “'+currentAsset().name+'”.','Save and continue','Discard changes');
+  if(choice==='alternate'){showAsset(selectedAsset);return true;}
+  return choice&&saveMediaDetails();
+}
+function setMediaAssets(assets,preserveEdits=false){
+  assetList=assets;
   composer?.updateFonts();
   if(composer&&canvasDoc)articleFonts();
-  $('media-upload-field').hidden=!result.uploads;
   assetOptions($('article-cover'),'image',$('article-cover').value,'No cover image');
-  $('media-retry').hidden=true;
-  if($('media-dialog').open)showAssetList();
+  if(mediaDialog.open){
+    showAssetList();
+    if(!preserveEdits&&selectedAsset)showAsset(selectedAsset);
+  }
+}
+let mediaRequest;
+function reloadMedia(){
+  if(mediaRequest)return mediaRequest;
+  const pending=request('media-library').then(result=>{
+    if(mediaRequest!==pending)return;
+    $('media-upload-field').hidden=!result.uploads;
+    $('media-retry').hidden=true;
+    setMediaAssets(result.assets,mediaDetailsChanged());
+  }).finally(()=>{if(mediaRequest===pending)mediaRequest=null;});
+  mediaRequest=pending;
+  return pending;
 }
 async function browseMedia(){
   $('media-retry').hidden=true;
@@ -3637,8 +3690,15 @@ $('media-select-visible').onclick=()=>{
 $('media-clear').onclick=()=>{bulkAssets.clear();showAssetList();};
 function showAssetList(){
   showBulkCount();
-  $('media-results').replaceChildren(...visibleAssets().map(item=>{
-    const control=button(item.name,()=>showAsset(item.file));
+  const items=visibleAssets();
+  if(!items.length){
+    $('media-results').textContent=$('media-filter').value.trim()?'No matching assets.':'No assets in this view.';
+    return;
+  }
+  $('media-results').replaceChildren(...items.map(item=>{
+    const control=button(item.name,async()=>{
+      if(item.file!==selectedAsset&&await leaveMediaDetails())showAsset(item.file);
+    });
     control.dataset.mediaFile=item.file;
     control.prepend(assetThumbnail(item));
     if(item.file===selectedAsset)control.setAttribute('aria-pressed','true');
@@ -3663,7 +3723,7 @@ function showAsset(file){
   list.querySelector('button[aria-pressed=true]')?.removeAttribute('aria-pressed');
   if(file)list.querySelector('[data-media-file="'+CSS.escape(file)+'"]')?.setAttribute('aria-pressed','true');
   selectedAsset=file;
-  const asset=assetList.find(item=>item.file===file);
+  const asset=currentAsset();
   $('media-selection').hidden=!asset;
   if(!asset)return;
   $('media-details').textContent=[{video:'Video',image:'Image',font:'WOFF2 font'}[asset.kind],asset.width&&asset.height?asset.width+' × '+asset.height:'',
@@ -3690,7 +3750,7 @@ function openMedia(picker=null,insertKind='',replaceKind=''){
   $('media-filter').value='';
   bulkAssets.clear();
   $('media-metadata').open=false;
-  $('media-dialog').showModal();
+  mediaDialog.showModal();
   showAsset(picker?assetList.find(item=>item.path===picker.input.value)?.file:null);
   showAssetList();
   browseMedia();
@@ -3698,26 +3758,33 @@ function openMedia(picker=null,insertKind='',replaceKind=''){
 function applyMediaChoice(path){
   const picker=mediaPicker;
   if(!picker||picker.input.disabled||!picker.input.isConnected)return;
-  $('media-dialog').close();
+  mediaDialog.close();
   assetOptions(picker.input,picker.kind,path,picker.placeholder);
   picker.input.dispatchEvent(new Event('change',{bubbles:true}));
 }
 $('media-open').addEventListener('click',()=>openMedia());
-$('media-clear-choice').onclick=()=>applyMediaChoice('');
-$('media-dialog').addEventListener('close',()=>{
-  if(!$('media-dialog').open){insertingMedia=false;mediaPicker=null;}
+$('media-clear-choice').onclick=async()=>{if(await leaveMediaDetails())applyMediaChoice('');};
+mediaDialog.addEventListener('close',()=>{
+  if(!mediaDialog.open){insertingMedia=false;mediaPicker=null;}
 });
-$('media-close').addEventListener('click',()=>$('media-dialog').close());
+async function closeMedia(){
+  if(await leaveMediaDetails())mediaDialog.close();
+}
+$('media-close').onclick=closeMedia;
+mediaDialog.addEventListener('cancel',event=>{event.preventDefault();closeMedia();});
 $('media-filter').addEventListener('input',showAssetList);
 $('media-kind').addEventListener('change',showAssetList);
 $('media-sort').addEventListener('change',showAssetList);
-for(const action of ['archive','restore'])$('media-bulk-'+action).onclick=()=>task(async()=>{
-  try{
-    const {count}=await request('media-batch',{files:[...bulkAssets],archived:action==='archive'});
-    bulkAssets.clear();await reloadMedia();showAsset(selectedAsset);
-    $('media-status').textContent=count+(action==='archive'?' archived.':' restored.');
-  }catch(error){$('media-status').textContent=error.message;}
-});
+for(const action of ['archive','restore'])$('media-bulk-'+action).onclick=async()=>{
+  if(!await leaveMediaDetails())return;
+  return task(async()=>{
+    try{
+      const {count}=await request('media-batch',{files:[...bulkAssets],archived:action==='archive'});
+      bulkAssets.clear();await reloadMedia();
+      $('media-status').textContent=count+(action==='archive'?' archived.':' restored.');
+    }catch(error){$('media-status').textContent=error.message;}
+  });
+};
 $('media-file').addEventListener('change',()=>{
   const files=[...$('media-file').files];
   if(!files.length)return;
@@ -3735,36 +3802,27 @@ $('media-file').addEventListener('change',()=>{
         if(!picker||result.kind===picker.kind)last=result.file;
       }catch(error){failures.push(file.name+' ('+error.message+')');}
     }
-    await reloadMedia();if($('media-dialog').open&&mediaPicker===picker)showAsset(last);
+    await reloadMedia();
+    if(last&&mediaDialog.open&&mediaPicker===picker&&!mediaDetailsChanged())showAsset(last);
     $('media-status').textContent=failures.length?'Some files could not be uploaded. '+failures.join('; '):files.length+' uploaded.';
     $('media-file').value='';
   });
 });
-$('media-use').addEventListener('click',()=>{
-  const asset=assetList.find(item=>item.file===selectedAsset);
+$('media-use').addEventListener('click',async()=>{
+  if(!await leaveMediaDetails())return;
+  const asset=currentAsset();
   if(!asset||$('media-use').disabled)return;
   if(mediaPicker){applyMediaChoice(asset.path);return;}
   if(insertingMedia||composer&&!nodeFor(state.selected)?.matches('img,video')){
-    $('media-dialog').close();
+    mediaDialog.close();
     insertBlock(asset.kind);
     return;
   }
   edit(()=>{const patch=getPatch();delete patch.crop;patch.src=asset.path;if(asset.alt)patch.alt=asset.alt;});
-  $('media-dialog').close();
+  mediaDialog.close();
 });
-for(const id of ['media-save','media-archive']){
-  $(id).addEventListener('click',()=>task(async()=>{
-    const asset=assetList.find(item=>item.file===selectedAsset);
-    if(!asset)return;
-    try{
-      await request('media-library',{file:asset.file,name:$('media-name').value.trim(),alt:$('media-alt').value,
-        archived:id==='media-archive'?!asset.archived:asset.archived});
-      await reloadMedia();
-      showAsset(asset.file);
-      $('media-status').textContent='Asset updated.';
-    }catch(error){$('media-status').textContent=error.message;}
-  }));
-}
+$('media-save').onclick=()=>saveMediaDetails();
+$('media-archive').onclick=()=>saveMediaDetails(true);
 let cropEditor;
 const cropDialog=$('crop-dialog'),cropStage=$('crop-stage');
 const fullCrop={x:0,y:0,w:100,h:100,fx:50,fy:50};
@@ -4368,7 +4426,7 @@ $('global-publish').addEventListener('click',()=>task(async()=>{
 }));
 document.addEventListener('keydown',saveShortcut,true);
 document.addEventListener('keydown',keyboard);
-window.addEventListener('beforeunload',event => { if (state.dirty||designChanged()||activeTextEdit?.changed?.()) event.preventDefault(); });
+window.addEventListener('beforeunload',event => { if (state.dirty||mediaDetailsChanged()||designChanged()||activeTextEdit?.changed?.()) event.preventDefault(); });
 task(async () => {
   const index=await request('index');
   Object.assign(state,index);
