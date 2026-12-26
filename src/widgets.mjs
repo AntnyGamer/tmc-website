@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { load } from 'cheerio';
 import { address, escape as e, picture } from './html.mjs';
 import { applicationTermsVersion } from './forms.mjs';
-import {eventDateRange,eventLocationLabel,eventPresentation,pastEventDate,isVirtualEvent} from './events.mjs';
+import {calendarTimes,eventDateRange,eventLocationLabel,eventPresentation,pastEventDate,isVirtualEvent} from './events.mjs';
 import {widgetCopyDefaults,canvasCopyKey, youtubeId, faqDefaults, footerDefaults, homepageQuestions, stepButton, teamMarkup, teamPortraitSizes} from '../editor/components.js';
 
 const partial = name => readFileSync(new URL('../content/partials/' + name + '.html', import.meta.url), 'utf8');
@@ -225,9 +225,24 @@ export function eventCards(rows, past = false, copy = widgetCopyDefaults.events)
     const cardNote = item.registrationRequired && registrationOpen ? 'Registration is required to attend.' : '';
     if (cardNote) $('.comp-mx25f21b').after('<p class="event-join-note">' + cardNote + '</p>');
     $('.comp-mx283sox').attr('href', '#' + id);
+    const times=calendarTimes(item);
+    const calendarDetails = [
+      description,
+      times.note,
+      isVirtual ? (registrationOpen ? 'Register for joining details: ' + registrationUrl : 'Joining details for members: ' + portalUrl) : ''
+    ].filter(Boolean).join('\n\n');
+    const calendarLocation = item.location?.trim() || (item.mode === 'remote' ? 'Online' : '');
+    const calendar = new URLSearchParams({
+      action:'TEMPLATE',
+      text:item.title,
+      dates:times.start + '/' + times.end,
+      details:calendarDetails,
+      ...(calendarLocation ? { location:calendarLocation } : {})
+    });
     const calendarBtn = $('.comp-mx25f21g').addClass('event-card-btn');
-    calendarBtn.attr({ href:'/events/'+item.id+'?calendar=ics', download:'', target:'_self' }).removeAttr('rel');
-    calendarBtn.find('.label').text('Add to Calendar');
+    calendarBtn.attr({ href:'https://calendar.google.com/calendar/render?' + calendar, rel:'noopener noreferrer' });
+    calendarBtn.find('.label').text('Google Calendar');
+    calendarBtn.closest('.wix-presets-wrapper').after($('<a class="event-calendar" download>').attr('href','/events/'+item.id+'?calendar=ics').text('Download .ics'));
     const actions = $('.event-card-actions');
     if (registrationOpen) {
       actions.prepend($('<a>').addClass('event-card-btn event-registration-action').attr('href', registrationUrl).text('Register'));
