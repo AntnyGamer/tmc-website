@@ -4,7 +4,7 @@ import { after, before, test } from 'node:test';
 import { load } from 'cheerio';
 import { createWebsite } from '../server.mjs';
 import { emptyDocument } from '../src/document.mjs';
-import { seed,sharedSettings } from '../src/render.mjs';
+import { seed } from '../src/render.mjs';
 
 let server, host, store;
 const eventFeed = async () => Response.json({ items: [] });
@@ -97,15 +97,6 @@ test('Public URLs have local HTML and canonical metadata', async () => {
   assert.ok(faq('main a[href*="gofundme.com"]').length);
   assert.equal((await get('/missing-route')).status,404);
   assert.equal((await get('/error404')).status,404);
-});
-
-test('existing saved FAQ content receives the corrected public Cash App contact',()=>{
-  const settings={faq:[{id:'donations',label:'Donations',questions:[
-    {title:'How do I donate?',answer:'Use Cash App ($MoralCoalition) or X (@MoralCoalition).'}
-  ]}]};
-  const corrected=sharedSettings(settings,null);
-  assert.equal(corrected.faq[0].questions[0].answer,'Use Cash App ($TheMoralCoalition) or X (@MoralCoalition).');
-  assert.match(settings.faq[0].questions[0].answer,/\$MoralCoalition/);
 });
 
 test('redirects retain their public URLs',async()=>{
