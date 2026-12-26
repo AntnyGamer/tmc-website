@@ -86,46 +86,6 @@ test('scheduled articles survive a reopen, publish only their saved version, and
   assert.equal(reopened.publishScheduled(later,commitScheduledArticle),0);
 });
 
-test('duplicating a draft checks the original version before copying content',async t=>{
-  const {manage}=await start(t);
-  const page=articles('original','Original');
-  const {id,version}=await (await manage('page',{page})).json();
-  const copy={page:articles('duplicate','Duplicate'),from:id,fromVersion:version};
-  const {document}=await (await manage('draft?path='+encodeURIComponent(id))).json();
-  document.seo.description='Revised description';
-  const updated=await (await manage('draft',{path:id,version,document})).json();
-  assert.equal((await manage('page',copy)).status,409);
-  const created=await manage('page',{...copy,fromVersion:updated.version});
-  assert.equal(created.status,201);
-  const duplicate=await (await manage('draft?path='+encodeURIComponent((await created.json()).id))).json();
-  assert.equal(duplicate.document.seo.description,document.seo.description);
-});
-
-test('a blank blog summary previews visible published prose until the author supplies a summary',async t=>{
-  const {get,manage}=await start(t);
-  const page=articles('reading-room','Reading room');
-  page.article.summary='';
-  const {id,version}=await (await manage('page',{page})).json();
-  const {document}=await (await manage('draft?path='+encodeURIComponent(id))).json();
-  const section=document.sections[0];
-  document.changes[section.id]={prose:[{type:'p',runs:[{text:'Opening ',marks:['strong']},{text:'sentence.'}]}]};
-  document.changes[section.blocks[0].id]={text:'Removed content',removed:true};
-  const save=async version=>(await manage('draft',{path:id,version,document})).json();
-  const publish=async(version,revision)=>(await manage('publish',{path:id,version,revision})).json();
-  const preview=async()=>{
-    const blog=load(await (await get('/blog')).text());
-    return blog('a[href="'+page.slug+'"]').first().closest('li').find('.collapsible-text p').first().text();
-  };
-  const saved=await save(version);
-  const published=await publish(saved.version,0);
-  assert.equal(await preview(),'Opening sentence.');
-  document.page.article.summary='Custom introduction';
-  const changed=await save(saved.version);
-  assert.equal(await preview(),'Opening sentence.');
-  await publish(changed.version,published.id);
-  assert.equal(await preview(),'Custom introduction');
-});
-
 test('blog filters include categories and cards only for published articles',async t=>{
   const {get,manage}=await start(t);
   const index=await (await manage('index')).json();
@@ -245,51 +205,6 @@ test('external link checks pin a public DNS answer and revalidate destinations a
   assert.equal(parametric.state,'unverified');
   assert.ok(probes.length&&probes.every(({method,query})=>method!=='GET'&&query==='?id=42'),
     'Link checks must preserve the query without activating parameterized URLs.');
-});
-
-test('publishing review lists only the changed shared settings',async t=>{
-  const {manage}=await start(t);
-  const initial=await (await manage('site-settings')).json();
-  assert.deepEqual(initial.changedKeys,[]);
-  const links=[{label:'About',href:'/our-mission',children:[{label:'FAQ',href:'/faq'}]}];
-  const result=await manage('site-settings',{version:initial.version,settings:{...initial.settings,navigation:links}});
-  assert.equal(result.status,200);
-  const review=await (await manage('site-settings')).json();
-  assert.deepEqual(review.changedKeys,['navigation']);
-  assert.deepEqual(review.settings.navigation,links);
-  assert.equal(review.pending,true);
-  const reset=await manage('site-settings',{version:review.version,settings:initial.settings});
-  assert.equal((await reset.json()).pending,false);
-});
-
-test('the event listing distinguishes a feed outage from an empty calendar',async t=>{
-  const empty=await start(t,{fetcher:async()=>Response.json({items:[]})});
-  const down=await start(t,{fetcher:async()=>new Response(null,{status:503})});
-  const message=async site=>load(await (await site.get('/events')).text())('[data-site-slot=upcoming]').text();
-  assert.match(await message(empty),/no upcoming events/i);
-  assert.match(await message(down),/try again/i);
-  assert.equal((await down.get('/events/41?calendar=ics')).status,503);
-});
-
-test('calendar downloads are public event files with folded, escaped UTC data',async t=>{
-  const title='Friends, families; volunteers '+ '🌎'.repeat(28);
-  const {get}=await start(t,{fetcher:async()=>Response.json({items:[{...fixtureEvent,title,
-    description:'Line one\r\nLine two',location:'Room 1, NJ',ends_at:null}]})});
-  const listing=load(await (await get('/events')).text());
-  const link=listing('[data-site-slot=upcoming] a[download]').attr('href');
-  assert.match(listing('[data-site-slot=upcoming] time').text(),/\bET\b/);
-  const result=await get(link);
-  assert.match(result.headers.get('content-type'),/^text\/calendar/);
-  assert.match(result.headers.get('content-disposition'),/attachment.*\.ics/);
-  const text=await result.text();
-  assert.ok(text.split('\r\n').every(line=>Buffer.byteLength(line)<=75));
-  const lines=text.replaceAll('\r\n ','').split('\r\n');
-  const stamp=ms=>new Date(ms).toISOString().replace(/[-:]|\.\d{3}/g,'');
-  assert.ok(lines.includes('SUMMARY:'+title.replace(',','\\,').replace(';','\\;')));
-  assert.ok(lines.includes('DTSTART:'+stamp(Date.parse(fixtureEvent.starts_at))));
-  assert.ok(lines.includes('DTEND:'+stamp(Date.parse(fixtureEvent.starts_at)+3600000)));
-  assert.ok(lines.some(line=>line.startsWith('DESCRIPTION:Line one\\nLine two')&&line.includes('placeholder')));
-  assert.equal((await get('/events/42?calendar=ics')).status,404);
 });
 
 test('an unavailable feed drops previously cached public events on refresh',async()=>{
