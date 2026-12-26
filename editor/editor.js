@@ -1,4 +1,4 @@
-import {fontAlias,isFont,safeLink,blockMarkup,faqDefaults,footerDefaults,homepageQuestions,formDefaults,galleryDefaults,newsletterDefaults,maxTeamMembers,teamDefaults,teamMarkup,teamPageId,teamSlideSize,canvasCopyEntries,canvasCopyKey,textWidthWrapper,textWidthRules,layoutMarker,orderedSectionComponents,expandedTextAt,appendArticleBody,proseMarkup} from './components.js';
+import {widgetCopyDefaults,fontAlias,isFont,safeLink,blockMarkup,faqDefaults,footerDefaults,homepageQuestions,formDefaults,galleryDefaults,newsletterDefaults,maxTeamMembers,teamDefaults,teamMarkup,teamPageId,teamSlideSize,canvasCopyEntries,canvasCopyKey,textWidthWrapper,textWidthRules,layoutMarker,orderedSectionComponents,expandedTextAt,appendArticleBody,proseMarkup} from './components.js';
 
 import {createCanvasTools} from './editor.js?canvas=tools';
 
@@ -3724,21 +3724,12 @@ const globalFields=['header','footer','brand','surface','text','headings','body'
 
 const fonts=['gloock','instrument-sans','system-ui'];
 let readRegion={},readTypography,readWidgetCopy,readFaq;
-const widgetCopyDefaults={
-  contact:{heading:'Contact us',firstName:'First name',lastName:'Last name',email:'Email',inquiry:'Inquiry type',general:'General inquiry',volunteer:'Volunteering',partnership:'Partnership',other:'Other',message:'Write a message',submit:'Submit'},
-  application:{legend:'Application details',email:'Email',firstName:'First name',lastName:'Last name',birthday:'Birthday',ageHint:'You must be at least 13 years old to apply.',countryCode:'Country code',chooseCountry:'Choose country code',searchCountries:'Search countries',phone:'Phone (Optional)',address:'Address (Optional)',newsletter:'I’d like to receive the TMC newsletter.',reason:'Why do you wish to become a member of The Moral Coalition?',reasonPlaceholder:'Add answer here',acceptIntro:'I accept the ',terms:'Terms & Conditions',acceptMiddle:' (including media use, for which I may withdraw consent) and acknowledge the ',privacy:'Privacy Policy',acceptEnd:'.',minor:' I confirm I have the parental or guardian permission described in the Terms.',privacyNote:'If approved, you’ll create your membership password in the TMC Portal. Your name and account number will appear on the portal’s public sign-in list.',previewNote:'Preview form. Use sample information. A confirmation email will not be sent.',submit:'Submit application',underageError:'Applicants must be at least 13.',phoneError:'Enter a valid phone number including the country code.',countryError:'Country codes could not load. Close and retry or enter a phone number starting with +.'},
-  faq:faqDefaults,
-  footer:footerDefaults,
-  galleries:{previous:'Previous photo',next:'Next photo',viewPrefix:'View ',footerIntro:'And many more to come! ',footerLink:'View upcoming and past events.',pressLabel:'Media/Press contact: '},
-  videos:{playPrefix:'Play '},
-  events:{close:'Close event details',view:'View event and share'},
-  feedback:{captchaLoading:'The security check is loading. Try again in a moment.',captchaUnavailable:'The security check is unavailable. Try submitting again. If it still fails, check your browser’s content blockers.',captchaIncomplete:'Complete the security check before submitting.',submitting:'Submitting…',previewSuccess:'Your sample submission was saved in the preview.',applicationSubmittedLabel:'APPLICATION SUBMITTED',applicationVerificationHeading:'Please verify your email!',applicationSuccess:'Open the verification email we sent and click the confirmation link to continue. Check your spam or junk folder if you do not see it.',contactSuccess:'Your message was received.',submitError:'Could not submit the form.'}
-};
+
 function widgetCopyEditor(overrides={}){
   const root=$('global-widget-copy');root.replaceChildren();const groups=[];
   for(const [group,fields] of Object.entries(widgetCopyDefaults)){
     const details=document.createElement('details');details.className='fields';
-    const summary=document.createElement('summary');summary.textContent={contact:'Contact form',application:'Membership application',faq:'FAQ labels',footer:'Footer content',galleries:'Event gallery labels',videos:'Video labels',events:'Event dialog labels',feedback:'Form feedback and security messages'}[group];
+    const summary=document.createElement('summary');summary.textContent={contact:'Contact form',application:'Membership application',faq:'FAQ labels',footer:'Footer content',galleries:'Event gallery labels',videos:'Video labels',events:'Event dialog labels',feedback:'Form feedback and security messages',measurement:'Website measurement and privacy',eventPage:'Public event pages'}[group];
     details.append(summary);root.append(details);const inputs=[];
     for(const [key,original] of Object.entries(fields)){
       const label=key.replace(/([A-Z])/g,' $1').replace(/^./,char=>char.toUpperCase());

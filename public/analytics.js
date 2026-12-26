@@ -163,10 +163,10 @@
 
   function show(){
     if(!status)return;
-    status.textContent=choice==='blocked'?'Website measurement is off because your browser sends Global Privacy Control.':
-      choice==='allow'?(adAllowed?'Website measurement is allowed on this browser.':
-        'Analytics is allowed; advertising measurement is off.'):
-        'Website measurement is off on this browser.';
+    status.textContent=choice==='blocked'?consent.dataset.copyBlocked:
+      choice==='allow'?(adAllowed?consent.dataset.copyAllowed:
+        consent.dataset.copyAnalyticsOnly):
+        consent.dataset.copyOff;
     buttons.forEach(button=>{button.disabled=choice==='blocked';});
   }
 
@@ -212,7 +212,7 @@
         if(changing||request!==preferenceRequest)return;
         checking=false;
         apply({choice:'decline'});
-        if(status)status.textContent='Measurement preferences are temporarily unavailable.';
+        if(status)status.textContent=consent.dataset.copyUnavailable;
       });
   }
   void loadPreference();
@@ -247,7 +247,7 @@
       try{preferences?.postMessage('changed');}catch{}
     }catch{
       show();
-      if(status)status.textContent='Your choice could not be saved. Try again.';
+      if(status)status.textContent=consent.dataset.copySaveError;
     }finally{
       changing=false;
       if(recheckPending){recheckPending=false;void loadPreference();}

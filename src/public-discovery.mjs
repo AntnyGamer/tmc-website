@@ -1,3 +1,4 @@
+import {widgetCopyDefaults} from '../editor/components.js';
 import {escape as e,siteIcon} from './html.mjs';
 import {socialHost,socialLinks} from './socials.mjs';
 import {livePage,redirectLocation} from './pages.mjs';
@@ -81,6 +82,7 @@ export function faqText(page,questions){
 }
 
 export function eventDetail(event,settings){
+  const copy={...widgetCopyDefaults.eventPage,...settings?.widgetCopy?.eventPage};
   const title=event.title,{canonical,description,image,hasPhoto,hasRecap,schema}=eventDiscovery(event);
   const date=eventDateRange(event);
   const location=eventLocationLabel(event);
@@ -91,19 +93,19 @@ export function eventDetail(event,settings){
   const portalUrl=portal+'/events#event-'+event.id;
   const showJoin=isVirtual&&active;
   const actions=registrationOpen||showJoin?'<div class="event-actions">'+
-    (registrationOpen?'<a class="event-registration-action" href="'+portal+'/event-registration/'+event.id+'">Register for this event</a>':'')+
-    (showJoin?'<a class="'+(registrationOpen?'event-secondary-action':'event-registration-action')+'" href="'+portalUrl+'">Join in TMC Portal</a>':'')+'</div>':'';
-  const requirement=event.registrationRequired&&pending?'<p>Registration is required to attend.</p>':'';
-  const joinNote=showJoin?'<p>'+(registrationOpen?'Register to receive the joining link by email. Members can also join in the TMC Portal.':'The joining link is available to members in the TMC Portal.')+'</p>':'';
+    (registrationOpen?'<a class="event-registration-action" href="'+portal+'/event-registration/'+event.id+'">'+e(copy.register)+'</a>':'')+
+    (showJoin?'<a class="'+(registrationOpen?'event-secondary-action':'event-registration-action')+'" href="'+portalUrl+'">'+e(copy.join)+'</a>':'')+'</div>':'';
+  const requirement=event.registrationRequired&&pending?'<p>'+e(copy.required)+'</p>':'';
+  const joinNote=showJoin?'<p>'+(registrationOpen?e(copy.registerNote):e(copy.joinNote))+'</p>':'';
   const content='<section class="event-page"><div class="event-page-inner">'+
-    '<a class="event-back" href="/events"><span aria-hidden="true">&larr;</span> All events</a>'+
+    '<a class="event-back" href="/events"><span aria-hidden="true">&larr;</span> '+e(copy.back)+'</a>'+
     '<h1>'+e(title)+'</h1><div class="event-page-grid">'+
-    '<div class="event-page-info"><div class="event-page-meta"><div><span class="event-meta-label">Date &amp; time</span><time datetime="'+e(event.start)+'">'+e(date)+'</time></div>'+
-    (location?'<div><span class="event-meta-label">Location</span><span>'+e(location)+'</span></div>':'')+'</div>'+
+    '<div class="event-page-info"><div class="event-page-meta"><div><span class="event-meta-label">'+e(copy.date)+'</span><time datetime="'+e(event.start)+'">'+e(date)+'</time></div>'+
+    (location?'<div><span class="event-meta-label">'+e(copy.location)+'</span><span>'+e(location)+'</span></div>':'')+'</div>'+
     requirement+joinNote+actions+'</div><div class="event-page-content">'+
     (hasPhoto?'<div class="event-page-media"><img class="discovery-event-image" src="'+e(image)+'" alt="'+e(title)+'"></div>':'')+
-    '<h2>'+(hasRecap?'Event recap':'Event details')+'</h2><p class="event-page-description">'+e(description)+'</p>'+
-    '</div></div><div class="event-page-share"><h2>Share this event</h2>'+sharing(canonical,title,settings)+'</div></div></section>';
+    '<h2>'+(hasRecap?e(copy.recap):e(copy.details))+'</h2><p class="event-page-description">'+e(description)+'</p>'+
+    '</div></div><div class="event-page-share"><h2>'+e(copy.share)+'</h2>'+sharing(canonical,title,settings)+'</div></div></section>';
   return {title,canonical,image,description:description.replace(/\s+/g,' ').slice(0,250),schema,content};
 }
 
