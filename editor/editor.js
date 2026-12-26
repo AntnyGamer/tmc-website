@@ -3909,7 +3909,7 @@ let globalVersion=0,globalRevision=0,designDraft;
 const globalFields=['header','footer','brand','surface','text','headings','body','radius','spacing','logo','headerDesktopPadding','headerMobilePadding'];
 
 const fonts=['gloock','instrument-sans','system-ui'];
-let readRegion={},readTypography,readWidgetCopy,readFaq,readNavigation;
+let readRegion={},readTypography,readWidgetCopy,readFaq,readNavigation,readEventCard;
 
 function widgetCopyEditor(overrides={}){
   const root=$('global-widget-copy');root.replaceChildren();const groups=[];
@@ -4290,6 +4290,8 @@ function getGlobal(){
   settings.faq=readFaq();
   const widgetCopy=readWidgetCopy?.();
   if(widgetCopy)settings.widgetCopy=widgetCopy;
+  const eventCard=readEventCard?.();
+  if(eventCard)settings.eventCard=eventCard;
   const typography=readTypography?.();
   if(typography)settings.typography=typography;
   return settings;
@@ -4305,6 +4307,21 @@ function setGlobal(settings,selectedTitle,defaults){
   for(const position of ['header','footer'])readRegion[position]=regionEditor(position,settings[position+'Layout']);
   readTypography=typographyEditor(settings.typography);
   readWidgetCopy=widgetCopyEditor(settings.widgetCopy);
+  const cardFields=['background','text','titleColor','border','borderWidth','radius','padding','shadow','hoverLift','imageFit','imageRatio','titleFont','titleSize','titleWeight','descriptionSize','buttonBackground','buttonText','buttonRadius','buttonTextSize'];
+  readEventCard=()=>{
+    const value={};
+    for(const key of cardFields){
+      const input=$('event-card-'+key);
+      if(!input.value.trim())continue;
+      if(['background','text','titleColor','border','buttonBackground','buttonText'].includes(key))value[key]=hexColor(input.value);
+      else if(['borderWidth','radius','padding','hoverLift','buttonRadius','titleSize','titleWeight','descriptionSize','buttonTextSize'].includes(key)){
+        if(!input.checkValidity())throw Error('Check the event card '+key+' setting.');
+        value[key]=Number(input.value);
+      }else value[key]=input.value;
+    }
+    return Object.keys(value).length?value:undefined;
+  };
+  for(const key of cardFields)$('event-card-'+key).value=settings.eventCard?.[key]??'';
   for(const name of globalFields){
     const input=$('global-'+name),property=settings[name];
     if(['headings','body'].includes(name)&&property&&![...input.options].some(item=>item.value===property)){
