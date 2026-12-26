@@ -239,9 +239,11 @@ export function eventCards(rows, past = false, copy = widgetCopyDefaults.events)
       details:calendarDetails,
       ...(calendarLocation ? { location:calendarLocation } : {})
     });
+    const calendarUrl = 'https://calendar.google.com/calendar/render?' + calendar;
+    const calendarOptionsId = 'tmc-calendar-options-' + item.id;
     const calendarBtn = $('.comp-mx25f21g').addClass('event-card-btn');
-    calendarBtn.attr({ href:'https://calendar.google.com/calendar/render?' + calendar, rel:'noopener noreferrer' });
-    calendarBtn.find('.label').text('Google Calendar');
+    calendarBtn.attr('href', '#' + calendarOptionsId);
+    calendarBtn.find('.label').text('Add to Calendar');
     const actions = $('.event-card-actions');
     if (registrationOpen) {
       actions.prepend($('<a>').addClass('event-card-btn event-registration-action').attr('href', registrationUrl).text('Register'));
@@ -261,7 +263,12 @@ export function eventCards(rows, past = false, copy = widgetCopyDefaults.events)
       '<p class="event-description">' + e(description) + '</p><div class="event-actions">' +
       (registrationOpen ? '<a class="event-registration-action" href="' + e(registrationUrl) + '">Register for this event</a>' : '') +
       (isVirtual ? '<a class="' + (registrationOpen ? 'event-secondary-action' : 'event-registration-action') + '" href="' + e(portalUrl) + '">Join in TMC Portal</a>' : '') +
-      '<a class="event-secondary-action" href="/events/' + e(item.id) + '">' + e(copy.view) + '</a></div></dialog>';
+      '<a class="event-secondary-action" href="/events/' + e(item.id) + '">' + e(copy.view) + '</a></div></dialog>' +
+      '<dialog class="event-details event-calendar-choice" id="' + e(calendarOptionsId) + '" aria-label="Add ' + e(item.title) + ' to your calendar">' +
+      '<form method="dialog"><button aria-label="' + e(copy.close) + '">×</button></form><h2>Add to Calendar</h2>' +
+      '<p class="event-meta">Choose how you’d like to add this event.</p><div class="event-actions">' +
+      '<a class="event-registration-action" href="' + e(calendarUrl) + '" target="_blank" rel="noopener noreferrer">Google Calendar</a>' +
+      '<a class="event-secondary-action" href="/events/' + e(item.id) + '?calendar=ics" download>Download .ics</a></div></dialog>';
   }).join('');
 }
 

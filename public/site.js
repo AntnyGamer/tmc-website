@@ -530,6 +530,14 @@ document.addEventListener('click', event => {
       inquiry.closest('form').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
     }
   }
+  const calendarOptions = event.target.closest('a[href^="#tmc-calendar-options-"]');
+  if (calendarOptions) {
+    const dialog = document.getElementById(calendarOptions.hash.slice(1));
+    if (dialog instanceof HTMLDialogElement) {
+      event.preventDefault();
+      dialog.showModal();
+    }
+  }
   const details = event.target.closest('a[href^="#tmc-event-details-"],[data-import-instance] a[href*="-tmc-event-details-"]');
   if (details) {
     const dialog = document.getElementById(details.hash.slice(1));
