@@ -126,6 +126,7 @@ export function updateBlog($,page,catalogue,variants,template,canvas){
   }
   for(const [index,post] of posts.entries()){
     const {article}=post;
+    const preview=article.summary||post.excerpt||'';
     let card=existing.get(post.id)??existing.get(post.path);
     if(!card){
       card=$(template).clone();
@@ -136,11 +137,11 @@ export function updateBlog($,page,catalogue,variants,template,canvas){
       });
       card.find('[data-component]').removeAttr('data-component');
       card.find('h2').first().text(post.heading);
-      card.find('.collapsible-text p').first().text(article.summary);
+      card.find('.collapsible-text p').first().text(preview);
       updateCover(card,post);
     }else if(post.managed){
       if(post.heading!==post.defaultHeading)card.find('h2').first().text(post.heading);
-      if(article.summary!==post.originalArticle?.summary)card.find('.collapsible-text p').first().text(article.summary);
+      if(preview&&preview!==post.originalArticle?.summary)card.find('.collapsible-text p').first().text(preview);
       if(article.cover!==post.originalArticle?.cover){
         updateCover(card,post);
       }
