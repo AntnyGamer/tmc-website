@@ -415,7 +415,7 @@
       "title": "Christian Events in South Jersey | The Moral Coalition",
       "path": "/events",
       "key": "events",
-      "lastmod": "2026-12-07",
+      "lastmod": "2026-12-26",
       "meta": {
         "description": "Browse upcoming and past TMC events in South Jersey, including community outreach, fundraisers, meetings, and ways to participate.",
         "robots": "max-image-preview:large",
@@ -731,14 +731,14 @@
       "indexable": true
     },
     "/blog/post/member-spotlight-monday-meet-thomas-petrowski": {
-      "title": "Member Spotlight Monday: Meet Thomas Petrowski | The Moral Coalition",
+      "title": "Member Spotlight: Meet Thomas Petrowski | The Moral Coalition",
       "path": "/blog/post/member-spotlight-monday-meet-thomas-petrowski",
       "key": "blog__post__member-spotlight-monday-meet-thomas-petrowski",
-      "lastmod": "2026-11-24",
+      "lastmod": "2026-12-26",
       "meta": {
         "description": "Meet Thomas Petrowski in The Moral Coalition's first Member Spotlight Monday, introducing the people and stories behind the organization.",
         "robots": "index, max-image-preview:large",
-        "og:title": "Member Spotlight Monday: Meet Thomas Petrowski | The Moral Coalition",
+        "og:title": "Member Spotlight: Meet Thomas Petrowski | The Moral Coalition",
         "og:description": "Every strong community has people whose steady presence helps give it shape. They show up, take part, encourage others, and remind everyone that a mission is lived out one person at a time. That is the heart behind Member Spotlight Mondays, a new weekly series from The Moral Coalition. Each Monday, we will highlight one member of the coalition, give them a chance to introduce themselves, and share what The Moral Coalition means to them. For our very first spotlight, we are proud to introduce...",
         "og:url": "https://www.themoralcoalition.org/blog/post/member-spotlight-monday-meet-thomas-petrowski",
         "og:site_name": "The Moral Coalition",
@@ -747,7 +747,7 @@
         "article:published_time": "2026-11-02T16:23:29.266Z",
         "article:modified_time": "2026-11-24T00:27:53.069Z",
         "twitter:card": "summary_large_image",
-        "twitter:title": "Member Spotlight Monday: Meet Thomas Petrowski | The Moral Coalition",
+        "twitter:title": "Member Spotlight: Meet Thomas Petrowski | The Moral Coalition",
         "twitter:description": "Every strong community has people whose steady presence helps give it shape. They show up, take part, encourage others, and remind everyone that a mission is lived out one person at a time. That is the heart behind Member Spotlight Mondays, a new weekly series from The Moral Coalition. Each Monday, we will highlight one member of the coalition, give them a chance to introduce themselves, and share what The Moral Coalition means to them. For our very first spotlight, we are proud to introduce..."
       },
       "schema": [
@@ -1615,12 +1615,12 @@
       "title": "The Moral Coalition Blog | News & Community Updates",
       "path": "/blog",
       "key": "blog",
-      "lastmod": "2026-12-03",
+      "lastmod": "2026-12-26",
       "meta": {
-        "description": "Read the latest news, event recaps, member spotlights, and articles from The Moral Coalition about Christian faith, moral values, and community outreach.",
+        "description": "Read news, event recaps, member spotlights, and articles from The Moral Coalition on Christian faith, moral values, and community outreach.",
         "robots": "max-image-preview:large",
         "og:title": "The Moral Coalition Blog | News & Community Updates",
-        "og:description": "Read the latest news, event recaps, member spotlights, and articles from The Moral Coalition about Christian faith, moral values, and community outreach.",
+        "og:description": "Read news, event recaps, member spotlights, and articles from The Moral Coalition on Christian faith, moral values, and community outreach.",
         "og:image": "https://www.themoralcoalition.org/media/341bf8_5da41766a9864e7c8802bc6522c5ac0f~mv2.png",
         "og:image:width": "2500",
         "og:image:height": "1330",
@@ -1629,73 +1629,133 @@
         "og:type": "website",
         "twitter:card": "summary_large_image",
         "twitter:title": "The Moral Coalition Blog | News & Community Updates",
-        "twitter:description": "Read the latest news, event recaps, member spotlights, and articles from The Moral Coalition about Christian faith, moral values, and community outreach.",
+        "twitter:description": "Read news, event recaps, member spotlights, and articles from The Moral Coalition on Christian faith, moral values, and community outreach.",
         "twitter:image": "https://www.themoralcoalition.org/media/341bf8_5da41766a9864e7c8802bc6522c5ac0f~mv2.png"
       },
-      "schema": [],
+      "schema": [
+        {
+          "@context": "https://schema.org",
+          "@type": "CollectionPage",
+          "@id": "https://www.themoralcoalition.org/blog#webpage",
+          "url": "https://www.themoralcoalition.org/blog",
+          "name": "The Moral Coalition Blog | News & Community Updates",
+          "description": "Read news, event recaps, member spotlights, and articles from The Moral Coalition on Christian faith, moral values, and community outreach.",
+          "isPartOf": {
+            "@id": "https://www.themoralcoalition.org/#website"
+          },
+          "publisher": {
+            "@id": "https://www.themoralcoalition.org/#organization"
+          }
+        }
+      ],
       "canonical": "https://www.themoralcoalition.org/blog",
       "indexable": true
     },
     "/blog/category/member-spotlight-monday": {
-      "title": "Member Spotlight Monday | The Moral Coalition",
+      "title": "Member Spotlights | The Moral Coalition",
       "path": "/blog/category/member-spotlight-monday",
       "key": "blog__category__member-spotlight-monday",
-      "lastmod": "2026-12-06",
+      "lastmod": "2026-12-26",
       "meta": {
-        "description": "Meet the members of The Moral Coalition through Member Spotlight Monday, featuring their stories, contributions, and experiences.",
+        "description": "Meet members of The Moral Coalition through personal stories, volunteer contributions, and community involvement.",
         "robots": "index, max-image-preview:large",
-        "og:title": "Member Spotlight Monday | The Moral Coalition",
-        "og:description": "Meet the members of The Moral Coalition through Member Spotlight Monday, featuring their stories, contributions, and experiences.",
+        "og:title": "Member Spotlights | The Moral Coalition",
+        "og:description": "Meet members of The Moral Coalition through personal stories, volunteer contributions, and community involvement.",
         "og:url": "https://www.themoralcoalition.org/blog/category/member-spotlight-monday",
         "og:site_name": "The Moral Coalition",
         "og:type": "website",
         "twitter:card": "summary_large_image",
-        "twitter:title": "Member Spotlight Monday | The Moral Coalition",
-        "twitter:description": "Meet the members of The Moral Coalition through Member Spotlight Monday, featuring their stories, contributions, and experiences."
+        "twitter:title": "Member Spotlights | The Moral Coalition",
+        "twitter:description": "Meet members of The Moral Coalition through personal stories, volunteer contributions, and community involvement."
       },
-      "schema": [],
+      "schema": [
+        {
+          "@context": "https://schema.org",
+          "@type": "CollectionPage",
+          "@id": "https://www.themoralcoalition.org/blog/category/member-spotlight-monday#webpage",
+          "url": "https://www.themoralcoalition.org/blog/category/member-spotlight-monday",
+          "name": "Member Spotlights | The Moral Coalition",
+          "description": "Meet members of The Moral Coalition through personal stories, volunteer contributions, and community involvement.",
+          "isPartOf": {
+            "@id": "https://www.themoralcoalition.org/#website"
+          },
+          "publisher": {
+            "@id": "https://www.themoralcoalition.org/#organization"
+          }
+        }
+      ],
       "canonical": "https://www.themoralcoalition.org/blog/category/member-spotlight-monday",
       "indexable": true
     },
     "/blog/category/official-policy-belief": {
-      "title": "Official Policy/Belief | The Moral Coalition",
+      "title": "Official Positions & Beliefs | The Moral Coalition",
       "path": "/blog/category/official-policy-belief",
       "key": "blog__category__official-policy-belief",
-      "lastmod": "2026-12-06",
+      "lastmod": "2026-12-26",
       "meta": {
-        "description": "Official positions and beliefs of The Moral Coalition on Christian morality, civic life, fidelity, and peaceful advocacy.",
+        "description": "Read The Moral Coalition’s published positions on Christian morality, civic life, relationships, and peaceful advocacy.",
         "robots": "index, max-image-preview:large",
-        "og:title": "Official Policy/Belief | The Moral Coalition",
-        "og:description": "Official positions and beliefs of The Moral Coalition on Christian morality, civic life, fidelity, and peaceful advocacy.",
+        "og:title": "Official Positions & Beliefs | The Moral Coalition",
+        "og:description": "Read The Moral Coalition’s published positions on Christian morality, civic life, relationships, and peaceful advocacy.",
         "og:url": "https://www.themoralcoalition.org/blog/category/official-policy-belief",
         "og:site_name": "The Moral Coalition",
         "og:type": "website",
         "twitter:card": "summary_large_image",
-        "twitter:title": "Official Policy/Belief | The Moral Coalition",
-        "twitter:description": "Official positions and beliefs of The Moral Coalition on Christian morality, civic life, fidelity, and peaceful advocacy."
+        "twitter:title": "Official Positions & Beliefs | The Moral Coalition",
+        "twitter:description": "Read The Moral Coalition’s published positions on Christian morality, civic life, relationships, and peaceful advocacy."
       },
-      "schema": [],
+      "schema": [
+        {
+          "@context": "https://schema.org",
+          "@type": "CollectionPage",
+          "@id": "https://www.themoralcoalition.org/blog/category/official-policy-belief#webpage",
+          "url": "https://www.themoralcoalition.org/blog/category/official-policy-belief",
+          "name": "Official Positions & Beliefs | The Moral Coalition",
+          "description": "Read The Moral Coalition’s published positions on Christian morality, civic life, relationships, and peaceful advocacy.",
+          "isPartOf": {
+            "@id": "https://www.themoralcoalition.org/#website"
+          },
+          "publisher": {
+            "@id": "https://www.themoralcoalition.org/#organization"
+          }
+        }
+      ],
       "canonical": "https://www.themoralcoalition.org/blog/category/official-policy-belief",
       "indexable": true
     },
     "/blog/category/bible-verses": {
-      "title": "Bible Verses | The Moral Coalition",
+      "title": "Bible Verse Reflections | The Moral Coalition",
       "path": "/blog/category/bible-verses",
       "key": "blog__category__bible-verses",
-      "lastmod": "2026-12-06",
+      "lastmod": "2026-12-26",
       "meta": {
-        "description": "Reflections and commentary on Bible verses and how Christian Scripture guides moral conduct and community life.",
+        "description": "Explore reflections on Bible verses and how Christian Scripture informs faith, moral conduct, and community life.",
         "robots": "index, max-image-preview:large",
-        "og:title": "Bible Verses | The Moral Coalition",
-        "og:description": "Reflections and commentary on Bible verses and how Christian Scripture guides moral conduct and community life.",
+        "og:title": "Bible Verse Reflections | The Moral Coalition",
+        "og:description": "Explore reflections on Bible verses and how Christian Scripture informs faith, moral conduct, and community life.",
         "og:url": "https://www.themoralcoalition.org/blog/category/bible-verses",
         "og:site_name": "The Moral Coalition",
         "og:type": "website",
         "twitter:card": "summary_large_image",
-        "twitter:title": "Bible Verses | The Moral Coalition",
-        "twitter:description": "Reflections and commentary on Bible verses and how Christian Scripture guides moral conduct and community life."
+        "twitter:title": "Bible Verse Reflections | The Moral Coalition",
+        "twitter:description": "Explore reflections on Bible verses and how Christian Scripture informs faith, moral conduct, and community life."
       },
-      "schema": [],
+      "schema": [
+        {
+          "@context": "https://schema.org",
+          "@type": "CollectionPage",
+          "@id": "https://www.themoralcoalition.org/blog/category/bible-verses#webpage",
+          "url": "https://www.themoralcoalition.org/blog/category/bible-verses",
+          "name": "Bible Verse Reflections | The Moral Coalition",
+          "description": "Explore reflections on Bible verses and how Christian Scripture informs faith, moral conduct, and community life.",
+          "isPartOf": {
+            "@id": "https://www.themoralcoalition.org/#website"
+          },
+          "publisher": {
+            "@id": "https://www.themoralcoalition.org/#organization"
+          }
+        }
+      ],
       "canonical": "https://www.themoralcoalition.org/blog/category/bible-verses",
       "indexable": true
     },
