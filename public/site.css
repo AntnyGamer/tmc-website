@@ -123,6 +123,7 @@ body{margin:0;font:10px Arial,Helvetica,sans-serif}
 #main_MF .category-header-content{flex-shrink:0;min-width:0}
 
 [data-ga-consent]{pointer-events:auto}
+#analytics-privacy{background:var(--wst-base-1-color,#f8f7fa)}
 [data-ga-prompt]{font:400 1rem/1.5 instrument-sans,sans-serif;padding:.75rem max(1rem,calc((100% - 68rem)/2));color:#2d2d3d;background:#f4f0fa}
 [data-ga-prompt] p{margin:.35rem 0}
 [data-ga-prompt] a{text-decoration:underline}

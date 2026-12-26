@@ -536,12 +536,10 @@ export function buildPage(page, options = {}) {
     '<p role="status" aria-live="polite"></p></aside>':'';
   if(analytics&&page.id==='/privacy-policy')$('main').append(
     '<section id="analytics-privacy" class="site-user-section" data-ga-consent><h2>Optional website measurement</h2>'+
-    '<p>Google Analytics helps us understand visits, device types, broad location, and how people find and use the website. '+
-    'On ordinary public pages, Google Ads measurement can attribute ad visits and contact submissions; we do not enable personalized advertising or remarketing. '+
-    'For ordinary browsing from a verified U.S. connection, analytics and non-personalized advertising measurement can start automatically. For other visits, we wait for you to choose. '+
-    'Google uses browser cookies and processes your connection address to estimate location. '+
-    'The website excludes form answers, applicant information, and verification links from measurement; membership application and verification pages do not enable advertising measurement. You can change your choice here anytime. '+
-    'Approximate country lookup uses <a href="https://db-ip.com/db/lite.php">IP Geolocation by DB-IP</a>.</p>'+
+    '<p>We use Google Analytics to understand website visits, devices, approximate location and usage, and Google Ads to measure advertising performance. We do not use personalized advertising or remarketing.</p>'+
+    '<p>Measurement may start automatically on ordinary pages for verified U.S. connections. Otherwise, we wait for your consent. Google uses cookies and IP addresses for measurement and approximate location.</p>'+
+    '<p>We exclude form answers, applicant information and verification links from measurement. Advertising measurement is disabled on membership application and verification pages.</p>'+
+    '<p>You can change your preferences here anytime. Country detection uses <a href="https://db-ip.com/db/lite.php">IP Geolocation by DB-IP</a>.</p>'+
     controls+
     '<p role="status" aria-live="polite">Measurement is optional.</p></section>');
   const hero=$('main img[src="'+homeHero+'"]').filter((_,node)=>!$(node).is('[hidden]')).first();
