@@ -226,7 +226,6 @@ export function eventCards(rows, past = false, copy = widgetCopyDefaults.events)
     if (cardNote) $('.comp-mx25f21b').after('<p class="event-join-note">' + cardNote + '</p>');
     $('.comp-mx283sox').attr('href', '#' + id);
     const times=calendarTimes(item);
-    const calendarBtn = $('.comp-mx25f21g').addClass('event-card-btn');
     const calendarDetails = [
       description,
       times.note,
@@ -240,9 +239,9 @@ export function eventCards(rows, past = false, copy = widgetCopyDefaults.events)
       details:calendarDetails,
       ...(calendarLocation ? { location:calendarLocation } : {})
     });
+    const calendarBtn = $('.comp-mx25f21g').addClass('event-card-btn');
     calendarBtn.attr({ href:'https://calendar.google.com/calendar/render?' + calendar, rel:'noopener noreferrer' });
     calendarBtn.find('.label').text('Google Calendar');
-    calendarBtn.after($('<a class="event-calendar" download>').attr('href','/events/'+item.id+'?calendar=ics').text('Apple Calendar / Outlook (.ics)'));
     const actions = $('.event-card-actions');
     if (registrationOpen) {
       actions.prepend($('<a>').addClass('event-card-btn event-registration-action').attr('href', registrationUrl).text('Register'));
