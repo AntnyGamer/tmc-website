@@ -95,7 +95,7 @@ function validStyleInput(name,value,control){
   return /^(?:0|(?:[0-9]|[1-9][0-9]{1,3})px)$/.test(value);
 }
 const state = { path:'/', doc:null, version:0, revision:0, pages:[], pageSettings:null, categories:[], selected:null, history:[], redo:[], saved:'', dirty:false, pagePending:false, sharedPending:false, view:'desktop', preview:false, busy:false };
-let creationKind,creationFrom,selectedAsset,assetList=[],insertingMedia=false,mediaPicker=null;
+let creationKind,creationSource,selectedAsset,assetList=[],insertingMedia=false,mediaPicker=null;
 const bulkAssets=new Set();
 let canvasStyle, resizeHandle, widthHandle, heightHandle, moveHandle, selectionBadge, readoutBadge, hover, baseline, baselineSections, canvasDoc, sectionSortable, layerSortable, arrangedSections;
 let publishResetTimer = null;
@@ -1983,7 +1983,7 @@ function openFrame(){
   composer?.unmount();
   $('canvas').src=key(withPath('canvas')+'&base=true&interactive='+String(state.preview));
 }
-async function loadPage(path, preserveEdits = false) {
+async function loadPage(path,{preserveEdits=false,editMode=false}={}) {
   const before = preserveEdits ? toJson(state.doc) : null;
   const draft = await request(withPath('draft',path));
   const article=Boolean((draft.document.page??draft.settings)?.article);
@@ -2010,7 +2010,10 @@ async function loadPage(path, preserveEdits = false) {
   }
   $('page').value=path;
   showPageSettings();
-  change(); openFrame(); setStatus('Draft loaded');
+  change();
+  if(editMode&&state.preview)setPreview(false);
+  else openFrame();
+  setStatus('Draft loaded');
 }
 function canonicalDraft(value){
   return JSON.stringify(value,(_key,item)=>item&&typeof item==='object'&&!Array.isArray(item)?Object.fromEntries(Object.keys(item).sort().map(key=>[key,item[key]])):item);
@@ -2114,7 +2117,7 @@ function changePage(path) {
   if(state.busy){$('page').value=state.path;return;}
   if(activeTextEdit?.()){$('page').value=state.path;return;}
   return task(async () => {
-    if(await leavePage())await loadPage(path,true);
+    if(await leavePage())await loadPage(path,{preserveEdits:true});
   });
 }
 $('page').addEventListener('change',()=>changePage($('page').value));
@@ -2524,8 +2527,10 @@ function startPage(kind,from=null){
 }
 async function showCreationDialog(kind,from){
   if(!await leavePage())return;
-  creationKind=kind; creationFrom=from;
-  const name=from?(state.doc.page??state.pageSettings).title+' copy':'';
+  creationKind=kind;
+  // Match the metadata to the saved body, including after Discard changes.
+  creationSource=from?{from,fromVersion:state.version,fields:JSON.parse(state.saved).page??state.pageSettings}:null;
+  const name=from?creationSource.fields.title+' copy':'';
   suggestedSlug=name?slugFor(name,kind==='article'):'';
   $('new-page-title').textContent=from?(kind==='article'?'Duplicate article':'Duplicate page'):kind==='article'?'New article':'New page';
   $('new-page-name').value=name;
@@ -2544,18 +2549,30 @@ $('new-page-name').addEventListener('input',()=>{
   suggestedSlug=$('new-page-name').value.trim()?slugFor($('new-page-name').value,creationKind==='article'):'';
   field.value=suggestedSlug;
 });
+$('new-page-dialog').addEventListener('cancel',event=>{
+  if($('new-page-form').inert)event.preventDefault();
+});
 $('new-page-form').addEventListener('submit',event=>{
   event.preventDefault();
+  const form=event.currentTarget;
   task(async()=>{
+    form.inert=true;
+    let created;
     try{
       const page={title:$('new-page-name').value.trim(),slug:$('new-page-slug').value.trim(),visibility:'public',navigation:false,navOrder:100};
-      if(creationKind==='article')page.article=creationFrom?(state.doc.page??state.pageSettings).article:
-        {author:'The Moral Coalition',date:new Date().toISOString().slice(0,10),summary:'',cover:'',categories:[],tags:[]};
-      const created=await request('page',{page,...(creationFrom?{from:creationFrom}:{})});
+      if(creationKind==='article')page.article=creationSource?.fields.article??
+        {author:'The Moral Coalition',date:wallTime(new Date(),'local').slice(0,10),summary:'',cover:'',categories:[],tags:[]};
+      const {from,fromVersion}=creationSource??{};
+      created=await request('page',{page,from,fromVersion});
       await reloadIndex();
-      $('new-page-dialog').close();
-      await loadPage(created.id);
-    }catch(error){$('new-page-error').textContent=error.message;}
+      await loadPage(created.id,{editMode:true});
+    }catch(error){
+      if(created)throw Error('Draft created. Reload to open it. '+error.message);
+      $('new-page-error').textContent=error.message;
+    }finally{
+      form.inert=false;
+      if(created)$('new-page-dialog').close();
+    }
   });
 });
 const markFor={B:'strong',STRONG:'strong',I:'em',EM:'em',U:'u',S:'s',STRIKE:'s',DEL:'s'};
@@ -3089,11 +3106,10 @@ function openArticle(item,action){
   task(async()=>{
     if(state.path!==item.id){
       if(!await leavePage())return;
-      await loadPage(item.id,true);
+      await loadPage(item.id,{preserveEdits:true,editMode:true});
       if(state.path!==item.id)return;
-    }
+    }else if(state.preview)setPreview(false);
     articlesDialog.close();
-    if(state.preview)setPreview(false);
     return action?.();
   });
 }
@@ -3119,7 +3135,7 @@ function setArticleVisibility(item,visibility){
       const {protected:_protected,...page}=draft.document.page??draft.settings;
       await request('draft',{path:item.id,version:item.version,document:{...draft.document,page:{...page,visibility}}});
       await reloadIndex();
-      if(state.path===item.id)await loadPage(item.id,true);
+      if(state.path===item.id)await loadPage(item.id,{preserveEdits:true});
       await loadArticles(visibility==='trash'?'Moved to trash.':'Article restored.');
     }catch(error){articleError(error);}
   });

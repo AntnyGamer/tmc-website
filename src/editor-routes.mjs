@@ -21,7 +21,7 @@ const writeDraft = z.strictObject({ path: z.string(), version, document: documen
 const publication = z.strictObject({ path: z.string(), version, revision: version, sharedVersion:version.optional() });
 const restore = z.strictObject({ version, revision: version });
 const discard = z.strictObject({ path: z.string(), version });
-const create = z.strictObject({ page: pageSettingsSchema, from:z.string().max(180).optional() });
+const create = z.strictObject({ page: pageSettingsSchema, from:z.string().max(180).optional(), fromVersion:version.optional() });
 const mediaEdit=z.strictObject({file:z.string(),name:z.string().min(1).max(120),alt:z.string().max(350),archived:z.boolean()});
 const mediaBatch=z.strictObject({files:z.array(z.string().max(80)).min(1).max(100)
   .refine(files=>new Set(files).size===files.length),archived:z.boolean()});
@@ -268,9 +268,13 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
     return res.json({source,destination:destination.path,status});
   });
   router.post('/page', (req,res)=>{
-    const {page:fields,from}=parse(create,req.body);
+    const {page:fields,from,fromVersion}=parse(create,req.body);
+    const source=from?store.draft(from):null;
+    if(fromVersion!==undefined&&source?.version!==fromVersion){
+      throw Object.assign(Error('The original draft changed. Reload it before duplicating.'),{status:409});
+    }
     const id=newPageId();
-    const doc=from?store.draft(from).document:null;
+    const doc=source?.document;
     const template=from?findPage(from,doc??emptyDocument()).key:undefined;
     const created={...(doc??emptyDocument()),page:fields};
     if(!from&&fields.article)appendArticleBody(created);

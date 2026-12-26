@@ -86,6 +86,21 @@ test('scheduled articles survive a reopen, publish only their saved version, and
   assert.equal(reopened.publishScheduled(later,commitScheduledArticle),0);
 });
 
+test('duplicating a draft checks the original version before copying content',async t=>{
+  const {manage}=await start(t);
+  const page=articles('original','Original');
+  const {id,version}=await (await manage('page',{page})).json();
+  const copy={page:articles('duplicate','Duplicate'),from:id,fromVersion:version};
+  const {document}=await (await manage('draft?path='+encodeURIComponent(id))).json();
+  document.seo.description='Revised description';
+  const updated=await (await manage('draft',{path:id,version,document})).json();
+  assert.equal((await manage('page',copy)).status,409);
+  const created=await manage('page',{...copy,fromVersion:updated.version});
+  assert.equal(created.status,201);
+  const duplicate=await (await manage('draft?path='+encodeURIComponent((await created.json()).id))).json();
+  assert.equal(duplicate.document.seo.description,document.seo.description);
+});
+
 test('blog filters include categories and cards only for published articles',async t=>{
   const {get,manage}=await start(t);
   const index=await (await manage('index')).json();
