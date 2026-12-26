@@ -171,7 +171,7 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
     const drafts=store.draftDocuments();
     const routes=pageCatalogue(seed,{...published.documents,...drafts});
     res.json({
-      pages:[...routes.byId.values()].map(page=>({id:page.id,path:page.path,title:page.title,visibility:page.visibility})),
+      pages:[...routes.byId.values()].map(page=>({id:page.id,path:page.path,title:page.title,defaultHeading:page.defaultHeading,visibility:page.visibility})),
       categories:seed.categories.map(({slug,label,title})=>({slug,label:label||title})),
       media:Object.keys(media).filter(name=>!name.endsWith('.mp4'))
     });
@@ -344,7 +344,11 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
         ({gallery,photo,altText,caption,description})));
     }
     if(req.query.media==='featuredVideos'&&!settings.featuredVideos)defaults.featuredVideos=seed.cms.TmcFeaturedVideos;
-    res.json({version:draft.version,revision:id,defaults,pending:!sameSettings(draft.document,documents[siteSettingsId],documents),settings:{...settings,socials:socialLinks(settings.socials)}});
+    const current=effectiveSettings(documents[siteSettingsId],documents);
+    const next={...settings,socials:socialLinks(settings.socials)};
+    const changedKeys=[...new Set([...Object.keys(current),...Object.keys(next)])]
+      .filter(key=>!isDeepStrictEqual(current[key],next[key]));
+    res.json({version:draft.version,revision:id,defaults,pending:changedKeys.length>0,changedKeys,settings:next});
   });
   router.post('/site-settings',(req,res)=>{
     if(Object.hasOwn(req.body??{},'settings')){
@@ -394,7 +398,7 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
     const page = findPage(req.query.path);
     const document=req.query.base==='true'?null:store.draft(page.id).document;
     const events = page.path === '/events' || document?.sections.some(section=>section.imported?.source==='events') ?
-      pageEvents(await getEvents()) : {};
+      {...pageEvents(await getEvents()),eventsUnavailable:!getEvents.ready} : {};
     res.set('Content-Security-Policy', "default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'self'; form-action 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://portal.themoralcoalition.org; media-src 'self'; frame-src https://www.youtube-nocookie.com");
     const teamDocument=page.id===teamPageId?document:store.draft(teamPageId).document;
     const published=store.published().documents;

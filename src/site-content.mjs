@@ -95,6 +95,13 @@ export function updateBlog($,page,catalogue,variants,template,canvas){
   }
   const posts=[...catalogue.byId.values()].filter(item=>item.article&&item.visibility==='public'&&
     (!category||item.article.categories.includes(category))).sort((a,b)=>b.article.date.localeCompare(a.article.date));
+  const groups=new Map();
+  if(!category){
+    for(const slug of new Set(posts.flatMap(post=>post.article.categories))){
+      const group=catalogue.byId.get('/blog/category/'+slug);
+      if(group?.visibility==='public')groups.set(slug,group.heading);
+    }
+  }
   const visiblePaths=new Set(posts.flatMap(post=>[post.id,post.path]));
   for(const [path,card] of existing){
     if(!visiblePaths.has(path))card.remove();
@@ -139,8 +146,19 @@ export function updateBlog($,page,catalogue,variants,template,canvas){
       }
     }
     if(canvas)card.attr('data-article-id',post.id);
+    if(!category)card.attr('data-post-categories',article.categories.filter(slug=>groups.has(slug)).join(' '));
     card.find('a[href^="/blog/post/"]').attr('href',post.path);
     list.append(card);
   }
   list.closest('.repeater').addClass('blog-listing');
+  if(!category&&posts.length){
+    const filters=$('<div class="blog-filters" role="search" aria-label="Blog" hidden>');
+    const search=$('<input type="search" placeholder="Search articles" aria-label="Search articles">');
+    const select=$('<select aria-label="Filter articles by category"><option value="">All categories</option></select>');
+    for(const [slug,title] of groups)select.append($('<option>').val(slug).text(title));
+    filters.append(search);
+    if(select.children().length>1)filters.append(select);
+    filters.append('<p role="status"></p>');
+    list.before(filters);
+  }
 }

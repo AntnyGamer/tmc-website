@@ -14,7 +14,8 @@ export function createCanvasTools({
   let anchor,sorter,editing;
   // A click away from shared text saves its own draft before changing context.
   document.addEventListener('click',event=>{
-    if(!editing||bar.contains(event.target))return;
+    // These actions wait for this edit and then finish their own work.
+    if(!editing||bar.contains(event.target)||event.target.closest('#save,#publish,#preview'))return;
     if(editing()){
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -347,7 +348,7 @@ export function createCanvasTools({
           label:a.textContent.trim(),href:a.getAttribute('href'),children:[]
         }));
         const note=document.createElement('p');
-        note.textContent='Saving creates a custom menu. Clear Custom menu in Site design to return to automatic page links.';
+        note.textContent='Saving creates a custom menu. Turn off the custom menu in Site design to return to automatic page links.';
         root.append(note);
       }
       // Every menu renders the parent link followed by its dropdown links.

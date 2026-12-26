@@ -1,5 +1,29 @@
 'use strict';
 
+for(const filters of document.querySelectorAll('.blog-filters')){
+  const input=filters.querySelector('input'),select=filters.querySelector('select');
+  const cards=[...filters.nextElementSibling?.querySelectorAll('[data-post-categories]')??[]];
+  if(!cards.length)continue;
+  const matches=cards.map(card=>({
+    card, text:card.textContent.replace(/\s+/g,' ').toLowerCase(), categories:card.dataset.postCategories.split(' ')
+  }));
+  const status=filters.querySelector('[role=status]');
+  const update=()=>{
+    const query=input.value.trim().toLowerCase();
+    let count=0;
+    for(const {card,text,categories} of matches){
+      card.hidden=!text.includes(query)||Boolean(select?.value&&!categories.includes(select.value));
+      if(!card.hidden)count++;
+    }
+    status.textContent=!count?'No matching articles. Try another search or category.':
+      query||select?.value?count+(count===1?' article':' articles'):'';
+  };
+  input.addEventListener('input',update);
+  select?.addEventListener('change',update);
+  filters.hidden=false;
+  update();
+}
+
 for(const group of document.querySelectorAll('[data-share-url]')){
   const url=group.dataset.shareUrl;
   const title=group.dataset.shareTitle;

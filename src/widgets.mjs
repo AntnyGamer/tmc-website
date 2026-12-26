@@ -31,7 +31,7 @@ export function defaultFaq(rows, overrides) {
     questions: items.map(({title, answer, homePosition}, j) => ({
       title: value('id:faq-questions-' + i + '/div:' + j + '/h3:0/button:0/span:0', title),
       answer: value('id:faq-answer-' + i + '-' + j + '/div:0/p:0', answer),
-      homePosition
+      ...(homePosition?{homePosition}:{})
     }))
   }));
 }
@@ -244,6 +244,8 @@ export function eventCards(rows, past = false, copy = widgetCopyDefaults.events)
         ...(calendarLocation ? { location:calendarLocation } : {})
       });
       calendarBtn.attr({ href:'https://calendar.google.com/calendar/render?' + calendar, rel:'noopener noreferrer' });
+      calendarBtn.find('.label').text('Google Calendar');
+      calendarBtn.after($('<a class="event-calendar" download>').attr('href','/events/'+item.id+'?calendar=ics').text('Apple Calendar / Outlook (.ics)'));
     } else calendarBtn.attr('hidden', '');
     const actions = $('.event-card-actions');
     if (registrationOpen) {
@@ -268,9 +270,14 @@ export function eventCards(rows, past = false, copy = widgetCopyDefaults.events)
   }).join('');
 }
 
-function upcomingEvents(rows, copy = widgetCopyDefaults.events) {
+function upcomingEvents(rows, copy, unavailable) {
   const $ = load(upcomingLayout, {}, false);
   const list = $('ul');
+  if(!rows.length){
+    const message=unavailable?'We couldn’t load upcoming events. Please try again shortly.':'No upcoming events are scheduled right now.';
+    list.replaceWith($('<p class="events-empty">').text(message));
+    return $.html();
+  }
   const cards = load(eventCards(rows, false, copy), {}, false);
   list.append(cards('li').toArray().map(card=>cards.html(card)).join(''));
   return $.html() + cards('dialog').toArray().map(dialog=>cards.html(dialog)).join('');
@@ -332,7 +339,7 @@ function configureFormMarkup(markup,kind,settings){
   return $.html();
 }
 
-export function renderSlot(slot, { cms, variants, mode, portal, upcoming, contactKey, teamMembers, teamLabels, siteSettings, canvas, interactive, catalogue, donationHref }) {
+export function renderSlot(slot, { cms, variants, mode, portal, upcoming, eventsUnavailable, contactKey, teamMembers, teamLabels, siteSettings, canvas, interactive, catalogue, donationHref }) {
   const labels = group => ({...widgetCopyDefaults[group],...siteSettings?.widgetCopy?.[group]});
   const videos=siteSettings?.featuredVideos??cms.TmcFeaturedVideos;
   switch (slot) {
@@ -344,7 +351,7 @@ export function renderSlot(slot, { cms, variants, mode, portal, upcoming, contac
     case 'videos': return '<div class="video-root"><div class="video-gallery">' + videos.map(item=>youtubeVideo(item,false,labels('videos'))).join('') + '</div></div>';
     case 'team': return team(teamMembers ?? cms.TmcTeamMembers, variants, teamLabels);
     case 'galleries': return galleries(siteSettings?.albums??eventAlbums(cms.TmcEventPhotos), variants,labels('galleries'));
-    case 'upcoming': return upcomingEvents(upcoming,labels('events'));
+    case 'upcoming': return upcomingEvents(upcoming,labels('events'),eventsUnavailable);
     default: throw Error('Unknown site widget: ' + slot);
   }
 }

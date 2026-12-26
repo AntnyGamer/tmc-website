@@ -183,8 +183,11 @@ export function contentStore(file) {
     draftDocuments() { return Object.fromEntries(drafts.all().map(row=>[row.path,JSON.parse(row.data)])); },
     save(path, expected, document, actor) {
       return transactional(() => {
-        const version = draft.get(path)?.version ?? 0;
+        const record = draft.get(path);
+        const version = record?.version ?? 0;
         if (version !== expected) throw conflict();
+        // A repeated Save must not invalidate the version scheduled for publication.
+        if (record && isDeepStrictEqual(JSON.parse(record.data), document)) return { version };
         writeDraft.run(path, version + 1, JSON.stringify(document), actor, iso());
         removeSchedule.run(path);
         return { version: version + 1 };
