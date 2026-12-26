@@ -101,6 +101,31 @@ test('duplicating a draft checks the original version before copying content',as
   assert.equal(duplicate.document.seo.description,document.seo.description);
 });
 
+test('a blank blog summary previews visible published prose until the author supplies a summary',async t=>{
+  const {get,manage}=await start(t);
+  const page=articles('reading-room','Reading room');
+  page.article.summary='';
+  const {id,version}=await (await manage('page',{page})).json();
+  const {document}=await (await manage('draft?path='+encodeURIComponent(id))).json();
+  const section=document.sections[0];
+  document.changes[section.id]={prose:[{type:'p',runs:[{text:'Opening ',marks:['strong']},{text:'sentence.'}]}]};
+  document.changes[section.blocks[0].id]={text:'Removed content',removed:true};
+  const save=async version=>(await manage('draft',{path:id,version,document})).json();
+  const publish=async(version,revision)=>(await manage('publish',{path:id,version,revision})).json();
+  const preview=async()=>{
+    const blog=load(await (await get('/blog')).text());
+    return blog('a[href="'+page.slug+'"]').first().closest('li').find('.collapsible-text p').first().text();
+  };
+  const saved=await save(version);
+  const published=await publish(saved.version,0);
+  assert.equal(await preview(),'Opening sentence.');
+  document.page.article.summary='Custom introduction';
+  const changed=await save(saved.version);
+  assert.equal(await preview(),'Opening sentence.');
+  await publish(changed.version,published.id);
+  assert.equal(await preview(),'Custom introduction');
+});
+
 test('blog filters include categories and cards only for published articles',async t=>{
   const {get,manage}=await start(t);
   const index=await (await manage('index')).json();
