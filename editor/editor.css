@@ -909,3 +909,76 @@ body>header.studio-bar{
   .viewport-pills{background:#20222a;border-color:#454957}
   .viewport-pills button[aria-pressed=true]{background:#353947;color:#d6c7ff}
 }
+
+/* Clear, compact accordion groups in site appearance */
+#global-dialog>.fields{gap:10px}
+#global-dialog .design-group{
+  overflow:hidden;
+  border:1px solid var(--line);
+  border-radius:8px;
+  background:var(--paper);
+}
+#global-dialog .design-group>summary{
+  display:list-item;
+  min-height:44px;
+  padding:10px 13px;
+  background:var(--surface);
+  color:var(--ink);
+  font-size:12.5px;
+  font-weight:650;
+  cursor:pointer;
+  transition:background .12s ease,color .12s ease;
+}
+#global-dialog .design-group>summary:hover{background:var(--list-hover)}
+#global-dialog .design-group[open]>summary{
+  background:var(--selected);
+  border-bottom:1px solid var(--line);
+  color:var(--ink);
+}
+#global-dialog .design-group>summary::marker{color:var(--studio-brand)}
+#global-dialog .design-group> :not(summary){margin-inline:0}
+#global-dialog .design-group>.fields{margin-inline:13px}
+#global-dialog .design-group>p{margin:10px 13px;color:var(--muted);font-size:12px;line-height:1.5}
+#global-dialog .design-group>.fields,
+#global-dialog .design-group>.site-design-fields{padding:4px 0 13px}
+#global-dialog .design-group>.fields:empty{display:none}
+#global-dialog .design-group .fields details{
+  border:1px solid var(--line);
+  border-radius:6px;
+  overflow:hidden;
+}
+#global-dialog .design-group .fields details>summary{padding:9px 11px;cursor:pointer;font-weight:600}
+#global-dialog .design-group .fields details[open]>summary{border-bottom:1px solid var(--line);background:var(--surface)}
+#global-dialog .site-design-fields{padding-inline:13px}
+.file-upload-field[hidden]{display:none}
+.file-upload-field{
+  display:grid;
+  justify-items:center;
+  gap:8px;
+  width:100%;
+  padding:12px;
+  border:1px dashed var(--list-border);
+  border-radius:8px;
+  background:var(--surface);
+  text-align:center;
+  color:var(--ink);
+  font-weight:600;
+}
+.file-upload-field input[type=file]{
+  display:block;
+  width:min(100%,560px);
+  max-width:100%;
+  margin-inline:auto;
+  padding:7px 9px;
+  border:1px solid var(--line);
+  border-radius:6px;
+  background:var(--paper);
+  color:var(--ink);
+  font:inherit;
+  font-weight:400;
+  text-align:start;
+}
+@media(max-width:560px){
+  #global-dialog .site-design-fields{grid-template-columns:minmax(0,1fr)}
+  #global-dialog .design-group>summary{min-height:42px}
+}

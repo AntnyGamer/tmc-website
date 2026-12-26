@@ -336,6 +336,30 @@
       </div>
       <details><summary>Typography presets</summary><div id="global-typography" class="fields"></div></details>
       </div></details>
+      <details class="design-group" id="design-event-cards"><summary>Event card design</summary>
+        <p>Customize the appearance of upcoming event cards across the website. Leave a field empty to use the site default.</p>
+        <div class="site-design-fields" id="global-event-cards">
+          <label>Card background <input id="event-card-background" placeholder="#f8f7fa"></label>
+          <label>Card text color <input id="event-card-text" placeholder="#2d2d3d"></label>
+          <label>Title color <input id="event-card-titleColor" placeholder="#2d2d3d"></label>
+          <label>Title font <select id="event-card-titleFont"><option value="">Site default</option><option value="gloock">Gloock</option><option value="instrument-sans">Instrument Sans</option><option value="system-ui">System</option></select></label>
+          <label>Title size (px) <input id="event-card-titleSize" type="number" min="14" max="48"></label>
+          <label>Title weight <input id="event-card-titleWeight" type="number" min="300" max="900" step="100"></label>
+          <label>Description size (px) <input id="event-card-descriptionSize" type="number" min="12" max="24"></label>
+          <label>Border color <input id="event-card-border" placeholder="#5e4d8b"></label>
+          <label>Border width (px) <input id="event-card-borderWidth" type="number" min="0" max="12"></label>
+          <label>Corner radius (px) <input id="event-card-radius" type="number" min="0" max="40"></label>
+          <label>Inner padding (px) <input id="event-card-padding" type="number" min="0" max="48"></label>
+          <label>Shadow <select id="event-card-shadow"><option value="">Site default</option><option value="none">None</option><option value="subtle">Subtle</option><option value="medium">Medium</option><option value="strong">Strong</option></select></label>
+          <label>Hover lift (px) <input id="event-card-hoverLift" type="number" min="0" max="12"></label>
+          <label>Image fit <select id="event-card-imageFit"><option value="">Site default</option><option value="contain">Fit entire image</option><option value="cover">Fill and crop</option></select></label>
+          <label>Image ratio <select id="event-card-imageRatio"><option value="">Site default</option><option value="auto">Original</option><option value="1 / 1">Square</option><option value="4 / 3">4:3</option><option value="16 / 9">16:9</option><option value="3 / 2">3:2</option></select></label>
+          <label>Button background <input id="event-card-buttonBackground" placeholder="#5e4d8b"></label>
+          <label>Button text color <input id="event-card-buttonText" placeholder="#ffffff"></label>
+          <label>Button corner radius (px) <input id="event-card-buttonRadius" type="number" min="0" max="50"></label>
+          <label>Button text size (px) <input id="event-card-buttonTextSize" type="number" min="12" max="24"></label>
+        </div>
+      </details>
       <details class="design-group" id="design-faq"><summary>Frequently asked questions</summary>
         <p>Changes apply to the FAQ page and the homepage. Edit the button and footer link under Built-in widget wording.</p>
         <div class="fields" id="global-faq"></div>
@@ -351,7 +375,7 @@
       <div class="media-filters"><label>Search <input id="media-filter" type="search" placeholder="Find assets"></label>
       <label>Filter <select id="media-kind"><option value="">All assets</option><option value="image">Images</option><option value="video">Videos</option><option value="font">Fonts</option><option value="archived">Archived</option></select></label>
       <label>Sort by <select id="media-sort"><option value="">Default order</option><option value="name">Name A–Z</option><option value="size">Largest first</option></select></label></div>
-      <label id="media-upload-field" hidden>Upload images, MP4s, or WOFF2 fonts <input id="media-file" type="file" multiple accept="image/png,image/jpeg,image/webp,image/avif,video/mp4,font/woff2,.woff2"></label>
+      <label id="media-upload-field" class="file-upload-field" hidden>Upload images, MP4s, or WOFF2 fonts <input id="media-file" type="file" multiple accept="image/png,image/jpeg,image/webp,image/avif,video/mp4,font/woff2,.woff2"></label>
       <details class="media-bulk"><summary>Manage multiple assets <span id="media-bulk-count"></span></summary><div class="inline" role="group" aria-label="Manage selected assets">
         <button type="button" id="media-select-visible">Select visible uploads</button><button type="button" id="media-clear" disabled>Clear selection</button><button type="button" id="media-bulk-archive" disabled>Archive selected</button>
         <button type="button" id="media-bulk-restore" disabled>Restore selected</button>

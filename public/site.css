@@ -839,12 +839,12 @@ main.managed-content:has(>.managed-intro>[data-site-slot=faq-page]){background:v
 
 /* Give upcoming events a little more definition without changing the site palette. */
 #main_MF .comp-mx25f1zi{
-  overflow:hidden;border:1px solid #5e4d8b40;
+  overflow:hidden;border:2px solid #5e4d8b66;
   border-radius:12px;background:var(--wst-base-1-color,#f8f7fa);
   box-shadow:0 5px 18px #29213b12;transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease
 }
 #main_MF .comp-mx25f1zi:hover{
-  transform:translateY(-3px);border-color:#5e4d8b80;
+  transform:translateY(-3px);border-color:#5e4d8b;
   box-shadow:0 10px 26px #29213b1c
 }
 #main_MF .comp-mx25f1zi .comp-mx25f1zj{overflow:hidden;border-radius:8px;background:var(--wst-shade-1-color,#edebf5)}
@@ -852,4 +852,9 @@ main.managed-content:has(>.managed-intro>[data-site-slot=faq-page]){background:v
 #main_MF .comp-mx25f1zi .comp-mx25f21b time{display:inline-block;color:var(--wst-accent-1-color,#5e4d8b);font:600 14px/1.4 instrument-sans,Arial,sans-serif;letter-spacing:.015em}
 #main_MF .comp-mx25f1zi .comp-mx25f2021 p{line-height:1.55}
 @media(max-width:700px){#main_MF .comp-mx25f1zi{border-radius:10px}}
+.event-calendar-choice .event-actions{display:grid;grid-template-columns:1fr;gap:10px}
+.event-calendar-choice .event-actions>a{box-sizing:border-box;display:flex;align-items:center;justify-content:center;min-height:44px;padding:10px 18px;border:1px solid #5e4d8b;border-radius:50px;text-decoration:none;font:600 15px/1.25 instrument-sans,Arial,sans-serif}
+.event-calendar-choice .event-actions>a.event-registration-action{background:#5e4d8b;color:#fff}
+.event-calendar-choice .event-actions>a.event-secondary-action{background:transparent;color:#5e4d8b}
+.event-calendar-choice .event-actions>a:hover{background:#514277;color:#fff;border-color:#514277}
 @media(prefers-reduced-motion:reduce){#main_MF .comp-mx25f1zi{transition:none}#main_MF .comp-mx25f1zi:hover{transform:none}}
