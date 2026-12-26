@@ -57,6 +57,15 @@ export function eventDateRange(event, style = {dateStyle:'full',timeStyle:'short
   return zone?range+' '+zone.value:range;
 }
 
+const stamp=date=>new Date(date).toISOString().replace(/[-:]|\.\d{3}/g,'');
+export function calendarTimes(event){
+  const start=Date.parse(event.start),end=Date.parse(event.end);
+  return {
+    start:stamp(start),end:stamp(end>start?end:start+3_600_000),
+    note:end>start?'':'End time not specified. The calendar shows a one-hour placeholder.'
+  };
+}
+
 // RFC 5545 content lines fold at 75 octets, including continuation whitespace.
 function foldLine(line){
   let result='',width=0;
@@ -69,15 +78,14 @@ function foldLine(line){
   return result;
 }
 export function eventCalendar(event){
-  const stamp=date=>new Date(date).toISOString().replace(/[-:]|\.\d{3}/g,'');
   const escape=value=>value.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g,'')
     .replace(/[\\;,]/g,'\\$&').replace(/\r\n?|\n/g,'\\n');
-  const start=Date.parse(event.start),end=Date.parse(event.end);
+  const {start,end,note}=calendarTimes(event);
   const url='https://www.themoralcoalition.org/events/'+event.id;
-  const notes=[eventText(event.description),end>start?'':'End time not specified. The calendar shows a one-hour placeholder.',url];
+  const notes=[eventText(event.description),note,url];
   return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//The Moral Coalition//Events//EN','BEGIN:VEVENT',
-    'UID:event-'+event.id+'@themoralcoalition.org','DTSTAMP:'+stamp(Date.now()),'DTSTART:'+stamp(start),
-    'DTEND:'+stamp(end>start?end:start+3600000),'SUMMARY:'+escape(event.title),
+    'UID:event-'+event.id+'@themoralcoalition.org','DTSTAMP:'+stamp(Date.now()),'DTSTART:'+start,
+    'DTEND:'+end,'SUMMARY:'+escape(event.title),
     'LOCATION:'+escape(eventLocationLabel(event)),'DESCRIPTION:'+escape(notes.filter(Boolean).join('\n\n')),
     'URL:'+url,'END:VEVENT','END:VCALENDAR',''].map(foldLine).join('\r\n');
 }

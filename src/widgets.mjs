@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { load } from 'cheerio';
 import { address, escape as e, picture } from './html.mjs';
 import { applicationTermsVersion } from './forms.mjs';
-import {eventDateRange,eventLocationLabel,eventPresentation,pastEventDate,isVirtualEvent} from './events.mjs';
+import {calendarTimes,eventDateRange,eventLocationLabel,eventPresentation,pastEventDate,isVirtualEvent} from './events.mjs';
 import {widgetCopyDefaults,canvasCopyKey, youtubeId, faqDefaults, footerDefaults, homepageQuestions, stepButton, teamMarkup, teamPortraitSizes} from '../editor/components.js';
 
 const partial = name => readFileSync(new URL('../content/partials/' + name + '.html', import.meta.url), 'utf8');
@@ -225,28 +225,24 @@ export function eventCards(rows, past = false, copy = widgetCopyDefaults.events)
     const cardNote = item.registrationRequired && registrationOpen ? 'Registration is required to attend.' : '';
     if (cardNote) $('.comp-mx25f21b').after('<p class="event-join-note">' + cardNote + '</p>');
     $('.comp-mx283sox').attr('href', '#' + id);
-    const compact = timestamp => new Date(timestamp).toISOString().replace(/[-:]|\.\d{3}/g, '');
-    const endMs = Date.parse(item.end);
-    const hasEnd = Number.isFinite(endMs) && endMs > startMs;
+    const times=calendarTimes(item);
     const calendarBtn = $('.comp-mx25f21g').addClass('event-card-btn');
-    if (Number.isFinite(startMs)) {
-      const calendarDetails = [
-        description,
-        hasEnd ? '' : 'End time not specified. The displayed calendar duration is a placeholder.',
-        isVirtual ? (registrationOpen ? 'Register for joining details: ' + registrationUrl : 'Joining details for members: ' + portalUrl) : ''
-      ].filter(Boolean).join('\n\n');
-      const calendarLocation = item.location?.trim() || (item.mode === 'remote' ? 'Online' : '');
-      const calendar = new URLSearchParams({
-        action:'TEMPLATE',
-        text:item.title,
-        dates:compact(startMs) + '/' + compact(hasEnd ? endMs : startMs + 3_600_000),
-        details:calendarDetails,
-        ...(calendarLocation ? { location:calendarLocation } : {})
-      });
-      calendarBtn.attr({ href:'https://calendar.google.com/calendar/render?' + calendar, rel:'noopener noreferrer' });
-      calendarBtn.find('.label').text('Google Calendar');
-      calendarBtn.after($('<a class="event-calendar" download>').attr('href','/events/'+item.id+'?calendar=ics').text('Apple Calendar / Outlook (.ics)'));
-    } else calendarBtn.attr('hidden', '');
+    const calendarDetails = [
+      description,
+      times.note,
+      isVirtual ? (registrationOpen ? 'Register for joining details: ' + registrationUrl : 'Joining details for members: ' + portalUrl) : ''
+    ].filter(Boolean).join('\n\n');
+    const calendarLocation = item.location?.trim() || (item.mode === 'remote' ? 'Online' : '');
+    const calendar = new URLSearchParams({
+      action:'TEMPLATE',
+      text:item.title,
+      dates:times.start + '/' + times.end,
+      details:calendarDetails,
+      ...(calendarLocation ? { location:calendarLocation } : {})
+    });
+    calendarBtn.attr({ href:'https://calendar.google.com/calendar/render?' + calendar, rel:'noopener noreferrer' });
+    calendarBtn.find('.label').text('Google Calendar');
+    calendarBtn.after($('<a class="event-calendar" download>').attr('href','/events/'+item.id+'?calendar=ics').text('Apple Calendar / Outlook (.ics)'));
     const actions = $('.event-card-actions');
     if (registrationOpen) {
       actions.prepend($('<a>').addClass('event-card-btn event-registration-action').attr('href', registrationUrl).text('Register'));

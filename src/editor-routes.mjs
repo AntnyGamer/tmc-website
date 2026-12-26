@@ -328,15 +328,15 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
   router.get('/site-settings',(req,res)=>{
     const draft=store.draft(siteSettingsId);
     const {id,documents}=store.published();
-    const settings=sharedSettings(draft.document,documents['/']);
+    const settings=effectiveSettings(draft.document,documents);
+    const current=effectiveSettings(documents[siteSettingsId],documents);
     const defaults={};
     if(req.query.faq==='true'){
       defaults.faq=sharedSettings({},null).faq;
-      const published=sharedSettings(documents[siteSettingsId],documents['/']).faq;
       // Compare known FAQ fields, independent of JSON property order.
       const canonical=groups=>JSON.stringify(groups.map(group=>[group.id,group.label,group.questions.map(item=>[item.title,item.answer,item.homePosition??null])]));
       const expected=canonical(defaults.faq);
-      defaults.faqPublishedMatches=canonical(published)===expected;
+      defaults.faqPublishedMatches=canonical(current.faq)===expected;
       defaults.faqDraftMatches=canonical(settings.faq)===expected;
     }
     if(req.query.media==='albums'&&!settings.albums){
@@ -344,11 +344,8 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
         ({gallery,photo,altText,caption,description})));
     }
     if(req.query.media==='featuredVideos'&&!settings.featuredVideos)defaults.featuredVideos=seed.cms.TmcFeaturedVideos;
-    const current=effectiveSettings(documents[siteSettingsId],documents);
-    const next={...settings,socials:socialLinks(settings.socials)};
-    const changedKeys=[...new Set([...Object.keys(current),...Object.keys(next)])]
-      .filter(key=>!isDeepStrictEqual(current[key],next[key]));
-    res.json({version:draft.version,revision:id,defaults,pending:changedKeys.length>0,changedKeys,settings:next});
+    const changedKeys=Object.keys({...current,...settings}).filter(key=>!isDeepStrictEqual(current[key],settings[key]));
+    res.json({version:draft.version,revision:id,defaults,pending:changedKeys.length>0,changedKeys,settings});
   });
   router.post('/site-settings',(req,res)=>{
     if(Object.hasOwn(req.body??{},'settings')){

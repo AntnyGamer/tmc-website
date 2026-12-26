@@ -1178,6 +1178,14 @@ function updateCanvas(caret) {
 function sections() {
   return [...(canvasDoc?.querySelectorAll('main > [data-page-section]:not([hidden]),.article-document > [data-page-section],.article-document > .article-embed > [data-page-section]') ?? [])];
 }
+// Only draggable entries exchange slots. Locked items and group members stay put.
+function reorderSlots(current,ordered){
+  const moving=new Set(ordered);
+  if(moving.has(undefined)||moving.size!==ordered.length)return null;
+  let index=0;
+  const result=current.map(item=>moving.has(item)?ordered[index++]:item);
+  return index===ordered.length&&result.some((item,i)=>item!==current[i])?result:null;
+}
 function showTree() {
   if(composer&&($('left-panel').hidden||$('tool-layers').hidden))return;
   const buttons = $('sections');
@@ -1281,13 +1289,11 @@ function showTree() {
       animation:140,
       onEnd:evt=>{
         if(evt.oldIndex===evt.newIndex)return;
-        // Only draggable rows exchange slots. Locked blocks and group members stay put.
         const byId=new Map(activeSection.blocks.map(block=>[block.id,block]));
         const ordered=[...layerBox.querySelectorAll('[data-block-id]')].map(el=>byId.get(el.dataset.blockId));
-        const moving=new Set(ordered);
-        if(moving.has(undefined)||moving.size!==ordered.length)return showTree();
-        let index=0;
-        edit(()=>{activeSection.blocks=activeSection.blocks.map(block=>moving.has(block)?ordered[index++]:block);});
+        const blocks=reorderSlots(activeSection.blocks,ordered);
+        if(!blocks)return showTree();
+        edit(()=>{activeSection.blocks=blocks;});
       }
     });
   }
@@ -2015,10 +2021,7 @@ async function saveDraft() {
   const saved=toJson(state.doc), document=JSON.parse(saved), path=state.path, version=state.version;
   // Undoing the first metadata edit can remove the page object. The server
   // preserves omitted metadata, so explicitly send the original fields then.
-  if(!document.page&&state.hasPageFields){
-    const {protected:_protected,...fields}=state.pageSettings;
-    document.page=fields;
-  }
+  if(!document.page&&state.hasPageFields)document.page=originalPageFields();
   setStatus('Saving draft…');
   let result;
   try{result=await request('draft',{path,version,document});}
@@ -2124,9 +2127,8 @@ async function finishInlineEdit(){
   if(editing?.pending)await editing.pending;
   return !state.busy&&!activeTextEdit&&!(editing&&$('status').classList.contains('error'));
 }
-$('preview').addEventListener('click',async() => {
-  if(!await finishInlineEdit())return;
-  state.preview=!state.preview;
+function setPreview(enabled){
+  state.preview=enabled;
   if(workspaceMode())closeWorkspacePanels();
   document.body.classList.toggle('article-preview',Boolean(composer&&state.preview));
   $('article-tools').hidden=true;
@@ -2134,6 +2136,9 @@ $('preview').addEventListener('click',async() => {
   $('preview').querySelector('span').textContent=state.preview?'Edit':'Preview';
   $('preview').setAttribute('aria-label',state.preview?'Edit page':'Preview');
   openFrame();
+}
+$('preview').addEventListener('click',async()=>{
+  if(await finishInlineEdit())setPreview(!state.preview);
 });
 $('save').addEventListener('click',async()=>{
   if(!await finishInlineEdit())return;
@@ -2393,12 +2398,12 @@ const articleControl={
   'article-author':'author','article-date':'date','article-summary':'summary',
   'article-cover':'cover','article-categories':'categories','article-tags':'tags'
 };
+function originalPageFields(){
+  const {protected:_protected,...fields}=state.pageSettings;
+  return structuredClone(fields);
+}
 function editablePage(){
-  if(!state.doc.page){
-    const {protected:_protected,...fields}=state.pageSettings;
-    state.doc.page=structuredClone(fields);
-  }
-  return state.doc.page;
+  return state.doc.page??=originalPageFields();
 }
 function syncPageEntry(fields){
   const entry=state.pages.find(page=>page.id===state.path);
@@ -2515,12 +2520,10 @@ function slugFor(title,article){
   return (article?'/blog/post/':'/')+slug;
 }
 function startPage(kind,from=null){
-  if(state.busy)return;
-  return task(async()=>{
-    if(await leavePage())showCreationDialog(kind,from);
-  });
+  return task(()=>showCreationDialog(kind,from));
 }
-function showCreationDialog(kind,from){
+async function showCreationDialog(kind,from){
+  if(!await leavePage())return;
   creationKind=kind; creationFrom=from;
   const name=from?(state.doc.page??state.pageSettings).title+' copy':'';
   suggestedSlug=name?slugFor(name,kind==='article'):'';
@@ -3090,7 +3093,7 @@ function openArticle(item,action){
       if(state.path!==item.id)return;
     }
     articlesDialog.close();
-    if(state.preview)$('preview').click();
+    if(state.preview)setPreview(false);
     return action?.();
   });
 }
@@ -3134,7 +3137,7 @@ function showArticleActions(trigger,item){
     if(item.visibility==='public'&&location.pathname.startsWith('/api/website/')){
       articleMenu.append(link('Prepare newsletter campaign','/website-management?article='+encodeURIComponent(item.id)+'#campaigns'));
     }
-    articleMenu.append(action('Duplicate article',()=>openArticle(item,async()=>{if(await leavePage())showCreationDialog('article',item.id);})));
+    articleMenu.append(action('Duplicate article',()=>openArticle(item,()=>showCreationDialog('article',item.id))));
   }
   articleMenu.append(action('Copy article link',async()=>{
     const url=siteArticleUrl(item.publishedPath??item.path);
@@ -4363,9 +4366,8 @@ task(async () => {
     onEnd:()=>{
       const current=sections().map(node=>node.dataset.pageSection);
       const moving=sectionSortable.toArray().filter(id=>!isLocked(nodeFor(id)));
-      let next=0;
-      const order=current.map(id=>isLocked(nodeFor(id))?id:moving[next++]);
-      if(next!==moving.length||order.every((id,i)=>id===current[i]))return showTree();
+      const order=reorderSlots(current,moving);
+      if(!order)return showTree();
       edit(()=>{state.doc.order=order;});
     }
   });
