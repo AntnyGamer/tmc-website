@@ -472,14 +472,6 @@ export function buildPage(page, options = {}) {
     });
   }
   if (page.id === '/media' && !options.fragment) {
-    const videosContainer = $('#comp-mulqwifc .comp-mulqwifc-container').first();
-    if (videosContainer.length && !videosContainer.find('.tmc-jump-nav').length) {
-      videosContainer.find('#comp-mulqxy9w').after(
-        '<nav class="tmc-jump-nav" aria-label="Page sections">' +
-        '<a href="#comp-mulqwief">' + e($('#comp-mulqxy9w h1').first().text().trim() || 'Featured Videos') + '</a>' +
-        '<a href="#comp-mulqwief1">' + e($('#comp-mulqy0u8 h2').first().text().trim() || 'Event Galleries') + '</a></nav>'
-      );
-    }
     const galleriesContainer = $('#comp-mulqwifn .comp-mulqwifn-container').first();
     const browseBtn = galleriesContainer.find('#comp-mwwefndg').closest('.wix-presets-wrapper');
     if (galleriesContainer.length && browseBtn.length && !galleriesContainer.find('.media-albums-preview').length) {
