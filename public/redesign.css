@@ -2674,3 +2674,69 @@ body {
   bottom: 14px;
   border-radius: 2px;
 }
+
+
+/* Compact Facebook community callout on the Our Team page. */
+#main_MF #comp-mu4d2ki71 {
+  background: var(--tmc-bg);
+}
+#main_MF #comp-mu4d2kio2 {
+  background: transparent !important;
+}
+#main_MF .comp-mu4d2kin-container {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 12px !important;
+  width: min(100%, 72rem) !important;
+  min-height: 0 !important;
+  box-sizing: border-box !important;
+  margin-inline: auto !important;
+  padding: clamp(2rem, 3.5vw, 2.75rem) 1.25rem !important;
+}
+#main_MF :is(#comp-mu4d5rav, #comp-mu4d5rb3, #comp-mujb6i2g) {
+  position: static !important;
+  inset: auto !important;
+  width: auto !important;
+  max-width: 100% !important;
+  margin: 0 auto !important;
+  text-align: center !important;
+  transform: none !important;
+}
+#main_MF #comp-mu4d5rav h2 {
+  font: 400 clamp(2.5rem, 5.5vw, 4.5rem)/1.05 var(--tmc-font-display) !important;
+  color: var(--tmc-ink) !important;
+  margin: 0 !important;
+}
+#main_MF #comp-mu4d5rb3 h3 {
+  font: 600 .82rem/1.4 var(--tmc-font-body) !important;
+  letter-spacing: .12em !important;
+  color: var(--tmc-muted) !important;
+  margin: 0 !important;
+}
+#main_MF #comp-mujb6i2g {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-height: 50px !important;
+  padding: 13px 26px !important;
+  margin-top: 12px !important;
+  border: 1px solid var(--tmc-accent) !important;
+  border-radius: var(--tmc-radius-md) !important;
+  background: var(--tmc-accent) !important;
+  color: #fff !important;
+  font: 600 .98rem/1.25 var(--tmc-font-body) !important;
+  text-decoration: none !important;
+  box-shadow: none !important;
+  transition: background 160ms ease, border-color 160ms ease, transform 160ms ease !important;
+}
+#main_MF #comp-mujb6i2g:hover {
+  background: var(--tmc-accent-hover, var(--tmc-ink)) !important;
+  border-color: var(--tmc-accent-hover, var(--tmc-ink)) !important;
+  transform: translateY(-1px);
+}
+@media (max-width: 600px) {
+  #main_MF .comp-mu4d2kin-container { gap: 9px !important; padding: 2rem 1.25rem !important; }
+  #main_MF #comp-mujb6i2g { margin-top: 9px !important; }
+}

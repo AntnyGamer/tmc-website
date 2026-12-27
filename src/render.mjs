@@ -471,25 +471,6 @@ export function buildPage(page, options = {}) {
       if (w > 0 && h > 0) img.attr('data-event-fit', w / h < 0.92 ? 'contain' : 'cover');
     });
   }
-  if (page.id === '/media' && !options.fragment) {
-    const galleriesContainer = $('#comp-mulqwifn .comp-mulqwifn-container').first();
-    const browseBtn = galleriesContainer.find('#comp-mwwefndg').closest('.wix-presets-wrapper');
-    if (galleriesContainer.length && browseBtn.length && !galleriesContainer.find('.media-albums-preview').length) {
-      const albums = options.siteSettings?.albums ?? eventAlbums(seed.cms.TmcEventPhotos);
-      const photoIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>';
-      const cards = albums.filter(photos => photos?.length).map(photos => {
-        const first = photos[0];
-        const info = variants[first.photo?.split('/').at(-1)];
-        const fit = info?.height > info?.width * 1.05 ? 'contain' : 'cover';
-        const img = $(picture(first.photo, first.altText || first.gallery, variants, { lazy: false, sizes: '(max-width: 560px) 92vw, (max-width: 900px) 46vw, 30vw' })).attr('data-media-fit', fit);
-        return '<a class="media-album-preview-card" href="/event-galleries">' +
-          '<div class="media-album-preview-frame">' + $.html(img) +
-          '<span class="media-album-preview-count" aria-label="' + e(photos.length + (photos.length === 1 ? ' photo' : ' photos')) + '">' + photoIcon + photos.length + '</span></div>' +
-          '<h3 class="media-album-preview-title">' + e(first.gallery) + '</h3></a>';
-      }).join('');
-      if (cards) browseBtn.before('<div class="media-albums-preview">' + cards + '</div>');
-    }
-  }
   updateNavigation($,options.catalogue,options.siteSettings,page.path);
   $('.tmc-mobile-menu').each((_, element) => {
     const menu = $(element);
