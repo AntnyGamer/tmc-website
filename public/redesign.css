@@ -2638,3 +2638,24 @@ body :focus-visible {
   content: none !important;
   display: none !important;
 }
+/* The local render must behave like the full-width published site, not a centered fixed-width canvas. */
+html,
+body,
+#SITE_CONTAINER,
+#site-root,
+#main_MF {
+  width: 100% !important;
+  max-width: none !important;
+  min-width: 0;
+  margin-inline: 0 !important;
+  box-sizing: border-box;
+}
+html,
+body {
+  background: var(--tmc-bg, #f8f7fa);
+}
+#SITE_CONTAINER,
+#site-root,
+#main_MF {
+  background-color: var(--tmc-bg, #f8f7fa);
+}
