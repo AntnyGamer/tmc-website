@@ -38,6 +38,7 @@ const styleFields = [
 ];
 const shadowLabels=['None','Subtle','Medium','Strong'];
 const supportedStyles=new Set(styleFields.map(([name])=>name));
+const textStyleNames=new Set(['textAlign','fontFamily','fontSize','fontWeight','fontStyle','textTransform','textDecoration','lineHeight','letterSpacing','color']);
 const cssName = name => name.replace(/[A-Z]/g, c => '-' + c.toLowerCase());
 const colorFields=new Set(['color','backgroundColor','borderColor']);
 function hexColor(value){
@@ -826,18 +827,29 @@ function appearanceRules() {
   const faces=[...fonts].map(path=>'@font-face{font-family:'+fontAlias(path)+';src:url("'+mediaUrl(path)+'") format("woff2");font-weight:100 900;font-display:swap}');
   return faces.join('')+Object.entries(media).map(([view, condition]) => {
     const rules = Object.entries(state.doc.changes).map(([id, patch]) => {
-      const values = Object.entries(patch.styles?.[view] ?? {}).map(([name, raw]) => {
+      const styles=patch.styles?.[view]??{};
+      const values=Object.entries(styles).map(([name,raw])=>{
         if(!supportedStyles.has(name))return '';
         if(name==='hidden')return raw?'display:none!important':'display:revert-layer!important';
         if(name==='columns')return Number.isInteger(raw)&&raw>=1&&raw<=8?'display:grid!important;grid-template-columns:repeat('+raw+',minmax(0,1fr))!important':'';
-        if (!/^[-#\/.% \w]+$/.test(String(raw))) return '';
+        if(!/^[-#\/.% \w]+$/.test(String(raw)))return '';
         if(name==='fontFamily'&&typeof raw==='string'&&isFont(raw))return 'font-family:'+fontAlias(raw)+',sans-serif!important';
         if(name==='width')return 'width:'+raw+'!important;max-width:100%';
-        return cssName(name) + ':' + raw + '!important';
+        return cssName(name)+':'+raw+'!important';
       });
-      const selector='[data-component="'+CSS.escape(id)+'"]';
-      const width=patch.styles?.[view]?.width;
-      return values.length ? selector+'{'+values.join(';')+'}'+(expandedTextAt(patch.styles,view)&&width!==undefined?textWidthRules(selector,width):'') : '';
+      // The redesign uses specific selectors and !important for responsive defaults.
+      // Give editor overrides enough specificity to win, including nested text.
+      const selector='#main_MF [data-component="'+CSS.escape(id)+'"]:not(#main_MF):not(#main_MF)';
+      const width=styles.width;
+      if(!values.some(Boolean))return '';
+      const direct=selector+'{'+values.join(';')+'}';
+      const textValues=Object.entries(styles).filter(([name])=>textStyleNames.has(name)).map(([name,raw])=>{
+        if(!supportedStyles.has(name)||!/^[-#\/.% \w]+$/.test(String(raw)))return '';
+        if(name==='fontFamily'&&typeof raw==='string'&&isFont(raw))return 'font-family:'+fontAlias(raw)+',sans-serif!important';
+        return cssName(name)+':'+raw+'!important';
+      }).filter(Boolean);
+      const descendants=textValues.length?selector+' :is(h1,h2,h3,h4,h5,h6,p,span,a,li){'+textValues.join(';')+'}':'';
+      return direct+descendants+(expandedTextAt(patch.styles,view)&&width!==undefined?textWidthRules(selector,width):'');
     }).join('\n');
     return condition ? '@media ' + condition + '{' + rules + '}' : rules;
   }).join('\n');
