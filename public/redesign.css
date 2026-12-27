@@ -63,48 +63,6 @@ body :focus-visible {
   text-decoration-thickness: 1px;
 }
 
-/* Compact in-page section navigation */
-.tmc-jump-nav {
-  display: flex;
-  justify-content: center;
-  width: 100%;
-  margin: 0;
-  padding: 0;
-}
-.tmc-jump-nav select {
-  box-sizing: border-box;
-  width: clamp(240px, 28vw, 300px);
-  max-width: 100%;
-  min-height: 46px;
-  padding: 10px 42px 10px 16px;
-  appearance: none;
-  border: 1px solid var(--tmc-border-strong);
-  border-radius: 7px;
-  background-color: var(--tmc-surface);
-  background-image: linear-gradient(45deg, transparent 50%, var(--tmc-accent) 50%), linear-gradient(135deg, var(--tmc-accent) 50%, transparent 50%);
-  background-position: calc(100% - 19px) 19px, calc(100% - 14px) 19px;
-  background-size: 5px 5px;
-  background-repeat: no-repeat;
-  color: var(--tmc-accent);
-  font: 600 1rem/1.2 var(--tmc-font-body);
-  cursor: pointer;
-}
-.tmc-jump-nav select:focus-visible {
-  outline: 2px solid var(--tmc-accent);
-  outline-offset: 2px;
-}
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
-
 /* ---------- Header refinement & mobile announcement ordering ---------- */
 #main_MF header section[data-block-level-container="Section"] {
   background: var(--tmc-surface);
@@ -319,12 +277,6 @@ body :focus-visible {
   background: var(--tmc-accent-hover) !important;
   border-color: var(--tmc-accent-hover) !important;
 }
-#main_MF .comp-mulqnkql2-container .tmc-jump-nav {
-  margin-top: 1.15rem;
-  padding-top: 1.25rem;
-  border-top: 1px solid var(--tmc-border);
-}
-
 /* Events section rhythm */
 #main_MF :is(#comp-mukkyv65, #comp-mukkyv651, #comp-mulqp63p, #comp-mulqs49p) {
   scroll-margin-top: 16px;
@@ -372,7 +324,7 @@ body :focus-visible {
 #main_MF :is(#comp-mukl2exs, #comp-mukl2lff, #comp-mulqsmax) h2::after {
   content: "";
   display: block;
-  width: clamp(76px, 8vw, 104px);
+  width: clamp(100px, 10vw, 140px);
   height: 3px;
   border-radius: 99px;
   background: var(--tmc-accent);
@@ -775,7 +727,7 @@ body :focus-visible {
 #main_MF .comp-mulqp63s1-container #comp-mulqp63t5 h2::after {
   content: "";
   display: block;
-  width: clamp(76px, 8vw, 104px);
+  width: clamp(100px, 10vw, 140px);
   height: 3px;
   border-radius: 99px;
   background: var(--tmc-accent);
@@ -1082,7 +1034,7 @@ body :focus-visible {
 #main_MF #comp-mwwe14ye h1::after {
   content: "";
   display: block;
-  width: clamp(76px, 8vw, 104px);
+  width: clamp(100px, 10vw, 140px);
   height: 3px;
   border-radius: 99px;
   background: var(--tmc-accent);
@@ -1510,7 +1462,7 @@ body :focus-visible {
 #main_MF .category-header-title::after {
   content: "";
   display: block;
-  width: clamp(76px, 8vw, 104px);
+  width: clamp(100px, 10vw, 140px);
   height: 3px;
   border-radius: 99px;
   background: var(--tmc-accent);
@@ -2282,7 +2234,7 @@ body :focus-visible {
 }
 #main_MF main.resource-page > .resource-section h2::after {
   display: block;
-  width: clamp(76px, 8vw, 104px);
+  width: clamp(100px, 10vw, 140px);
   height: 3px;
   margin-top: 12px;
   border-radius: 2px;

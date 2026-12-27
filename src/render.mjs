@@ -470,17 +470,6 @@ export function buildPage(page, options = {}) {
       const img = $(node), w = Number(img.attr('width')), h = Number(img.attr('height'));
       if (w > 0 && h > 0) img.attr('data-event-fit', w / h < 0.92 ? 'contain' : 'cover');
     });
-    const hero = $('#comp-mulqnkql2 .comp-mulqnkql2-container').first();
-    if (hero.length && !hero.find('.tmc-jump-nav').length) {
-      const links = [
-        ['#comp-mukkyv65', $('#comp-mukl2exs h2').first().text().trim() || 'Upcoming Events'],
-        ['#comp-mukkyv651', $('#comp-mukl2lff h2').first().text().trim() || 'Past Events'],
-        ['#comp-mulqp63p', $('#comp-mulqp63t5 h2').first().text().trim() || 'General Contact'],
-        ['#comp-mulqs49p', $('#comp-mulqsmax h2').first().text().trim() || 'Common Questions']
-      ];
-      hero.append('<nav class="tmc-jump-nav" aria-label="Page sections"><label class="visually-hidden" for="events-section-jump">Jump to a section</label><select id="events-section-jump" data-section-jump><option value="">Jump to a section…</option>' +
-        links.map(([href, label]) => '<option value="' + e(href.slice(1)) + '">' + e(label) + '</option>').join('') + '</select></nav>');
-    }
   }
   if (page.id === '/media' && !options.fragment) {
     const videosContainer = $('#comp-mulqwifc .comp-mulqwifc-container').first();
