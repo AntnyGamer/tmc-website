@@ -94,6 +94,23 @@ function identify($) {
   return registry;
 }
 
+function identifySlotComponents($) {
+  const selector='section,h1,h2,h3,h4,h5,h6,p,blockquote,ul:not(.repeater-items-container):not(.managed-photos),ol,hr,button,img,video,a,article.album-album,article.video-tile,.album-root,.album-grid,.album-cover,.video-root,.video-gallery,.video-player';
+  $('[data-site-slot]').each((slotIndex,element)=>{
+    const slot=$(element),name=(slot.attr('data-site-slot')||'widget').replace(/[^\w-]/g,'-');
+    const indexes=new Map();
+    slot.find(selector).each((_,node)=>{
+      const item=$(node);
+      if(item.attr('data-component'))return;
+      const tag=node.name.replace(/[^\w-]/g,'-');
+      const base='p-widget-'+name+'-'+(slotIndex+1)+'-'+tag;
+      const ordinal=(indexes.get(base)??0)+1;
+      indexes.set(base,ordinal);
+      item.attr('data-component',base+'-'+ordinal);
+    });
+  });
+}
+
 function readProviders(){
   const $=load(sources.get('donate'));
   identify($);
@@ -678,6 +695,9 @@ export function buildPage(page, options = {}) {
     if(!/^mailto:themoralcoalition@gmail\.com(?:\?|$)/i.test(link.attr('href')))return;
     link.before('<!--email_off-->').after('<!--/email_off-->');
   });
+  // Widget markup is generated after the initial page identification pass. Give its
+  // cards and nested content stable editor IDs once all slots and event albums exist.
+  identifySlotComponents($);
   const frameFix = '<div id="SITE_CONTAINER">'  + $('#main_MF').prop('outerHTML') + '</div>';
   const head = Object.entries(metadata).map(([name, value]) =>
     '<meta ' + (/^(og|article):/.test(name) ? 'property' : 'name') + '="' + e(name) + '" content="' + e(value) + '">').join('');
