@@ -2051,8 +2051,16 @@ body :focus-visible {
   box-shadow: var(--tmc-shadow-sm);
 }
 .team-counter {
-  background: var(--tmc-surface) !important;
+  display: table;
+  width: auto;
+  min-width: 3.25rem;
+  padding: 0.2rem 0.7rem;
+  margin: 1rem auto 0 !important;
   border: 1px solid var(--tmc-border) !important;
+  border-radius: 999px;
+  background: var(--tmc-surface) !important;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
 }
 
 /* ========================================================================
