@@ -469,8 +469,27 @@ function initializeFaq() {
   faq.dataset.faqReady='';
  }
 }
+function initializeSectionJump() {
+  for (const select of document.querySelectorAll('[data-section-jump]:not([data-ready])')) {
+    select.dataset.ready = 'true';
+    select.addEventListener('change', () => {
+      const target = document.getElementById(select.value);
+      if (!target) return;
+      history.replaceState(null, '', `#${target.id}`);
+      target.scrollIntoView({
+        block: 'start',
+        behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
+      });
+      select.selectedIndex = 0;
+    });
+  }
+}
 initializeFaq();
-if(document.body.matches('[data-canvas]'))document.addEventListener('tmc:canvas-update',initializeFaq);
+initializeSectionJump();
+if(document.body.matches('[data-canvas]')) {
+  document.addEventListener('tmc:canvas-update', initializeFaq);
+  document.addEventListener('tmc:canvas-update', initializeSectionJump);
+}
 else window.addEventListener('pageshow', event => {
   // A back/forward snapshot can bypass HTTP no-store; request the current publication.
   if(event.persisted && document.querySelector('[data-faq]'))location.reload();

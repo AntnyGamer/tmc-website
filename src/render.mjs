@@ -478,8 +478,8 @@ export function buildPage(page, options = {}) {
         ['#comp-mulqp63p', $('#comp-mulqp63t5 h2').first().text().trim() || 'General Contact'],
         ['#comp-mulqs49p', $('#comp-mulqsmax h2').first().text().trim() || 'Common Questions']
       ];
-      hero.append('<nav class="tmc-jump-nav" aria-label="Page sections">' +
-        links.map(([href, label]) => '<a href="' + href + '">' + e(label) + '</a>').join('') + '</nav>');
+      hero.append('<nav class="tmc-jump-nav" aria-label="Page sections"><label class="visually-hidden" for="events-section-jump">Jump to a section</label><select id="events-section-jump" data-section-jump><option value="">Jump to a section…</option>' +
+        links.map(([href, label]) => '<option value="' + e(href.slice(1)) + '">' + e(label) + '</option>').join('') + '</select></nav>');
     }
   }
   if (page.id === '/media' && !options.fragment) {

@@ -63,46 +63,40 @@ body :focus-visible {
   text-decoration-thickness: 1px;
 }
 
-/* Shared section header accent rule */
+/* Compact in-page section navigation */
 .tmc-jump-nav {
   display: flex;
-  flex-wrap: wrap;
   justify-content: center;
-  gap: 8px 10px;
+  width: 100%;
   margin: 0;
   padding: 0;
-  list-style: none;
-  width: 100%;
-  box-sizing: border-box;
 }
-.tmc-jump-nav a {
-  display: inline-flex;
-  align-items: center;
+.tmc-jump-nav select {
+  width: auto;
+  max-width: min(100%, 320px);
   min-height: 40px;
-  padding: 8px 16px;
-  border-radius: 999px;
+  padding: 8px 36px 8px 14px;
   border: 1px solid var(--tmc-border-strong);
+  border-radius: 6px;
   background: var(--tmc-surface);
   color: var(--tmc-accent);
   font: 600 0.92rem/1.2 var(--tmc-font-body);
-  text-decoration: none;
-  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+  cursor: pointer;
 }
-.tmc-jump-nav a:hover,
-.tmc-jump-nav a:focus-visible {
-  background: var(--tmc-accent-soft);
-  border-color: var(--tmc-accent);
-  color: var(--tmc-accent-hover);
+.tmc-jump-nav select:focus-visible {
+  outline: 2px solid var(--tmc-accent);
+  outline-offset: 2px;
 }
-.tmc-jump-nav a[aria-current="page"] {
-  background: var(--tmc-accent);
-  border-color: var(--tmc-accent);
-  color: #ffffff;
-}
-.tmc-jump-nav a[aria-current="page"]:hover {
-  background: var(--tmc-accent-hover);
-  border-color: var(--tmc-accent-hover);
-  color: #ffffff;
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 /* ---------- Header refinement & mobile announcement ordering ---------- */
