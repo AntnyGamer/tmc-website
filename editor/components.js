@@ -264,8 +264,8 @@ export function teamMarkup(items, image, trackId = 'team-pages', labels = {}) {
       '" role="group" aria-roledescription="slide" aria-label="' + escape(copy.slideLabel) + ' ' + (i / teamSlideSize + 1) + ' of ' + count + '">' +
       items.slice(i, i + teamSlideSize).map(item => '<article class="team-card" data-team-member="' + escape(item._id) + '"><div class="team-portrait">' +
         image(item.photo, item.altText || copy.portraitPrefix + item.title) +
-        '</div><div class="team-details"><p class="team-role">' + escape(item.role) + '</p><h2 class="team-name">' +
-        escape(item.title) + '</h2><p class="team-description">' + escape(item.description) + '</p>' +
+        '</div><div class="team-details"><h2 class="team-name">' + escape(item.title) + '</h2><p class="team-role">' +
+        escape(item.role) + '</p><p class="team-description">' + escape(item.description) + '</p>' +
         (item._id===founderId?'<a class="team-bio" href="/our-team/anthony-bongiovanni">'+escape(copy.founderLabel)+'</a>':'') +
         '</div></article>').join('') + '</div>');
   }

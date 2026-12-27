@@ -2038,6 +2038,7 @@ body :focus-visible {
   border: 1px solid var(--tmc-border-strong) !important;
   box-shadow: var(--tmc-shadow-sm);
 }
+.team-previous:hover,.team-next:hover,.team-previous:focus-visible,.team-next:focus-visible{background:var(--tmc-surface-tint)!important;border-color:var(--tmc-accent)!important;color:var(--tmc-accent)!important;opacity:1!important;visibility:visible!important}.team-previous:hover svg,.team-next:hover svg,.team-previous:focus-visible svg,.team-next:focus-visible svg{stroke:var(--tmc-accent)!important;opacity:1!important;visibility:visible!important}
 .team-counter {
   display: table;
   width: auto;
