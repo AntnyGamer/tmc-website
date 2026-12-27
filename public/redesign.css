@@ -2566,3 +2566,67 @@ body :focus-visible {
 #main_MF header nav[aria-label="Site"] a[aria-current="page"]::after {
   bottom: 12px;
 }
+/* Blog post metadata: style the actual injected date/category row, not the old class names. */
+#main_MF .blog-listing .post-preview-meta {
+  order: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  min-width: 0;
+  margin: 17px 20px 9px;
+  color: var(--tmc-muted);
+  font: 500 0.88rem/1.35 var(--tmc-font-body);
+}
+#main_MF .blog-listing .post-preview-meta time {
+  color: var(--tmc-muted);
+  white-space: nowrap;
+}
+#main_MF .blog-listing .post-preview-meta a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 2px 9px;
+  border: 1px solid var(--tmc-border);
+  border-radius: 999px;
+  background: var(--tmc-surface-tint);
+  color: var(--tmc-accent);
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-decoration: none;
+}
+#main_MF .blog-listing .post-preview-meta a:hover {
+  border-color: var(--tmc-accent);
+  background: var(--tmc-accent-soft);
+  text-decoration: none;
+}
+@media (min-width: 1024px) {
+  #main_MF .blog-listing[data-blog-home] > ul.repeater-items-container > li:first-child .post-preview-meta {
+    margin: 28px 34px 10px;
+  }
+}
+@media (max-width: 640px) {
+  #main_MF .blog-listing .post-preview-meta {
+    margin: 14px 16px 8px;
+    gap: 5px 9px;
+  }
+}
+
+/* Event recap photos should fill their fixed thumbnail frames, including portraits. */
+#main_MF #comp-mx25f23y ._wowImage_jjeep_30,
+#main_MF #comp-mx25f23y ._wowImage_jjeep_30 picture,
+#main_MF #comp-mx25f23y ._wowImage_jjeep_30 img {
+  width: 100% !important;
+  height: 100% !important;
+  min-width: 0;
+  min-height: 0;
+}
+#main_MF #comp-mx25f23y ._wowImage_jjeep_30 {
+  overflow: hidden;
+}
+#main_MF #comp-mx25f23y ._wowImage_jjeep_30 img {
+  display: block;
+  object-fit: cover !important;
+  object-position: center !important;
+}
