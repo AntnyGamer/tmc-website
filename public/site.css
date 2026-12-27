@@ -1123,3 +1123,7 @@ main.managed-content:has(>.managed-intro>[data-site-slot=faq-page]){background:v
     padding: .85rem 1.4rem;
   }
 }
+/* Shift the complete Who We Are content group upward without changing its layout space. */
+#main_MF :is(#comp-mu4d4f81, #comp-mu4d4f9l, #comp-mu4d4f9t) {
+  transform: translateY(-32px);
+}
