@@ -250,7 +250,6 @@ export function eventCards(rows, past = false, copy = widgetCopyDefaults.events)
     const id = 'tmc-event-details-portal-' + item.id;
     const summary = description.replace(/\s+/g, ' ').trim();
     const location = eventLocationLabel(item);
-    const startMs = +start;
     const action = eventActions(item);
     const {registrationOpen, showJoin, registrationUrl, portalUrl} = action;
     if (summary) $('.comp-mx25f2021 p').text(summary);
