@@ -102,11 +102,12 @@ export function eventDetail(event,settings){
     '<h1>'+e(title)+'</h1><div class="event-page-grid">'+
     '<div class="event-page-info"><div class="event-page-meta"><div><span class="event-meta-label">'+e(copy.date)+'</span><time datetime="'+e(event.start)+'">'+e(date)+'</time></div>'+
     (location?'<div><span class="event-meta-label">'+e(copy.location)+'</span><span>'+e(location)+'</span></div>':'')+'</div>'+
-    requirement+joinNote+actions+(active?'<a class="event-calendar" href="/events/'+event.id+'?calendar=ics" download>Add to calendar (.ics)</a>':'')+'</div><div class="event-page-content">'+
+    requirement+joinNote+actions+(active?'<a class="event-calendar" href="/events/'+event.id+'?calendar=ics" download>Add to calendar (.ics)</a>':'')+'</div><div class="event-page-content"'+
+    (hasRecap?' data-recap-id="'+e(event.id)+'"':'')+'>'+
     (hasPhoto?'<div class="event-page-media"><img class="discovery-event-image" src="'+e(image)+'" alt="'+e(title)+'"></div>':'')+
     '<h2>'+(hasRecap?e(copy.recap):e(copy.details))+'</h2><p class="event-page-description">'+e(description)+'</p>'+
     '</div></div><div class="event-page-share"><h2>'+e(copy.share)+'</h2>'+sharing(canonical,title,settings)+'</div></div></section>';
-  return {title,canonical,image,description:description.replace(/\s+/g,' ').slice(0,250),schema,content};
+  return {title,start:event.start,timeZone:event.timeZone,canonical,image,description:description.replace(/\s+/g,' ').slice(0,250),schema,content};
 }
 
 export function registerPublicDiscovery(app,{published,getEvents,renderEvent,campaigns=[]}){

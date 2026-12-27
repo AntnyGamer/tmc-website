@@ -14,7 +14,13 @@ export function pageEvents(rows, now = Date.now()) {
   }
   upcoming.sort((a,b)=>Date.parse(a.start)-Date.parse(b.start)||a.id.localeCompare(b.id));
   past.sort((a,b)=>Date.parse(b.start)-Date.parse(a.start)||a.id.localeCompare(b.id));
-  return { upcoming, past };
+  // The homepage skips events already in progress, even if registration was never open.
+  return { upcoming, past, next:upcoming.find(event=>Date.parse(event.start)>now && event.title.trim()) };
+}
+
+export function dependsOnEvents(page,document) {
+  const usesFeed=source=>source==='events'||source==='home';
+  return usesFeed(page.key)||document?.sections.some(section=>usesFeed(section.imported?.source));
 }
 
 function ordinalDay(day) {

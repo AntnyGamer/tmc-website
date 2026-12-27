@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { load } from 'cheerio';
 import { address, escape as e, homeHero, json, picture, pictureAttributes, siteIcon } from './html.mjs';
-import { correctCashAppTag, defaultFaq, eventCards, renderSlot, widgetCopyDefaults } from './widgets.mjs';
+import { correctCashAppTag, defaultFaq, eventAlbums, eventCards, galleryPath, linkRecaps, renderSlot, widgetCopyDefaults } from './widgets.mjs';
 import { structuredData } from './seo.mjs';
 import { pastEventDate } from './events.mjs';
 import { applySiteSettings } from './site-settings.mjs';
@@ -46,6 +46,21 @@ for(const key of new Set([...sources.keys()].map(key=>layoutKeys.get(key??'home'
 }
 for(const name of ['site.css','site.js','blocks.css','blocks.js','analytics.js','footer.css'])assetVersions.set('/'+name,createHash('sha256').update(readFileSync(new URL('../public/'+name,import.meta.url))).digest('hex').slice(0,16));
 const versioned=(path,base='')=>base+path+(!base&&assetVersions.has(path)?'?v='+assetVersions.get(path):'');
+const resourceSections=new Map([
+  ['/donate',read('partials/donate.html')],
+  ['/transparency',read('partials/transparency.html')],
+  ['/our-team/anthony-bongiovanni',read('partials/founder.html')]
+]);
+const recapKey=(title,date)=>title.trim().toLowerCase()+'|'+date.trim();
+const eventKey=event=>recapKey(event.title,pastEventDate(event));
+function archiveKeys($) {
+  return new Map($('#comp-mx25f23y li').toArray().map(node=>{
+    const heading=$(node).find('h3').first();
+    return [recapKey(heading.text(),$(node).find('.comp-mx25f24g p').first().text()),heading];
+  }));
+}
+const archive=new Map([...archiveKeys(load(sources.get('events')))].map(([key,heading])=>
+  [key,heading.closest('[data-album]').attr('data-album')]));
 const sharedFooter = load(sources.get('home'))('footer').toString();
 const blogCard = load(sources.get('blog'))('main .repeater-items-container > li').first().toString();
 const componentSelector = 'main section, main h1, main h2, main h3, main h4, main h5, main h6, main p, main blockquote, main ul:not(.repeater-items-container):not(.managed-photos), main ol, main hr, main button, main img, main video, main a, main [data-testid="internal-container-content"], main [data-testid="internal-container-root"]';
@@ -317,8 +332,14 @@ export function buildPage(page, options = {}) {
   const $ = load(sources.get(page.key??'home'));
   $('footer').remove();
   $('main').first().after(sharedFooter);
-  if(options.eventDetail)$('main').first().html(options.eventDetail);
+  if(options.eventDetail){
+    $('main').first().html(options.eventDetail.content);
+    const album=archive.get(eventKey(options.eventDetail));
+    if(album)$('[data-recap-id]').attr('data-album',album);
+  }
   if(!page.key)insertGenericPage($,page);
+  if(resourceSections.has(page.id))$('main').addClass('resource-page').append(resourceSections.get(page.id));
+  if(page.key==='blog'&&page.id.startsWith('/blog/category/'))$('.category-header h1').text(page.heading);
   updateArticle($,page);
   $('a[href="/home"]').attr('href', '/');
   $('img[data-hook="post-metadata-avatar"]:not([src])').attr({ src: siteIcon, 'data-size-hint': '40px' });
@@ -350,9 +371,18 @@ export function buildPage(page, options = {}) {
     }
   });
   const donationHref=$('header a[id$="_r_comp-mu4obubs"]').first().attr('href');
+  let recapCount=0;
+  if($('[data-site-slot="recap-count"]').length){
+    // As on Events, match an archived recap at most once. Separate Portal IDs can share a title and day.
+    const unmatched=new Set(archive.keys());
+    const past=options.past??[];
+    for(const event of past)unmatched.delete(eventKey(event));
+    recapCount=unmatched.size+past.length;
+  }
   $('[data-site-slot]').each((_, element) => {
     const node = $(element);
-    node.html(renderSlot(node.attr('data-site-slot'), { ...options, cms: seed.cms, variants, donationHref, upcoming: options.upcoming ?? [] }));
+    node.html(renderSlot(node.attr('data-site-slot'), { ...options, cms: seed.cms, variants, donationHref, recapCount, upcoming: options.upcoming ?? [] }));
+    if(node.is('[data-site-slot="next-event"]')&&!options.next)node.closest('.home-event').remove();
     if(options.siteSettings?.featuredVideos&&node.is('[data-site-slot="promo"],[data-site-slot="videos"]'))node.attr('data-shared-copy','');
     if (node.attr('data-site-slot') === 'contact') node.attr('data-contact', options.mode ?? 'preview');
   });
@@ -362,21 +392,19 @@ export function buildPage(page, options = {}) {
   });
   if (page.path === '/events' && options.past?.length) {
     const list = $('#comp-mx25f23y ul').first();
-    const historic = list.find('h3').toArray();
-    const past = options.past.filter(item => {
-      // Match only the same dated historic event; recurring titles are distinct events.
-      const date = pastEventDate(item);
-      const title = item.title.trim().toLowerCase();
-      const match = historic.find(node => {
-        const heading = $(node);
-        return !heading.find('a').length && heading.text().trim().toLowerCase() === title &&
-          heading.closest('li').find('.comp-mx25f24g p').first().text().trim() === date;
-      });
-      if (!match) return true;
-      $(match).wrapInner($('<a>').attr('href','/events/'+item.id));
+    const historic=archiveKeys($);
+    const past=options.past.filter(item=>{
+      // Only link the same dated event. Titles can recur.
+      const match=historic.get(eventKey(item));
+      if(!match||match.find('a').length)return true;
+      match.wrapInner($('<a>').attr('href','/events/'+item.id));
+      match.closest('.comp-mx25f23z').attr('data-recap-id',item.id);
       return false;
     });
     list.prepend(eventCards(past, true, {...widgetCopyDefaults.events,...options.siteSettings?.widgetCopy?.events}));
+  }
+  if($('main [data-album],main [data-recap-id]').length){
+    linkRecaps($,options.siteSettings?.albums??eventAlbums(seed.cms.TmcEventPhotos),options.siteSettings,galleryPath(options.catalogue));
   }
   updateNavigation($,options.catalogue,options.siteSettings,page.path);
   $('.tmc-mobile-menu').each((_, element) => {
@@ -388,10 +416,10 @@ export function buildPage(page, options = {}) {
     menu.html('<summary class="tmc-menu-toggle" aria-label="Menu"><span aria-hidden="true"></span></summary>' + $.html(links));
   });
   const {css:customDesign,enhanced:globalLayout}=applySiteSettings($,options.siteSettings,variants,{
-    path:page.path,contactKey:options.contactKey,preview:options.mode!=='production'||options.canvas,
+    path:page.path,donationHref,portal:options.portal||'https://portal.themoralcoalition.org/',contactKey:options.contactKey,preview:options.mode!=='production'||options.canvas,
     assetBase:options.canvas?options.canvasBase||'/_manage/assets':''
   });
-  updateBlog($,page,options.catalogue,variants,blogCard,options.canvas);
+  updateBlog($,page,options.catalogue,variants,blogCard,options.canvas&&!options.interactive);
   if(page.article&&page.indexable&&document.seo.indexable!==false){
     const actions=sharing(page.canonical,page.heading,options.siteSettings);
     const original=$('main [aria-label="Social Share"]').first();
@@ -504,7 +532,7 @@ export function buildPage(page, options = {}) {
     $('video[poster^="/posters/"]').each((_, element) => {
       $(element).attr('poster', canvasBase + element.attribs.poster);
     });
-    for (const node of $('img[src^="/media/"],video[src^="/media/"],video[poster^="/media/"],source[src^="/media/"],a[href^="/media/"]')) {
+    for (const node of $('img[src^="/media/"],video[src^="/media/"],video[poster^="/media/"],source[src^="/media/"],a[href^="/media/"]:not([download])')) {
       for (const attr of ['src', 'poster', 'href']) {
         const element = $(node);
         if (element.attr(attr)?.startsWith('/media/')) element.attr(attr, canvasBase + element.attr(attr));

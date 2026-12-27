@@ -89,6 +89,9 @@ function shift(panel, direction) {
   const index = (active + direction + slides.length) % slides.length;
   if (active < 0 || slides.length < 2) return;
   if (track) {
+    if(slides[active].contains(document.activeElement)){
+      panel.querySelector('[data-step="'+direction+'"]')?.focus({preventScroll:true});
+    }
     for (const slide of slides) delete slide.dataset.exiting;
     slides[active].dataset.active = 'false';
     slides[active].setAttribute('aria-hidden', 'true');

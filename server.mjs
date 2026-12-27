@@ -17,7 +17,7 @@ import { siteSettingsId } from './src/site-settings.mjs';
 import {teamPageId} from './editor/components.js';
 import { livePage, pageCatalogue, redirectLocation } from './src/pages.mjs';
 import { digest, indexNowWorker } from './src/indexnow.mjs';
-import { publicEvents, pageEvents,eventPhoto } from './src/events.mjs';
+import { publicEvents, pageEvents,eventPhoto,dependsOnEvents } from './src/events.mjs';
 import { commitScheduledArticle, registerEditor } from './src/editor-routes.mjs';
 import { escape,siteIcon } from './src/html.mjs';
 import { registerPublicDiscovery, eventDetail, publicMetadata, discoveryText, faqText } from './src/public-discovery.mjs';
@@ -111,11 +111,11 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
   });
   const analyticsAvailable=registerAnalyticsPreferences(app,{enabled:gaEnabled,receiptKey:editorKey,store,countryLookup});
   const links=linkChecker({store,published,getEvents,external:mode==='production',
-    knownAsset:path=>['/rss.xml','/sitemap.xml','/llms.txt','/faq.txt','/robots.txt','/favicon.ico','/health'].includes(path)||
+    knownAsset:path=>['/rss.xml','/sitemap.xml','/llms.txt','/faq.txt','/media/tmc-press-kit.zip','/media/tmc-nonprofit.txt','/robots.txt','/favicon.ico','/health'].includes(path)||
       (/^\/(?:media|posters|crops|apply)\/[a-zA-Z0-9_.~-]+$/.test(path)&&existsSync(localPath('public'+path)))||
       (/^\/uploads\/[a-zA-Z0-9_.~-]+$/.test(path)&&Boolean(library.record(path.slice(9)))),
     render:(page,documents,events,catalogue)=>buildPage(page,{document:documents[page.id],siteSettings:documents[siteSettingsId],
-      teamMembers:documents[teamPageId]?.teamMembers,teamLabels:documents[teamPageId]?.teamLabels,catalogue,library,mode,portal,contactKey:delivery?.siteKey,...(dependsOnEvents(page,documents)?events:{})})
+      teamMembers:documents[teamPageId]?.teamMembers,teamLabels:documents[teamPageId]?.teamLabels,catalogue,library,mode,portal,contactKey:delivery?.siteKey,...(dependsOnEvents(page,documents[page.id])?events:{})})
   });
   const newsletterSignup=mode==='production'?async email=>{
     const response=await fetcher('http://127.0.0.1:3000/api/newsletter/website-signup',{
@@ -169,6 +169,22 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     if(!questions.length)return res.set('X-Robots-Tag','noindex').sendStatus(404);
     res.set('Link','<'+page.canonical+'>; rel="canonical"').type('text/plain').send(faqText(publicMetadata(page,documents[page.id]),questions));
   });
+  app.get('/media/tmc-press-kit.zip',(_req,res)=>res.download(localPath('content/tmc-press-kit.zip')));
+  app.get('/media/tmc-nonprofit.txt',(_req,res)=>{
+    const {documents,catalogue}=published();
+    const page=catalogue.paths.get('/transparency');
+    if(!page)return res.sendStatus(404);
+    const $=load(buildPage(page,{document:documents[page.id],catalogue,library,mode,portal,siteSettings:documents[siteSettingsId]}));
+    const lines=[page.canonical];
+    $('main a[download]').remove();
+    $('main .managed-intro h1,main .resource-section :is(h2,h3,p,a)').each((_,node)=>{
+      const item=$(node),text=item.text().trim(),href=item.attr('href');
+      if(!text)return;
+      if(item.is('h1,h2,h3'))lines.push('');
+      lines.push(href&&!href.startsWith('mailto:')?text+' — '+new URL(href,page.canonical).href:text);
+    });
+    res.set('Cache-Control','no-store').attachment('tmc-nonprofit.txt').send(lines.join('\n')+'\n');
+  });
   app.use(express.static(localPath('public/'), { index: false, redirect: false, maxAge: mode === 'production' ? '5m' : 0,setHeaders:versionCache }));
   app.get('/uploads/:name',(req,res)=>{
     const owner=ownerFile(req.params.name);
@@ -207,7 +223,6 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
   let imageRevision,imageXml,imageEntries,imageMedia;
   const stableSitemapEntries=new Map();
   let eventSitemapEntries=new Map();
-  const dependsOnEvents=(page,documents)=>page.id==='/events'||documents[page.id]?.sections.some(section=>section.imported?.source==='events');
   function discoverableEvents(catalogue,documents){
     const page=catalogue.paths.get('/events');
     if(!page||!publicMetadata(page,documents[page.id]).indexable)return [];
@@ -233,7 +248,7 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     const entries=[];
     for(const page of catalogue.paths.values()){
       if(!publicMetadata(page,documents[page.id]).indexable)continue;
-      const eventsPage=dependsOnEvents(page,documents);
+      const eventsPage=dependsOnEvents(page,documents[page.id]);
       const stable=stableSitemapEntries.get(page.id);
       if(!eventsPage&&stable){entries.push(stable);continue;}
       const html=buildPage({...page,lastmod:''},{document:documents[page.id],siteSettings:documents[siteSettingsId],teamMembers:documents[teamPageId]?.teamMembers,teamLabels:documents[teamPageId]?.teamLabels,catalogue,library,mode,portal,analytics:false,contactKey:delivery?.siteKey,...(eventsPage?sitemapEvents:{})});
@@ -266,7 +281,7 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     const page={...template,id:event.canonical.slice(contentOrigin.length),path:event.canonical.slice(contentOrigin.length),
       title:event.title+' | The Moral Coalition',heading:event.title,canonical:event.canonical,indexable:publicMetadata(template,documents[template.id]).indexable,
       meta:{description:event.description,'og:title':event.title,'og:description':event.description,'og:image':event.image,'og:url':event.canonical,'og:type':'website'},schema:[...(event.schema?[event.schema]:[]),{'@context':'https://schema.org','@type':'BreadcrumbList',itemListElement:[{name:'Home',item:contentOrigin+'/'},{name:template.heading,item:template.canonical},{name:event.title,item:event.canonical}].map((item,index)=>({'@type':'ListItem',position:index+1,...item}))}]};
-    return buildPage(page,{siteSettings:documents[siteSettingsId],catalogue,library,mode,portal,eventDetail:event.content,
+    return buildPage(page,{siteSettings:documents[siteSettingsId],catalogue,library,mode,portal,eventDetail:event,
       noindex:mode==='preview'});
   }
   registerPublicDiscovery(app,{published,getEvents,renderEvent,campaigns});
@@ -300,7 +315,7 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     const status=page.id==='/error404'?404:200;
     const noindex=status===404||!page.indexable||documents[page.id]?.seo.indexable===false;
     if(noindex)res.set('X-Robots-Tag','noindex');
-    const eventsPage=dependsOnEvents(page,documents);
+    const eventsPage=dependsOnEvents(page,documents[page.id]);
     const events=eventsPage?{...pageEvents(await getEvents()),eventsUnavailable:!getEvents.ready}:{};
     if(eventsPage){
       // An asynchronous event lookup can overlap publication of a newer FAQ.

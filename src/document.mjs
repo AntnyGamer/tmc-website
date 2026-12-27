@@ -69,6 +69,7 @@ const prose=z.array(z.strictObject({
 })).min(1).max(4000);
 const image = z.string().regex(/^\/(?:media|uploads)\/[a-z0-9_~.-]+\.(?:png|avif|gif|jpe?g|svg|webp)$/i);
 const teamLabels=z.strictObject({
+  founderLabel:z.string().trim().min(1).max(100).optional(),
   regionLabel:z.string().trim().min(1).max(100).optional(),previousLabel:z.string().trim().min(1).max(100).optional(),
   nextLabel:z.string().trim().min(1).max(100).optional(),portraitPrefix:z.string().max(100).optional(),
   slideLabel:z.string().trim().min(1).max(100).optional()

@@ -83,7 +83,37 @@ export function updateArticle($, page) {
   if(article.tags.length)heading.parent().after('<ul class="managed-tags" aria-label="Article tags">'+article.tags.map(tag=>'<li>'+e(tag)+'</li>').join('')+'</ul>');
 }
 
+const previewDate=new Intl.DateTimeFormat('en-US',{dateStyle:'medium',timeZone:'UTC'});
+
+function previewMetadata($,card,post,catalogue,canvas,category){
+  const {date,categories}=post.article;
+  const title=card.find('h2').first();
+  card.addClass('post-preview');
+  card.find('img[srcset]').attr('sizes','(max-width: 640px) 91vw, (max-width: 1023px) 44vw, 365px');
+  card.closest('.repeater').addClass('post-previews');
+  const meta=$('<div class="post-preview-meta" data-shared-copy>').append(
+    $('<time>').attr('datetime',date).text(previewDate.format(new Date(date+'T00:00:00Z'))));
+  for(const slug of categories){
+    const group=catalogue.byId.get('/blog/category/'+slug);
+    if(slug!==category&&group?.visibility==='public')meta.append($('<a>').attr('href',group.path).text(group.heading));
+  }
+  title.closest('.collapsible-text').before(meta);
+  if(!canvas&&!title.find('a').length)title.wrapInner($('<a>').attr('href',post.path));
+  const action=card.find('a[data-testid="buttonContent"]').first();
+  action.attr('aria-label',action.text().trim()+' — '+title.text().trim());
+}
+
 export function updateBlog($,page,catalogue,variants,template,canvas){
+  if(page.article&&catalogue){
+    // Recent Posts is an authored selection on imported articles. Keep that selection and copy.
+    $('main .repeater-items-container > li').each((_,node)=>{
+      const card=$(node),url=card.find('a[href^="/blog/post/"]').first().attr('href');
+      const post=catalogue.byId.get(url)??catalogue.paths.get(url);
+      if(!post?.article||post.visibility!=='public')return;
+      card.find('a[href^="/blog/post/"]').attr('href',post.path);
+      previewMetadata($,card,post,catalogue,canvas);
+    });
+  }
   if(!catalogue||(page.id!=='/blog'&&!page.id?.startsWith('/blog/category/')))return;
   const category=page.id==='/blog'?null:page.id.slice('/blog/category/'.length);
   const list=$('main .repeater-items-container').first();
@@ -149,6 +179,7 @@ export function updateBlog($,page,catalogue,variants,template,canvas){
     if(canvas)card.attr('data-article-id',post.id);
     if(!category)card.attr('data-post-categories',article.categories.filter(slug=>groups.has(slug)).join(' '));
     card.find('a[href^="/blog/post/"]').attr('href',post.path);
+    previewMetadata($,card,post,catalogue,canvas,category);
     list.append(card);
   }
   list.closest('.repeater').addClass('blog-listing');

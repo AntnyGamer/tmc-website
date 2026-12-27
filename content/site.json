@@ -1783,6 +1783,56 @@
       "schema": [],
       "canonical": "https://www.themoralcoalition.org/error404",
       "indexable": false
+    },
+    "/donate": {
+      "title": "Donate | The Moral Coalition",
+      "path": "/donate",
+      "key": null,
+      "meta": {
+        "description": "Support The Moral Coalition online or in person. Find our GoFundMe, Cash App, nonprofit information and how to request a donation receipt."
+      },
+      "canonical": "https://www.themoralcoalition.org/donate",
+      "indexable": true
+    },
+    "/transparency": {
+      "title": "Nonprofit Transparency | The Moral Coalition",
+      "path": "/transparency",
+      "key": null,
+      "meta": {
+        "description": "Find The Moral Coalition Inc.’s EIN, incorporation and exemption dates, public records, policies and document request information."
+      },
+      "canonical": "https://www.themoralcoalition.org/transparency",
+      "indexable": true
+    },
+    "/our-team/anthony-bongiovanni": {
+      "title": "Anthony Bongiovanni | The Moral Coalition",
+      "path": "/our-team/anthony-bongiovanni",
+      "key": null,
+      "meta": {
+        "description": "Meet Anthony Bongiovanni, founder and chair of The Moral Coalition and its Moral Advocate Leader."
+      },
+      "canonical": "https://www.themoralcoalition.org/our-team/anthony-bongiovanni",
+      "indexable": true
+    },
+    "/blog/category/news-and-events": {
+      "title": "News & Events | The Moral Coalition",
+      "path": "/blog/category/news-and-events",
+      "key": "blog",
+      "meta": {
+        "description": "Announcements, public meetings, fundraisers and event reports from The Moral Coalition."
+      },
+      "canonical": "https://www.themoralcoalition.org/blog/category/news-and-events",
+      "indexable": true
+    },
+    "/blog/category/faith-and-society": {
+      "title": "Faith & Society | The Moral Coalition",
+      "path": "/blog/category/faith-and-society",
+      "key": "blog",
+      "meta": {
+        "description": "Articles on Christianity, morality, relationships and public life."
+      },
+      "canonical": "https://www.themoralcoalition.org/blog/category/faith-and-society",
+      "indexable": true
     }
   },
   "redirects": [
@@ -2920,6 +2970,18 @@
       "label": "Bible Verses",
       "title": "",
       "slug": "bible-verses"
+    },
+    {
+      "id": "news-and-events",
+      "label": "News & Events",
+      "title": "",
+      "slug": "news-and-events"
+    },
+    {
+      "id": "faith-and-society",
+      "label": "Faith & Society",
+      "title": "",
+      "slug": "faith-and-society"
     }
   ],
   "posts": [
@@ -2929,7 +2991,9 @@
       "excerpt": "On Monday, November 30, 2026, The Moral Coalition hosted its Trivia Night and Meet & Greet at its headquarters in Washington Township, New Jersey. Members and supporters gathered both in person and online for an evening of fellowship, friendly competition, and community building. The evening featured three rounds of trivia covering Christianity, American history, and The Moral Coalition’s history and principles. Virtual attendees participated in a separate trivia competition, allowing members...",
       "firstPublishedDate": "2026-12-03T21:29:08.732Z",
       "lastPublishedDate": "2026-12-06T14:45:18.431Z",
-      "categoryIds": [],
+      "categoryIds": [
+        "news-and-events"
+      ],
       "cover": "/media/341bf8_6eb0d47450764dbaa1487d0c8f7eb3ec~mv2.jpg"
     },
     {
@@ -2971,7 +3035,9 @@
       "excerpt": "A reflection on a 40 Days for Life prayer gathering in Cherry Hill and a moment that showed how abortion decisions can affect more people than just the mother.",
       "firstPublishedDate": "2026-10-22T15:24:52.224Z",
       "lastPublishedDate": "2026-11-22T15:15:06.337Z",
-      "categoryIds": [],
+      "categoryIds": [
+        "faith-and-society"
+      ],
       "cover": "/media/341bf8_26533687482d4326bcb30137e987aca1~mv2.png"
     },
     {
@@ -2980,7 +3046,9 @@
       "excerpt": "The Moral Coalition attended an October 4, 2026 Life Chain near Glassboro alongside parishioners and local residents. Read about the event and the response from passersby.",
       "firstPublishedDate": "2026-10-09T00:52:13.618Z",
       "lastPublishedDate": "2026-11-22T15:15:06.211Z",
-      "categoryIds": [],
+      "categoryIds": [
+        "news-and-events"
+      ],
       "cover": "/media/341bf8_744cf72e16df48ebbb410d9d503c4d83~mv2.png"
     },
     {
@@ -3000,7 +3068,9 @@
       "excerpt": "An announcement for our July 14, 2026 public meeting in Turnersville, featuring Martino Cartier, Councilman Jack Yerkes, refreshments, discussion, and a bylaw review.",
       "firstPublishedDate": "2026-07-12T18:10:32.830Z",
       "lastPublishedDate": "2026-11-22T15:15:06.226Z",
-      "categoryIds": [],
+      "categoryIds": [
+        "news-and-events"
+      ],
       "cover": "/media/341bf8_5da41766a9864e7c8802bc6522c5ac0f~mv2.png"
     },
     {
@@ -3009,7 +3079,9 @@
       "excerpt": "Society is on a steep decline. Religion is on a decline. The fight for Christian values is needed now more than it has been since the Reconquista of the Iberian Peninsula. However, if anything, the revival of Christianity is even more important now than it was over a thousand years ago. The Iberian Peninsula was taken over almost completely by anti-Christian forces by the early 700s. Starting with only a few hundred Christians, the tide eventually turned, and the anti-Christian forces were...",
       "firstPublishedDate": "2026-07-06T19:10:01Z",
       "lastPublishedDate": "2026-11-24T00:46:52.652Z",
-      "categoryIds": [],
+      "categoryIds": [
+        "faith-and-society"
+      ],
       "cover": "/media/341bf8_4b5688a5fc1d429191a3f06c958f36fa~mv2.png"
     },
     {
@@ -3018,7 +3090,9 @@
       "excerpt": "When you go to Mass, especially a Catholic Mass, you may see many people imitate the priest by holding up their hands with their palms facing upward or outward. Wikipedia describes this simply as: \"Orans, a loanword from Medieval Latin orans translated as \"one who is praying or pleading\", also orant or orante, as well as lifting up holy hands, is a posture or bodily attitude of prayer, usually standing, with the elbows close to the sides of the body and with the hands outstretched sideways,...",
       "firstPublishedDate": "2026-07-01T15:39:37Z",
       "lastPublishedDate": "2026-12-06T00:27:33.304Z",
-      "categoryIds": [],
+      "categoryIds": [
+        "faith-and-society"
+      ],
       "cover": "/media/341bf8_0199ee0594574541ac9c6b65166b82cb~mv2.png"
     },
     {
@@ -3027,7 +3101,9 @@
       "excerpt": "An announcement for our June 29, 2026 public meeting in Turnersville, featuring Damon Galdo, Councilman Peter Del Borrello III, discussion, and a signing of the bylaws.",
       "firstPublishedDate": "2026-06-28T17:33:12.774Z",
       "lastPublishedDate": "2026-11-22T15:15:06.218Z",
-      "categoryIds": [],
+      "categoryIds": [
+        "news-and-events"
+      ],
       "cover": "/media/341bf8_5da41766a9864e7c8802bc6522c5ac0f~mv2.png"
     },
     {
@@ -3047,7 +3123,9 @@
       "excerpt": "The Moral Coalition is hosting a lemonade stand on June 6th and June 7th! Stop by to buy delicious lemonade and support our organization! The lemonade stand will be open at Plaza 42 in Turnersville near the Black Horse Pike from 11:15AM to 5:30PM both days. All proceeds will go directly to supporting The Moral Coalition! Times and dates pending weather!",
       "firstPublishedDate": "2026-05-22T13:32:16.105Z",
       "lastPublishedDate": "2026-11-24T00:27:53.108Z",
-      "categoryIds": [],
+      "categoryIds": [
+        "news-and-events"
+      ],
       "cover": "/media/341bf8_3f9b9d56776a40b8b98e842695bf678e~mv2.jpg"
     },
     {
@@ -3056,7 +3134,9 @@
       "excerpt": "The Moral Coalition explains its rejection of violent movements and extremist ideologies and its opposition to intimidation and unprovoked violence.",
       "firstPublishedDate": "2026-05-04T13:57:10.984Z",
       "lastPublishedDate": "2026-11-24T00:27:53.093Z",
-      "categoryIds": [],
+      "categoryIds": [
+        "news-and-events"
+      ],
       "cover": "/media/341bf8_5da41766a9864e7c8802bc6522c5ac0f~mv2.png"
     },
     {
@@ -3065,7 +3145,9 @@
       "excerpt": "We raised enough to purchase flyers, stickers, brochures, business cards, and a banner for The Moral Coalition. Thank you to everyone who supported us!",
       "firstPublishedDate": "2026-05-02T18:21:21.896Z",
       "lastPublishedDate": "2026-11-24T00:27:53.080Z",
-      "categoryIds": [],
+      "categoryIds": [
+        "news-and-events"
+      ],
       "cover": "/media/341bf8_639edc0d4e884ee5b3840ad2bbf5107e~mv2.png"
     },
     {
@@ -3074,7 +3156,9 @@
       "excerpt": "As time goes on we see the decline of Christianity in society... This is not the American way. America was founded on Christian thought and ideals. Without Christianity in our society we will cease to be the American nation that the Founding Fathers created. Morality is a necessity for a productive society. It's sad to see the immoral things happening in our country right now.",
       "firstPublishedDate": "2026-01-10T15:35:33.382Z",
       "lastPublishedDate": "2026-11-24T00:27:53.069Z",
-      "categoryIds": [],
+      "categoryIds": [
+        "faith-and-society"
+      ],
       "cover": "/media/341bf8_116d7ed935cd45589eb6fcdef01fcfab~mv2.png"
     },
     {
@@ -3083,7 +3167,9 @@
       "excerpt": "Sadly in society, many people have turned away from moral values. That is why I created this organization. To fight for morality. To encourage tradition. To guide people to become better people.  I hope that you can join our fight for a better and more moral society!",
       "firstPublishedDate": "2026-01-07T23:40:41.288Z",
       "lastPublishedDate": "2026-11-24T00:27:53.250Z",
-      "categoryIds": [],
+      "categoryIds": [
+        "faith-and-society"
+      ],
       "cover": "/media/341bf8_472ad83382214dda86d8b77d0d971548~mv2.png"
     },
     {

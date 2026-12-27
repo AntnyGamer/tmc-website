@@ -535,7 +535,16 @@ export function createCanvasTools({
     const slide=node.closest('[data-slide]');
     sharedPanel(node,'Event photos',(root,settings)=>{
       const items=settings.albums[index];
+      const name=items[0].gallery;
+      const event=control(root,'Portal event ID for this album (optional)',settings.albumEvents?.[name]??'',{length:18});
+      event.inputMode='numeric';
       photos(root,items,indexOf(slide,'[data-slide]'),true);
+      return ()=>{
+        const id=event.value.trim();
+        if(id&&!/^[1-9]\d{0,17}$/.test(id))throw Error('Enter the number from the public event URL.');
+        if(id)(settings.albumEvents??={})[name]=id;
+        else if(settings.albumEvents)delete settings.albumEvents[name];
+      };
     },'albums');
   }
 

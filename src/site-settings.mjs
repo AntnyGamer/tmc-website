@@ -56,6 +56,9 @@ export const siteSettingsSchema=z.strictObject({
     title:z.string().trim().min(1).max(250),
     videoUrl:z.string().trim().max(1800).refine(value=>Boolean(youtubeId(value)),'Enter a valid YouTube video URL.')
   })).min(1).max(100).optional(),
+  albumEvents:z.record(z.string().min(1).max(250),z.string().regex(/^[1-9]\d{0,17}$/))
+    .refine(map=>Object.keys(map).length<=100&&new Set(Object.values(map)).size===Object.keys(map).length,
+      'Assign each Portal event to one album.').optional(),
   albums:z.array(z.array(z.strictObject({
     gallery:z.string().trim().min(1).max(250),photo:imagePath,altText:z.string().max(350),
     caption:z.string().max(500),description:z.string().max(3000)
@@ -188,6 +191,7 @@ function renderDefaultFooter($,settings,options){
     const item=$('header a[id$="_r_comp-'+suffix+'"]');
     if(item.attr('href'))contact.append(link(item.attr('href'),item.text().trim()).attr('data-footer-action',key));
   }
+  contact.append(link(options.portal,copy.portalLabel).attr('data-footer-copy','portalLabel'));
   contact.append(link(contactLink.attr('href')??'/events#contact',copy.contactLabel).attr('data-footer-copy','contactLabel'));
   if(email.length)contact.append($('<p>').append('Email: ',email));
   for(const social of socialLinks(settings.socials)){
@@ -203,6 +207,7 @@ function renderDefaultFooter($,settings,options){
     consent:copy.consent,button:copy.subscribe
   }},{route:'/',contactKey:options.contactKey,preview:options.preview,showPrivacyLink:false})).attr({'data-shared-copy':'','data-footer-newsletter':''}));
   const legal=$('<div class="tmc-footer-legal">').append(copyNode('p','nonprofitStatus').addClass('tmc-footer-status'),$('<div class="tmc-footer-policies">').append(
+    link('/transparency',copy.transparencyLabel).attr('data-footer-copy','transparencyLabel'),
     link(privacy,copy.privacyLabel).attr('data-footer-copy','privacyLabel'),
     link(terms,copy.termsLabel).attr('data-footer-copy','termsLabel')),copyright);
   footer.empty().attr({'data-tmc-footer':'','data-shared-copy':''}).append($('<div class="tmc-footer-inner">').append(
@@ -211,10 +216,15 @@ function renderDefaultFooter($,settings,options){
 
 export function applySiteSettings($,settings={},variants={},options={}){
   for(const [key,suffix] of [['donation','mu4obubs'],['join','mx8czv1rb5ed']]){
-    if(!settings[key])continue;
     const link=$('header a[id$="_r_comp-'+suffix+'"]');
-    link.attr('href',settings[key].href).attr('data-shared-copy','');
-    link.find('.label').text(settings[key].label);
+    if(settings[key]){
+      link.attr('href',settings[key].href).attr('data-shared-copy','');
+      link.find('.label').text(settings[key].label);
+    }
+    if(key==='donation'&&(!settings.donation||link.attr('href')===options.donationHref)){
+      link.attr('href','/donate');
+    }
+    if(link.attr('href')?.startsWith('/'))link.removeAttr('target rel');
   }
   if(settings.navigation)$('header nav').attr('data-shared-copy','');
   if(settings.header!==undefined){
@@ -310,11 +320,18 @@ export function applySiteSettings($,settings={},variants={},options={}){
   if(!settings.footerLayout)renderDefaultFooter($,settings,options);
   const enhanced=renderRegions($,settings,variants,options.path);
   const footer=$('footer').first();
-  if(!footer.find('a[href="/faq"]').length){
-    const link=$('<a href="/faq" data-faq-link>').text(settings.widgetCopy?.faq?.footerLink?.trim() || widgetCopyDefaults.faq.footerLink);
-    if(options.path==='/faq')link.attr('aria-current','page');
-    if(settings.footerLayout)footer.find('[data-region-inner]').append($('<div data-region-item="start">').append(link));
-    else footer.find('a[href="/terms-conditions"]').closest('p').append(' | ', $('<span style="text-decoration:underline">').append(link));
+  if(settings.footerLayout){
+    const copy={...footerDefaults,...settings.widgetCopy?.footer};
+    const resources=$('<div data-region-item="start" class="footer-resources">');
+    for(const [href,key] of [['/faq','footerLink'],['/transparency','transparencyLabel'],[options.portal,'portalLabel']]){
+      if(footer.find('a').toArray().some(node=>node.attribs.href===href))continue;
+      const link=$('<a>').attr('href',href);
+      if(href==='/faq')link.attr('data-faq-link','').text(settings.widgetCopy?.faq?.footerLink?.trim()||widgetCopyDefaults.faq.footerLink);
+      else link.attr('data-footer-copy',key).text(copy[key]);
+      if(options.path===href)link.attr('aria-current','page');
+      resources.append(link);
+    }
+    if(resources.children().length)footer.find('[data-region-inner]').append(resources);
   }
   return {enhanced,css:
     [...fonts].map(path=>fontFace(path,options.assetBase)).join('')+css+cardCss+textCss+titleCss+descriptionCss+imageCss+buttonCss+hoverCss+typography+

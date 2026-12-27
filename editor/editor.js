@@ -2744,7 +2744,7 @@ const teamInputs={
 };
 let teamRoster=[],teamIndex=0;
 const teamCopyFields=[['regionLabel','Carousel accessible label',100],['previousLabel','Previous button label',100],
-  ['nextLabel','Next button label',100],['slideLabel','Slide label',100],['portraitPrefix','Portrait alt text prefix',100]];
+  ['nextLabel','Next button label',100],['slideLabel','Slide label',100],['founderLabel','Founder biography link',100],['portraitPrefix','Portrait alt text prefix',100]];
 const teamCopyContainer=document.createElement('fieldset');teamCopyContainer.className='fields';
 const teamCopyLegend=document.createElement('legend');teamCopyLegend.textContent='Carousel labels';teamCopyContainer.append(teamCopyLegend);
 const teamCopyInputs=Object.fromEntries(teamCopyFields.map(([key,label,length])=>[key,control(teamCopyContainer,label,teamDefaults[key],{
@@ -3915,7 +3915,7 @@ function widgetCopyEditor(overrides={}){
   const root=$('global-widget-copy');root.replaceChildren();const groups=[];
   for(const [group,fields] of Object.entries(widgetCopyDefaults)){
     const details=document.createElement('details');details.className='fields';
-    const summary=document.createElement('summary');summary.textContent={contact:'Contact form',application:'Membership application',faq:'FAQ labels',footer:'Footer content',galleries:'Event gallery labels',videos:'Video labels',events:'Event dialog labels',feedback:'Form feedback and security messages',measurement:'Website measurement and privacy',eventPage:'Public event pages'}[group];
+    const summary=document.createElement('summary');summary.textContent={contact:'Contact form',application:'Membership application',faq:'FAQ labels',footer:'Footer content',galleries:'Event gallery labels',videos:'Video labels',home:'Homepage impact and next event',events:'Event links and dialogs',feedback:'Form feedback and security messages',measurement:'Website measurement and privacy',eventPage:'Public event pages'}[group];
     details.append(summary);root.append(details);const inputs=[];
     for(const [key,original] of Object.entries(fields)){
       const label=key.replace(/([A-Z])/g,' $1').replace(/^./,char=>char.toUpperCase());
@@ -4266,7 +4266,7 @@ function typographyEditor(value){
 }
 function getGlobal(){
   const settings={};
-  for(const key of ['donation','join','featuredVideos','albums']){
+  for(const key of ['donation','join','featuredVideos','albums','albumEvents']){
     if(designDraft[key])settings[key]=designDraft[key];
   }
   for(const name of globalFields){
