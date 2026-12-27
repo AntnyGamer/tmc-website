@@ -1077,10 +1077,18 @@ body :focus-visible {
     grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
   }
   [data-site-slot="videos"] .video-gallery > .video-tile:first-child {
+    display: block !important;
     grid-column: 1 / -1;
-    display: grid;
-    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
-    align-items: center;
+    text-align: center !important;
+  }
+  [data-site-slot="videos"] .video-gallery > .video-tile:first-child .video-player {
+    width: min(100%, 52rem);
+    margin-inline: auto;
+  }
+  [data-site-slot="videos"] .video-gallery > .video-tile:first-child .video-external,
+  [data-site-slot="videos"] .video-gallery > .video-tile:first-child .video-caption {
+    width: min(100%, 52rem);
+    margin-inline: auto !important;
     text-align: left;
   }
   [data-site-slot="videos"] .video-gallery > .video-tile:nth-child(n+2):nth-child(-n+4) {
@@ -1088,26 +1096,6 @@ body :focus-visible {
   }
   [data-site-slot="videos"] .video-gallery > .video-tile:nth-child(n+5) {
     grid-column: span 3;
-  }
-  [data-site-slot="videos"] .video-gallery > .video-tile:first-child .video-caption {
-    font: 400 clamp(1.5rem, 2.4vw, 2.05rem)/1.22 var(--tmc-font-display) !important;
-    padding: 28px 32px !important;
-    margin: 0 !important;
-  }
-  [data-site-slot="videos"] .video-gallery > .video-tile:first-child .video-player {
-    grid-column: 1;
-    grid-row: 1;
-    border-radius: var(--tmc-radius-lg) 0 0 var(--tmc-radius-lg);
-  }
-  [data-site-slot="videos"] .video-gallery > .video-tile:first-child .video-external {
-    grid-column: 2;
-    grid-row: 1;
-    align-self: center;
-    margin: 0 18px !important;
-  }
-  [data-site-slot="videos"] .video-gallery > .video-tile:first-child .video-caption {
-    grid-column: 1;
-    grid-row: 2;
   }
 }
 .video-tile {
@@ -2226,7 +2214,7 @@ body :focus-visible {
 }
 #main_MF main.resource-page > .managed-intro h1::after {
   display: block;
-  width: 44px;
+  width: clamp(160px, 20vw, 280px);
   height: 3px;
   margin: 19px auto 0;
   border-radius: 2px;
