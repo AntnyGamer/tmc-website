@@ -215,12 +215,16 @@ function renderDefaultFooter($,settings,options){
 }
 
 export function applySiteSettings($,settings={},variants={},options={}){
-  for(const [key,suffix] of [['donation','mu4obubs'],['join','mx8czv1rb5ed']]){
-    const link=$('header a[id$="_r_comp-'+suffix+'"]');
-    if(!settings[key])continue;
-    link.attr('href',settings[key].href).attr('data-shared-copy','');
-    link.find('.label').text(settings[key].label);
-    if(link.attr('href')?.startsWith('/'))link.removeAttr('target rel');
+  const giving=options.path==='/donate'?'/donate#ways-to-give':'/donate';
+  const donation=$('header a[id$="_r_comp-mu4obubs"]');
+  const label=settings.donation?.label;
+  donation.attr({'href':giving,'data-shared-copy':''}).removeAttr('target rel');
+  donation.find('.label').text(label&&label!=='Donate to our GoFundMe'?label:'Donate');
+  if(settings.join){
+    const link=$('header a[id$="_r_comp-mx8czv1rb5ed"]');
+    link.attr('href',settings.join.href).attr('data-shared-copy','');
+    link.find('.label').text(settings.join.label);
+    if(settings.join.href.startsWith('/'))link.removeAttr('target rel');
   }
   if(settings.navigation)$('header nav').attr('data-shared-copy','');
   if(settings.header!==undefined){
@@ -316,8 +320,12 @@ export function applySiteSettings($,settings={},variants={},options={}){
   if(!settings.footerLayout)renderDefaultFooter($,settings,options);
   const enhanced=renderRegions($,settings,variants,options.path);
   // Older saved layouts may still point at the original fundraiser.
-  if(options.donationHref)$('header a,footer a,a.comp-mu4d6qn3').filter((_,node)=>node.attribs.href===options.donationHref)
-    .attr('href','/donate').removeAttr('target rel');
+  $('header a,footer a,a.comp-mu4d6qn3').each((_,node)=>{
+    const link=$(node),href=link.attr('href');
+    if(!href||![options.donationHref,'/donate'].includes(href))return;
+    link.attr('href',giving).removeAttr('target rel');
+    if(link.text().trim()==='Donate to our GoFundMe')link.text('Donate');
+  });
   const footer=$('footer').first();
   if(settings.footerLayout){
     const copy={...footerDefaults,...settings.widgetCopy?.footer};

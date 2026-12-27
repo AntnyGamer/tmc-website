@@ -8,6 +8,27 @@ export const idPattern = /^[\w-]{1,110}$/;
 const length = z.string().regex(/^(?:auto|0|(?:[0-9]|[1-9][0-9]{1,3})(?:px|%))$/);
 const bounded = z.string().regex(/^(?:0|(?:[0-9]|[1-9][0-9]{1,3})px)$/);
 const color = z.string().regex(/^#[a-f0-9]{6}$/i);
+export function componentPath(node){
+  return node.parents('[data-component]').addBack('[data-component]').toArray().map(element=>element.attribs['data-component']);
+}
+
+// Smaller breakpoints inherit visibility unless the editor explicitly overrides it.
+// Shared summaries include a component if it and its ancestors are visible together.
+export function visibleAtAnySize(document,ids) {
+  const changes=ids.map(id=>document?.changes?.[id]).filter(Boolean);
+  if(changes.some(change=>change.removed))return false;
+  const hidden=new Set();
+  for(const size of ['desktop','tablet','mobile']){
+    for(const change of changes){
+      const value=change.styles?.[size]?.hidden;
+      if(value===true)hidden.add(change);
+      if(value===false)hidden.delete(change);
+    }
+    if(!hidden.size)return true;
+  }
+  return false;
+}
+
 const look = z.strictObject({
   expandText:z.boolean().optional(), width: length.optional(), minWidth: length.optional(), maxWidth: length.optional(),
   height: length.optional(), minHeight: length.optional(), maxHeight: length.optional(),

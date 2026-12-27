@@ -10,13 +10,15 @@ $ npm start
 
 Open http://127.0.0.1:4173/ and http://127.0.0.1:4173/_manage/. The editor is available through loopback in development. It saves drafts, publishes to the local preview, and restores a prior publication.
 
-Run npm run check -- --media and npm test. The CI workflow checks the portable templates and runs the server tests without requiring the asset bundle.
+Run `npm run check`, `npm test` and `npm run test:browser` to repeat the CI checks. The browser tests use Chrome or Chromium for clicks and taps on article previews. Set `CHROME_PATH` if the executable is in a nonstandard location. With the full asset bundle installed, also run `npm run check -- --media`.
 
 ## Editing on the canvas
 
 Click a question or answer to edit it. Use the chevron to expand a question. Select a category to switch to it, then click it again to rename it. Use **Drag**, **Earlier** or **Later** to change the order. The homepage list has its own order. Manage membership in that list and add or remove questions under **Site design → Frequently asked questions**.
 
-Click the announcement, donation button, logo, navigation items, social icons, featured videos or event photos to edit shared content. **Save shared draft** updates the editor preview. Use the main **Publish** button to review and include saved shared changes, or publish the shared draft alone under **More → Site design → Publish site settings**. Editing an automatic navigation link creates a custom menu. Under **Site design**, drag links or use the up and down buttons to reorder them. Turn off **Use a custom menu** to resume automatic page links.
+Click the announcement, donation button label, logo, navigation items, social icons, featured videos or event photos to edit shared content. **Save shared draft** updates the editor preview. Use the main **Publish** button to review and include saved shared changes, or publish the shared draft alone under **More → Site design → Publish site settings**. Edit the GoFundMe and Cash App destinations on **Donate**. Publishing that page also updates the FAQ links. A saved shared GoFundMe destination remains the default until the Donate link is edited. Existing article category selections, including an empty selection, override the template categories.
+
+Editing an automatic navigation link creates a custom menu. Under **Site design**, drag links or use the up and down buttons to reorder them. Turn off **Use a custom menu** to resume automatic page links.
 
 Page changes use the page's **Save** and **Publish** buttons. Select an image to replace, crop or describe it. Select a link to edit its destination. Click a team portrait to open that member. Click the title, cover or summary on a blog card to edit the article itself.
 

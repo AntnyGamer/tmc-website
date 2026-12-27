@@ -455,6 +455,16 @@ export function createCanvasTools({
       const key=link.dataset.footerAction??(link.id.endsWith('mu4obubs')?'donation':'join');
       sharedPanel(link,key==='join'?'Join button':'Donation button',(root,settings)=>{
         const item=settings[key]??={label:link.querySelector('.label')?.textContent??link.textContent,href:link.getAttribute('href')};
+        if(key==='donation'){
+          const label=control(root,'Label',item.label,{length:100,required:true});
+          const note=document.createElement('p');
+          note.textContent='Edit the payment links on the Donate page.';
+          root.append(note);
+          return ()=>{
+            if(!label.value.trim())throw Error('Enter a donation button label.');
+            item.label=label.value.trim();
+          };
+        }
         return linkFields(root,item);
       });
     }else if(node.closest('p')&&(block||node.closest('[id$="mu4obuao"],[id$="mu4d6v7e"]'))){

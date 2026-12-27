@@ -4,7 +4,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { Router,json,raw,static as serveStatic } from 'express';
 import { z } from 'zod';
 import { cropRequest, documentSchema, emptyDocument, templateSchema } from './document.mjs';
-import { dependsOnEvents, pageEvents } from './events.mjs';
+import { eventDependency, eventsForPage } from './events.mjs';
 import { commitPage,descriptor,livePage,newPageId,pageCatalogue,pageRecord,pageSettingsSchema,reservePage } from './pages.mjs';
 import {socialLinks} from './socials.mjs';
 import { siteSettingsId,siteSettingsSchema,validateSiteAssets } from './site-settings.mjs';
@@ -392,14 +392,14 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
       const siteSettings=sharedSettings(store.draft(siteSettingsId).document,store.published().documents['/']);
       res.json(importPreview(page,source,component,{library,siteSettings,teamMembers:teamDocument?.teamMembers,
         teamLabels:teamDocument?.teamLabels,canvasBase:req.portal?'/api/website/assets':'',mode:'preview',
-        ...(dependsOnEvents({key:source})?pageEvents(await getEvents()):{})}));
+        catalogue:pageCatalogue(seed,store.published().documents),
+        ...await eventsForPage(getEvents,eventDependency({},{sections:[{imported:{source,component}}]}))}));
     }catch(error){throw bad(error.message);}
   });
   router.get('/canvas', async (req, res) => {
     const page = findPage(req.query.path);
     const document=req.query.base==='true'?null:store.draft(page.id).document;
-    const events = dependsOnEvents(page,document) ?
-      {...pageEvents(await getEvents()),eventsUnavailable:!getEvents.ready} : {};
+    const events=await eventsForPage(getEvents,eventDependency(page,document));
     res.set('Content-Security-Policy', "default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'self'; form-action 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://portal.themoralcoalition.org; media-src 'self'; frame-src https://www.youtube-nocookie.com");
     const teamDocument=page.id===teamPageId?document:store.draft(teamPageId).document;
     const published=store.published().documents;

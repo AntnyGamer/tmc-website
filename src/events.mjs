@@ -18,9 +18,25 @@ export function pageEvents(rows, now = Date.now()) {
   return { upcoming, past, next:upcoming.find(event=>Date.parse(event.start)>now && event.title.trim()) };
 }
 
-export function dependsOnEvents(page,document) {
-  const usesFeed=source=>source==='events'||source==='home';
-  return usesFeed(page.key)||document?.sections.some(section=>usesFeed(section.imported?.source));
+export function eventDependency(page,document) {
+  const sections=document?.sections??[];
+  if(page.key==='events'||sections.some(({imported})=>imported?.source==='events'&&imported.component==='p-comp-mukkyv65-section-1'))return 'full';
+  if(page.key==='home'||sections.some(({imported})=>imported?.source==='home'&&
+    ['p-next-event-section-1','p-our-impact-section-1'].includes(imported.component)))return 'preview';
+}
+
+// A slow feed must not hold up the homepage. Leave the shared refresh running
+// for Events and subsequent visitors, without serving stale registration links.
+export async function eventsForPage(getEvents,dependency) {
+  if(!dependency)return {};
+  let timer;
+  try{
+    const refresh=getEvents();
+    const rows=dependency==='full'?await refresh:await Promise.race([
+      refresh,new Promise(resolve=>{timer=setTimeout(()=>resolve(null),150);})
+    ]);
+    return {...pageEvents(rows??[]),eventsUnavailable:!rows||!getEvents.ready};
+  }finally{clearTimeout(timer);}
 }
 
 function ordinalDay(day) {
@@ -47,6 +63,12 @@ export function eventLocationLabel(event) {
 function eventDateFormatter(event, style) {
   try { return new Intl.DateTimeFormat('en-US',{...style,timeZone:event.timeZone||'America/New_York'}); }
   catch { return new Intl.DateTimeFormat('en-US',{...style,timeZone:'America/New_York'}); }
+}
+
+export function eventLocalDay(event) {
+  const formatter=eventDateFormatter(event,{year:'numeric',month:'2-digit',day:'2-digit'});
+  const parts=Object.fromEntries(formatter.formatToParts(new Date(event.start)).map(({type,value})=>[type,value]));
+  return [parts.year,parts.month,parts.day].join('-');
 }
 
 export function pastEventDate(event) {

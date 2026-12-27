@@ -4,6 +4,19 @@ export const escape=value=>String(value??'').replace(/[&<>"']/g,c=>entities[c]);
 const html=(parts,...values)=>parts.reduce((out,part,index)=>out+part+(index<values.length?escape(values[index]):''),'');
 export const fontAlias=path=>'tmc-font-'+path.slice(9,-6);
 export const isFont=path=>typeof path==='string'&&/^\/uploads\/[a-f0-9]{64}\.woff2$/.test(path);
+// Preserve saved arrangements. A homepage saved before the event and impact
+// sections existed should get each new section beside its original neighbour.
+export function sectionOrder(order,available){
+  const ids=[...new Set([...order,...available])];
+  for(const id of ['p-next-event-section-1','p-our-impact-section-1']){
+    const index=available.indexOf(id);
+    if(index<=0||order.includes(id))continue;
+    ids.splice(ids.indexOf(id),1);
+    ids.splice(ids.indexOf(available[index-1])+1,0,id);
+  }
+  return ids;
+}
+
 export function safeLink(value){
   if(typeof value!=='string'||!value||/[\x00-\x20\\]/.test(value)||value.startsWith('//'))return null;
   const url=URL.parse(value,'https://www.themoralcoalition.org');

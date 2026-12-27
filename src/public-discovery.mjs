@@ -2,7 +2,7 @@ import {widgetCopyDefaults} from '../editor/components.js';
 import {escape as e,siteIcon} from './html.mjs';
 import {socialHost,socialLinks} from './socials.mjs';
 import {livePage,redirectLocation} from './pages.mjs';
-import {eventCalendar,eventDateRange,eventHasPublicPage,eventLocationLabel,eventPresentation,isVirtualEvent} from './events.mjs';
+import {pageEvents,eventCalendar,eventDateRange,eventHasPublicPage,eventLocationLabel,eventPresentation,isVirtualEvent} from './events.mjs';
 import {eventStructuredData} from './seo.mjs';
 
 const origin='https://www.themoralcoalition.org';
@@ -107,7 +107,7 @@ export function eventDetail(event,settings){
     (hasPhoto?'<div class="event-page-media"><img class="discovery-event-image" src="'+e(image)+'" alt="'+e(title)+'"></div>':'')+
     '<h2>'+(hasRecap?e(copy.recap):e(copy.details))+'</h2><p class="event-page-description">'+e(description)+'</p>'+
     '</div></div><div class="event-page-share"><h2>'+e(copy.share)+'</h2>'+sharing(canonical,title,settings)+'</div></div></section>';
-  return {title,start:event.start,timeZone:event.timeZone,canonical,image,description:description.replace(/\s+/g,' ').slice(0,250),schema,content};
+  return {id:event.id,title,canonical,image,description:description.replace(/\s+/g,' ').slice(0,250),schema,content};
 }
 
 export function registerPublicDiscovery(app,{published,getEvents,renderEvent,campaigns=[]}){
@@ -129,6 +129,6 @@ export function registerPublicDiscovery(app,{published,getEvents,renderEvent,cam
     if(req.path!==path)return res.redirect(301,redirectLocation(path,req.originalUrl,campaigns));
     const page=snapshot.catalogue.paths.get('/events');
     if(!page||!publicMetadata(page,snapshot.documents[page.id]).indexable)res.set('X-Robots-Tag','noindex, nofollow');
-    res.type('html').send(renderEvent(snapshot,detail));
+    res.type('html').send(renderEvent(snapshot,detail,{past:pageEvents(events).past}));
   });
 }

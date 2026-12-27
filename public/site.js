@@ -250,9 +250,9 @@ function initializeFaqSearch(faq, categories, controls, category, open) {
     });
     const count = document.createElement('span');
     count.className = 'faq-category-count';
-    count.textContent = String(rows.length);
+    count.textContent = ' ' + rows.length;
     count.setAttribute('aria-hidden', 'true');
-    button.setAttribute('aria-label', button.textContent + ', ' + rows.length + (rows.length === 1 ? ' question' : ' questions'));
+    button.setAttribute('aria-label', button.textContent + ' ' + rows.length + (rows.length === 1 ? ' question' : ' questions'));
     button.append(count);
     return {button, panel, heading, rows};
   });

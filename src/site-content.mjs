@@ -52,6 +52,20 @@ export function updateNavigation($,catalogue,settings,path) {
   }
 }
 
+export function updateResourceLinks($,catalogue){
+  if(!catalogue)return;
+  if(catalogue.byId.get('/event-galleries')?.visibility!=='public'){
+    $('main [data-site-slot="gallery-preview"]').closest('section').remove();
+  }
+  $('main .resource-section a[href^="/"],main a[href="/event-galleries"]').each((_,node)=>{
+    const link=$(node),page=catalogue.byId.get(link.attr('href'));
+    if(!page)return;
+    if(page.visibility==='public')link.attr('href',page.path);
+    else if(link.parent().is('li')&&link.parent().children().length===1)link.parent().remove();
+    else link.remove();
+  });
+}
+
 export function insertGenericPage($, page) {
   const main=$('main').first();
   main.empty().addClass('site-flow managed-content');
@@ -95,7 +109,7 @@ function previewMetadata($,card,post,catalogue,category){
     $('<time>').attr('datetime',date).text(previewDate.format(new Date(date+'T00:00:00Z'))));
   for(const slug of categories){
     const group=catalogue.byId.get('/blog/category/'+slug);
-    if(slug!==category&&group?.visibility==='public')meta.append($('<a>').attr('href',group.path).text(group.heading));
+    if(slug!==category&&group?.visibility==='public')meta.append($('<a>').attr('href',group.path).text(group.categoryLabel));
   }
   title.closest('.collapsible-text').before(meta);
 }
@@ -142,23 +156,25 @@ export function updateBlog($,page,catalogue,variants,template,canvas){
       const original=labels.children('li');
       const originalCategories=page.originalArticle?.categories;
       // Keep the imported labels and their editable links when the categories haven't changed.
-      if(!original.length||groups.length!==original.length||groups.some((group,i)=>group.id!=='/blog/category/'+originalCategories?.[i])){
+      if(!original.length||groups.length!==original.length||groups.some((group,i)=>group.heading!==group.defaultHeading||group.id!=='/blog/category/'+originalCategories?.[i])){
         labels.empty();
         for(const group of groups){
-          labels.append($('<li data-shared-copy>').append($('<a>').attr('href',group.path).text(group.heading)));
+          labels.append($('<li data-shared-copy>').append($('<a>').attr('href',group.path).text(group.categoryLabel)));
         }
       }
       labels.closest('.post-categories').removeAttr('style').attr('hidden',groups.length?null:'');
       if(groups.length)labels.addClass('article-categories');
     }
     // Preserve the authored Recent Posts selection and copy unless the article changes.
-    $('main .repeater-items-container > li').each((_,node)=>{
+    const recent=$('main #comp-mwz8uuke');
+    recent.find('.repeater-items-container > li').each((_,node)=>{
       const card=$(node),url=card.find('a[href^="/blog/post/"]').first().attr('href');
       if(!url)return;
       const post=catalogue.byId.get(url)??catalogue.paths.get(url);
       if(!post?.article||post.visibility!=='public')card.remove();
       else updateCard(card,post);
     });
+    if(!canvas&&!recent.find('.post-preview').length)recent.remove();
   }
   if(page.id!=='/blog'&&!page.id?.startsWith('/blog/category/'))return;
   const category=page.id==='/blog'?null:page.id.slice('/blog/category/'.length);
@@ -178,7 +194,7 @@ export function updateBlog($,page,catalogue,variants,template,canvas){
     for(const slug of new Set(['member-spotlight-monday','bible-verses','official-policy-belief',...used])){
       if(!used.has(slug))continue;
       const group=catalogue.byId.get('/blog/category/'+slug);
-      if(group?.visibility==='public')groups.set(slug,group.heading);
+      if(group?.visibility==='public')groups.set(slug,group.categoryLabel);
     }
   }
   const visiblePaths=new Set(posts.flatMap(post=>[post.id,post.path]));

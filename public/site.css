@@ -1058,13 +1058,18 @@ main.managed-content:has(>.managed-intro>[data-site-slot=faq-page]){background:v
 }
 #main_MF .post-preview .cover-media{aspect-ratio:16/9;border-radius:6px;background:var(--wst-shade-1-color,#edebf5)}
 #main_MF .post-preview .cover-media :is(img,video){display:block;width:100%;height:100%;object-fit:cover}
+/* The portrait clip has its subject high in the frame. Keep the full poster clickable. */
+#main_MF .post-preview .cover-media [src$="341bf8_134bfa5414c9453b8a8f6a2b6c73a80f.webp"]{object-position:50% 25%}
+#main_MF .post-preview .cover-media-play{justify-content:flex-end;align-items:flex-end;padding:.7rem;font-size:2.75rem}
 #main_MF .post-preview.blog-card-no-cover .cover-media{display:none}
 #main_MF .post-preview :is(a,.post-preview-meta){pointer-events:auto}
 .post-preview-meta{
+  position:relative;
   display:flex;align-items:baseline;flex-wrap:wrap;gap:.25rem .8rem;
   font:500 .9375rem/1.45 instrument-sans,Arial,sans-serif;color:var(--wst-shade-3-color,#6e6585)
 }
 #main_MF .post-preview .collapsible-text h2{display:block;overflow:visible;font:400 clamp(1.35rem,1.85vw,1.65rem)/1.23 gloock,Georgia,serif;text-wrap:pretty;overflow-wrap:anywhere}
+#main_MF .post-preview .collapsible-text :is(h2,p,a){text-shadow:none}
 #main_MF .post-preview h2 a{color:inherit;text-decoration:none}
 #main_MF .post-preview h2 a:hover{text-decoration:underline;text-underline-offset:.15em}
 #main_MF .post-preview .collapsible-text p{font:400 1rem/1.5 instrument-sans,Arial,sans-serif;overflow-wrap:anywhere;--max-lines:4}

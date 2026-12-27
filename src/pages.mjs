@@ -84,9 +84,11 @@ export function pageRecord(seed,id,document) {
   const original=base?.title.split(' | The Moral Coalition')[0];
   const title=page?.title??original;
   const slug=page?.slug??base.path;
+  const category=id.startsWith('/blog/category/')&&seed.categories.find(item=>id==='/blog/category/'+item.slug);
   return {
     id, path:slug, key:base?.key??document?.template??null, heading:title, defaultHeading:original,
     title:page && (!base||page.title!==original)?page.title+' | The Moral Coalition':base?.title??title,
+    categoryLabel:category?(title===original?category.label:title):undefined,
     managed: Boolean(page),
     visibility:page?.visibility??(base.indexable?'public':'unlisted'),
     navigation:page?.navigation??defaultNav.includes(id),
@@ -141,7 +143,7 @@ export function pageCatalogue(seed,documents) {
     for(const alias of documents[id]?.aliases??[])aliases.set(alias,record.path);
   }
   for(const route of retiredRoutes)aliases.set(route,'/');
-  return {byId,paths,aliases};
+  return {byId,paths,aliases,documentFor:id=>documents[id]};
 }
 
 export function reservePage(seed,documents,id,record) {
