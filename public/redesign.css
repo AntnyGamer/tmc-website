@@ -2158,7 +2158,23 @@ body :focus-visible {
   color: #fff;
 }
 #main_MF header a[id$="_r_comp-mx8czv1rb5ed"] ._animatedIcon_jg4gf_2 {
-  display: none !important;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  margin-left: 7px;
+  color: #fff;
+}
+#main_MF header a[id$="_r_comp-mx8czv1rb5ed"] ._animatedIcon_jg4gf_2 svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+  stroke: currentColor !important;
+}
+#main_MF header a[id$="_r_comp-mx8czv1rb5ed"] ._animatedIcon_jg4gf_2 svg * {
+  stroke: currentColor !important;
 }
 
 /* ========================================================================
