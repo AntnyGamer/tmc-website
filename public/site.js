@@ -185,7 +185,8 @@ function playVideo(video, autoplay = false) {
   watch.target = '_blank';
   watch.rel = 'noopener noreferrer';
   watch.textContent = 'Watch on YouTube';
-  player.after(watch);
+  const caption = player.parentElement.querySelector('.video-caption');
+  (caption || player.parentElement).append(watch);
   if (!autoplay) {
     playingVideo = [player, video];
     frame.focus();

@@ -1115,10 +1115,28 @@ body :focus-visible {
   transform: translateY(-2px);
 }
 .video-player {
+  position: relative;
   aspect-ratio: 16 / 9 !important;
   border-radius: 0 !important;
   background: #1a1724 !important;
   width: 100%;
+  overflow: hidden;
+}
+.video-player iframe {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  border: 0;
+  outline: 0 !important;
+  box-shadow: none !important;
+}
+.video-player iframe:focus,
+.video-player iframe:focus-visible,
+.video-player:focus-within {
+  outline: 0 !important;
+  box-shadow: none !important;
 }
 .video-promo .video-player {
   border: 2px solid var(--tmc-accent) !important;
