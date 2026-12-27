@@ -2669,3 +2669,18 @@ body {
     box-sizing: border-box;
   }
 }
+/* Extend the purple announcement background to both viewport edges while keeping its contents centered. */
+@media (min-width: 1024px) {
+  #main_MF header [id$="_r_comp-mu4obu5s"] {
+    width: calc(100% + 2 * clamp(24px, 3vw, 52px)) !important;
+    margin-inline: calc(-1 * clamp(24px, 3vw, 52px)) !important;
+    box-sizing: border-box;
+  }
+}
+/* Override the migrated header grid item's reset so the purple strip reaches both viewport edges. */
+@media (min-width: 1024px) {
+  #main_MF header .max-width-container > .migrated-interaction > [id$="_r_comp-mu4obu5s"] {
+    width: calc(100% + 2 * clamp(24px, 3vw, 52px)) !important;
+    margin-inline: calc(-1 * clamp(24px, 3vw, 52px)) !important;
+  }
+}
