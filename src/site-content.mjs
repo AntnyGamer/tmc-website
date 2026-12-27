@@ -129,7 +129,7 @@ export function updateBlog($,page,catalogue,variants,template,canvas){
     const imageClass=cover.find('img').attr('class')??'cover-media-image _media_l9oct_19';
     cover.find('img').remove();
     if(post.article.cover){
-      const image=$(picture(post.article.cover,post.heading,variants,{sizes:'(max-width: 720px) 90vw, 50vw'}));
+      const image=$(picture(post.article.cover,post.heading,variants,{lazy:false,sizes:'(max-width: 720px) 90vw, 50vw'}));
       image.attr({'class':imageClass,'data-hook':'cover-media-image'});
       cover.prepend(image);
     }else card.addClass('blog-card-no-cover');

@@ -137,6 +137,7 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
   };
   // The portal already forwards /layout/*.css for the protected canvas.
   app.get('/layout/footer.css',(_req,res)=>res.sendFile('footer.css',{root:localPath('public/')}));
+  app.get('/layout/redesign.css',(_req,res)=>res.sendFile('redesign.css',{root:localPath('public/')}));
   app.get('/layout/:name',(req,res,next)=>{
     const name=req.params.name;
     const target=name.endsWith('.css')&&layoutKeys.get(name.slice(0,-4));

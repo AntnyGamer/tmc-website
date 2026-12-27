@@ -55,7 +55,7 @@ export const assetVersions=new Map();
 for(const key of new Set([...sources.keys()].map(key=>layoutKeys.get(key??'home')??key??'home'))){
   assetVersions.set('/layout/'+key+'.css',createHash('sha256').update(read('styles/'+key+'.css')).digest('hex').slice(0,16));
 }
-for(const name of ['site.css','site.js','blocks.css','blocks.js','analytics.js','footer.css'])assetVersions.set('/'+name,createHash('sha256').update(readFileSync(new URL('../public/'+name,import.meta.url))).digest('hex').slice(0,16));
+for(const name of ['site.css','site.js','blocks.css','blocks.js','analytics.js','footer.css','redesign.css'])assetVersions.set('/'+name,createHash('sha256').update(readFileSync(new URL('../public/'+name,import.meta.url))).digest('hex').slice(0,16));
 const versioned=(path,base='')=>base+path+(!base&&assetVersions.has(path)?'?v='+assetVersions.get(path):'');
 const sharedFooter = load(sources.get('home'))('footer').toString();
 const blogCard = load(sources.get('blog'))('main .repeater-items-container > li').first().toString();
@@ -92,6 +92,23 @@ function identify($) {
       href: element.attribs.href, src: element.attribs.src, alt: element.attribs.alt });
   });
   return registry;
+}
+
+function identifySlotComponents($) {
+  const selector='section,h1,h2,h3,h4,h5,h6,p,blockquote,ul:not(.repeater-items-container):not(.managed-photos),ol,hr,button,img,video,a,article.album-album,article.video-tile,.album-root,.album-grid,.album-cover,.video-root,.video-gallery,.video-player';
+  $('[data-site-slot]').each((slotIndex,element)=>{
+    const slot=$(element),name=(slot.attr('data-site-slot')||'widget').replace(/[^\w-]/g,'-');
+    const indexes=new Map();
+    slot.find(selector).each((_,node)=>{
+      const item=$(node);
+      if(item.attr('data-component'))return;
+      const tag=node.name.replace(/[^\w-]/g,'-');
+      const base='p-widget-'+name+'-'+(slotIndex+1)+'-'+tag;
+      const ordinal=(indexes.get(base)??0)+1;
+      indexes.set(base,ordinal);
+      item.attr('data-component',base+'-'+ordinal);
+    });
+  });
 }
 
 function readProviders(){
@@ -342,7 +359,7 @@ function applyChanges($,doc,registry,{strict,library,variants,canvas,canvasBase,
     const node = $(element);
     const src = node.attr('src');
     const props = pictureAttributes(src, variants, {
-      lazy: !node.closest('main > section:first-child,header').length,
+      lazy: node.attr('loading') === 'eager' ? false : !node.closest('main > section:first-child,header').length,
       sizes: node.attr('data-size-hint') ?? (node.closest('header').length ? '220px' : node.closest('footer').length ? '320px' : '(max-width: 1023px) 96vw, 75vw')
     });
     if (props) {
@@ -465,6 +482,12 @@ export function buildPage(page, options = {}) {
   if($('main [data-album],main [data-recap-id]').length){
     linkRecaps($,options.siteSettings?.albums??eventAlbums(seed.cms.TmcEventPhotos),options.siteSettings,galleryPath(options.catalogue));
   }
+  if (page.id === '/events' && !options.fragment) {
+    $('#comp-mx25f23y img').each((_, node) => {
+      const img = $(node), w = Number(img.attr('width')), h = Number(img.attr('height'));
+      if (w > 0 && h > 0) img.attr('data-event-fit', w / h < 0.92 ? 'contain' : 'cover');
+    });
+  }
   updateNavigation($,options.catalogue,options.siteSettings,page.path);
   $('.tmc-mobile-menu').each((_, element) => {
     const menu = $(element);
@@ -479,6 +502,12 @@ export function buildPage(page, options = {}) {
     assetBase:options.canvas?options.canvasBase||'/_manage/assets':''
   });
   updateBlog($,page,options.catalogue,variants,blogCard,options.canvas&&!options.interactive);
+  if(page.article&&!page.custom&&!options.canvas){
+    const meta=$('main [data-hook="post-metadata"]').first();
+    if(meta.length&&!meta.find('.article-back-link').length){
+      meta.prepend('<a class="article-back-link" href="/blog"><span aria-hidden="true">&larr;</span> All Posts</a>');
+    }
+  }
   if(page.article&&page.indexable&&document.seo.indexable!==false){
     const actions=sharing(page.canonical,page.heading,options.siteSettings);
     const original=$('main [aria-label="Social Share"]').first();
@@ -488,6 +517,9 @@ export function buildPage(page, options = {}) {
   }
   $('main video[data-hook="cover-media-first-frame"],main video[data-hook="react-player-file"]').each((_, element) => {
     const video = $(element);
+    if(video.attr('data-hook')==='cover-media-first-frame'){
+      video.closest('.cover-media').attr({'data-media-kind':'video','data-media-fit':'contain'});
+    }
     const src = video.attr('src') ?? video.find('source').first().attr('src');
     const id = src?.match(/^\/media\/([a-z0-9_]+)-\d+p\.mp4$/i)?.[1];
     if (!spotlightVideoPosters.has(id)) return;
@@ -663,12 +695,15 @@ export function buildPage(page, options = {}) {
     if(!/^mailto:themoralcoalition@gmail\.com(?:\?|$)/i.test(link.attr('href')))return;
     link.before('<!--email_off-->').after('<!--/email_off-->');
   });
+  // Widget markup is generated after the initial page identification pass. Give its
+  // cards and nested content stable editor IDs once all slots and event albums exist.
+  identifySlotComponents($);
   const frameFix = '<div id="SITE_CONTAINER">'  + $('#main_MF').prop('outerHTML') + '</div>';
   const head = Object.entries(metadata).map(([name, value]) =>
     '<meta ' + (/^(og|article):/.test(name) ? 'property' : 'name') + '="' + e(name) + '" content="' + e(value) + '">').join('');
   return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
     preload + '<title>' + e(title) + '</title><link rel="canonical" href="' + e(page.canonical) + '">' + (questions.length && !options.noindex && page.indexable && document.seo.indexable!==false ? '<link rel="alternate" type="text/plain" href="'+e(new URL('/faq.txt',page.canonical).href)+'" title="Frequently asked questions (plain text)">' : '') + head + (options.canvas?'':'<link rel="icon" type="image/png" href="'+siteIcon+'"><link rel="alternate" type="application/rss+xml" title="The Moral Coalition" href="/rss.xml">') +
-    '<link rel="stylesheet" href="' + versioned('/layout/'+(layoutKeys.get(page.key??'home')??page.key??'home')+'.css',canvasBase) + '"><link rel="stylesheet" href="' + versioned('/site.css',canvasBase) + '"><link rel="stylesheet" href="'+versioned(canvasBase?'/layout/footer.css':'/footer.css',canvasBase)+'">' + blockStyles + style +
+    '<link rel="stylesheet" href="' + versioned('/layout/'+(layoutKeys.get(page.key??'home')??page.key??'home')+'.css',canvasBase) + '"><link rel="stylesheet" href="' + versioned('/site.css',canvasBase) + '"><link rel="stylesheet" href="'+versioned(canvasBase?'/layout/footer.css':'/footer.css',canvasBase)+'">' + '<link rel="stylesheet" href="'+versioned(canvasBase?'/layout/redesign.css':'/redesign.css',canvasBase)+'">' + blockStyles + style +
     (options.canvas || !schema.length ? '' : schema.map(block => '<script type="application/ld+json">' + json(block) + '</script>').join('')) +
     '</head><body class="responsive"' + (options.canvas ? ' data-canvas="true" data-design-version="'+(options.designVersion??0)+'"' : '') + '><a class="site-skip" href="#' + e($('main').first().attr('id')) + '">Skip to content</a>' +
     prompt + frameFix + script + (analytics?'<script src="'+versioned('/analytics.js')+'" data-ga-path="'+e(analyticsPath(page))+'" data-campaigns="'+

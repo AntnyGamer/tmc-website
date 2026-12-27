@@ -2,7 +2,7 @@ import {widgetCopyDefaults} from '../editor/components.js';
 import {escape as e,siteIcon} from './html.mjs';
 import {socialHost,socialLinks} from './socials.mjs';
 import {livePage,redirectLocation} from './pages.mjs';
-import {pageEvents,eventCalendar,eventDateRange,eventHasPublicPage,eventLocationLabel,eventPresentation,isVirtualEvent} from './events.mjs';
+import {pageEvents,eventActions,eventCalendar,eventDateRange,eventHasPublicPage,eventLocationLabel,eventPresentation} from './events.mjs';
 import {eventStructuredData} from './seo.mjs';
 
 const origin='https://www.themoralcoalition.org';
@@ -86,14 +86,10 @@ export function eventDetail(event,settings){
   const title=event.title,{canonical,description,image,hasPhoto,hasRecap,schema}=eventDiscovery(event);
   const date=eventDateRange(event);
   const location=eventLocationLabel(event);
-  const isVirtual=isVirtualEvent(event);
-  const pending=Date.parse(event.start)>Date.now();
-  const active=Date.parse(event.end||event.start)>=Date.now();
-  const registrationOpen=event.registration&&pending;
-  const portalUrl=portal+'/events#event-'+event.id;
-  const showJoin=isVirtual&&active;
+  const action=eventActions(event);
+  const {pending, active, registrationOpen, showJoin, registrationUrl, portalUrl}=action;
   const actions=registrationOpen||showJoin?'<div class="event-actions">'+
-    (registrationOpen?'<a class="event-registration-action" href="'+portal+'/event-registration/'+event.id+'">'+e(copy.register)+'</a>':'')+
+    (registrationOpen?'<a class="event-registration-action" href="'+e(registrationUrl)+'">'+e(copy.register)+'</a>':'')+
     (showJoin?'<a class="'+(registrationOpen?'event-secondary-action':'event-registration-action')+'" href="'+portalUrl+'">'+e(copy.join)+'</a>':'')+'</div>':'';
   const requirement=event.registrationRequired&&pending?'<p>'+e(copy.required)+'</p>':'';
   const joinNote=showJoin?'<p>'+(registrationOpen?e(copy.registerNote):e(copy.joinNote))+'</p>':'';
