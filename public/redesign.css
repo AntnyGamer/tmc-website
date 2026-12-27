@@ -2659,3 +2659,13 @@ body {
 #main_MF {
   background-color: var(--tmc-bg, #f8f7fa);
 }
+/* Let the shared header use the full viewport; keep only comfortable side gutters. */
+@media (min-width: 1024px) {
+  #main_MF header .max-width-container {
+    width: 100% !important;
+    max-width: none !important;
+    padding-inline: clamp(24px, 3vw, 52px) !important;
+    margin-inline: 0 !important;
+    box-sizing: border-box;
+  }
+}
