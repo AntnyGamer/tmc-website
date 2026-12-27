@@ -453,6 +453,9 @@ export function buildPage(page, options = {}) {
       if(!recaps.cards.some(card=>link.attribs.href==='/events#'+card.id))$(link).remove();
     });
   }
+  const raised=$('.home-impact [id$="total-raised"] h3');
+  if(Number.isSafeInteger(options.raised))raised.text('$'+options.raised.toLocaleString('en-US')+'+');
+  else raised.text('—');
   const recapCount=recaps?.count??0;
   $('[data-site-slot]').each((_, element) => {
     const node = $(element);

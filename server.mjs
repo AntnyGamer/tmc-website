@@ -45,6 +45,27 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
   if(initializeNewsletter)ensureNewsletterPage(store,seed);
   const library=mediaLibrary(uploadDirectory,store,media,variantsAtStart);
   const getEvents = publicEvents(fetcher);
+  // Only the rounded public milestone is cached. Never block the homepage on a slow portal.
+  let raised, refreshedAt=0, retryAt=0, pendingRaised;
+  async function fundraising(){
+    const lastKnown=()=>Date.now()-refreshedAt<24*60*60_000?raised:undefined;
+    if(Date.now()<retryAt)return lastKnown();
+    pendingRaised??=(async()=>{
+      try{
+        const response=await fetcher(portal+'/api/public/fundraising',{signal:AbortSignal.timeout(3000),redirect:'error'});
+        if(!response.ok){await response.body?.cancel();return;}
+        const {total_raised}=await response.json();
+        if(!Number.isSafeInteger(total_raised)||total_raised<0||total_raised%50)return;
+        raised=total_raised;
+        refreshedAt=Date.now();
+      }catch{/* Retain a recent milestone during short outages. */}
+      finally{retryAt=Date.now()+60_000;}
+    })().finally(()=>{pendingRaised=undefined;});
+    let timer;
+    try{await Promise.race([pendingRaised,new Promise(resolve=>{timer=setTimeout(resolve,150);})]);}
+    finally{clearTimeout(timer);}
+    return lastKnown();
+  }
   const publicPages=new Map();
   function cachedPage(key){
     const html=publicPages.get(key);
@@ -334,17 +355,19 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     const noindex=status===404||!page.indexable||documents[page.id]?.seo.indexable===false;
     if(noindex)res.set('X-Robots-Tag','noindex');
     const eventsPage=eventDependency(page,documents[page.id]);
-    const events=eventsPage?await eventsForPage(getEvents,eventsPage):{};
+    const [events,raised]=await Promise.all([
+      eventsForPage(getEvents,eventsPage),page.key==='home'?fundraising():undefined
+    ]);
     if(eventsPage){
       // An asynchronous event lookup can overlap publication of a newer FAQ.
       // Do not return old rendered content or populate the cache from a superseded snapshot.
       if(store.publicationId()!==id)return res.set('Retry-After','1').sendStatus(503);
-      cacheKey=pageCacheKey()+':'+digest(JSON.stringify(events));
+      cacheKey=pageCacheKey()+':'+digest(JSON.stringify([events,raised]));
       const cached=cachedPage(cacheKey);
       if(cached!==undefined)return res.type('html').send(cached);
     }
     const html=buildPage(page,{document:documents[page.id],siteSettings:documents[siteSettingsId],teamMembers:documents[teamPageId]?.teamMembers,teamLabels:documents[teamPageId]?.teamLabels,catalogue,library,mode,portal,
-      analytics:analyticsEnabled&&!noindex,campaigns,contactKey:delivery?.siteKey,noindex:mode==='preview',...events});
+      analytics:analyticsEnabled&&!noindex,campaigns,contactKey:delivery?.siteKey,noindex:mode==='preview',...events,raised});
     if(!noindex&&store.publicationId()===id){
       if(publicPages.size===16)publicPages.delete(publicPages.keys().next().value);
       publicPages.set(cacheKey,html);
