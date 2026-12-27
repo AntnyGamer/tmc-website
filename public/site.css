@@ -1098,3 +1098,28 @@ main.managed-content:has(>.managed-intro>[data-site-slot=faq-page]){background:v
 #main_MF :is(.video-play,.album-photoButton,.cover-media a):focus-visible{outline:3px solid white;outline-offset:-5px;box-shadow:inset 0 0 0 6px #5e4d8b}
 #main_MF header a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 #main_MF main :is(h1,h2,h3,[id]):target{scroll-margin-top:7rem}
+/* Give the homepage hero a little more image height and stronger, easier-to-tap calls to action. */
+#main_MF .comp-mu4d4blt-container {
+  box-sizing: border-box;
+}
+#main_MF :is(#comp-mu4d4bt7, #comp-mu4d6qn3) {
+  min-height: 56px;
+  padding: .9rem 1.65rem;
+}
+#main_MF :is(#comp-mu4d4bt7, #comp-mu4d6qn3) .label {
+  font-size: 1.125rem;
+}
+#main_MF img[data-home-hero] {
+  object-position: 50% 43% !important;
+}
+@media (min-width: 1024px) {
+  #main_MF .comp-mu4d4blt-container {
+    min-height: clamp(450px, 29vw, 520px);
+  }
+}
+@media (max-width: 1023px) {
+  #main_MF :is(#comp-mu4d4bt7, #comp-mu4d6qn3) {
+    min-height: 52px;
+    padding: .85rem 1.4rem;
+  }
+}
