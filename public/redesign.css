@@ -2515,3 +2515,26 @@ body :focus-visible {
   font-size: 0.91rem;
   white-space: nowrap;
 }
+/* Keep Join Us a quiet utility-sized CTA instead of a second focal point. */
+#main_MF header a[id$="_r_comp-mx8czv1rb5ed"] {
+  min-width: 78px;
+  width: auto !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 7px 14px;
+  border-radius: 6px;
+  align-self: center;
+  box-sizing: border-box;
+}
+#main_MF header a[id$="_r_comp-mx8czv1rb5ed"] .label {
+  color: #fff !important;
+  font: 600 0.9rem/1.2 var(--tmc-font-body) !important;
+}
+@media (max-width: 1023px) {
+  #main_MF header a[id$="_r_comp-mx8czv1rb5ed"] {
+    min-width: 76px;
+    height: 36px !important;
+    min-height: 36px !important;
+    padding: 7px 12px;
+  }
+}
