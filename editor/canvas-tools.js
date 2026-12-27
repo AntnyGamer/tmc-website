@@ -455,6 +455,16 @@ export function createCanvasTools({
       const key=link.dataset.footerAction??(link.id.endsWith('mu4obubs')?'donation':'join');
       sharedPanel(link,key==='join'?'Join button':'Donation button',(root,settings)=>{
         const item=settings[key]??={label:link.querySelector('.label')?.textContent??link.textContent,href:link.getAttribute('href')};
+        if(key==='donation'){
+          const label=control(root,'Label',item.label,{length:100,required:true});
+          const note=document.createElement('p');
+          note.textContent='Edit the payment links on the Donate page.';
+          root.append(note);
+          return ()=>{
+            if(!label.value.trim())throw Error('Enter a donation button label.');
+            item.label=label.value.trim();
+          };
+        }
         return linkFields(root,item);
       });
     }else if(node.closest('p')&&(block||node.closest('[id$="mu4obuao"],[id$="mu4d6v7e"]'))){
@@ -535,7 +545,16 @@ export function createCanvasTools({
     const slide=node.closest('[data-slide]');
     sharedPanel(node,'Event photos',(root,settings)=>{
       const items=settings.albums[index];
+      const name=items[0].gallery;
+      const event=control(root,'Portal event ID for this album (optional)',settings.albumEvents?.[name]??'',{length:18});
+      event.inputMode='numeric';
       photos(root,items,indexOf(slide,'[data-slide]'),true);
+      return ()=>{
+        const id=event.value.trim();
+        if(id&&!/^[1-9]\d{0,17}$/.test(id))throw Error('Enter the number from the public event URL.');
+        if(id)(settings.albumEvents??={})[name]=id;
+        else if(settings.albumEvents)delete settings.albumEvents[name];
+      };
     },'albums');
   }
 

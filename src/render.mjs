@@ -2,17 +2,17 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { load } from 'cheerio';
 import { address, escape as e, homeHero, json, picture, pictureAttributes, siteIcon } from './html.mjs';
-import { correctCashAppTag, defaultFaq, eventCards, renderSlot, widgetCopyDefaults } from './widgets.mjs';
+import { correctCashAppTag, defaultFaq, eventAlbums, eventCards, galleryPath, linkRecaps, renderSlot, widgetCopyDefaults } from './widgets.mjs';
 import { structuredData } from './seo.mjs';
-import { pastEventDate } from './events.mjs';
+import { eventLocalDay } from './events.mjs';
 import { applySiteSettings } from './site-settings.mjs';
 import { analyticsPath } from './analytics.mjs';
-import { emptyDocument } from './document.mjs';
-import {blockMarkup,canvasCopyEntries,textWidthRules,blogLayoutSelector,layoutMarker,expandedTextAt,proseMarkup,legacyHeadingLines} from '../editor/components.js';
+import { emptyDocument,componentPath,visibleAtAnySize } from './document.mjs';
+import {sectionOrder,blockMarkup,canvasCopyEntries,textWidthRules,blogLayoutSelector,layoutMarker,expandedTextAt,proseMarkup,legacyHeadingLines} from '../editor/components.js';
 import {sharing} from './public-discovery.mjs';
 import {fontAlias,fontFace,fontPath} from './fonts.mjs';
 import {cloneImported,namespaceAnchors} from './imported-sections.mjs';
-import { insertGenericPage,updateArticle,updateBlog,updateNavigation } from './site-content.mjs';
+import { insertGenericPage,updateArticle,updateBlog,updateNavigation,updateResourceLinks } from './site-content.mjs';
 
 const root = new URL('../content/', import.meta.url);
 const read = path => readFileSync(new URL(path, root), 'utf8');
@@ -38,7 +38,18 @@ const spotlightVideoPosters = new Set([
   '341bf8_2f519b1160b4471da405962d46d844b8',
   '341bf8_b03f3da1a4c7427896d461c2cc259612'
 ]);
-const sources = new Map(Object.values(seed.pages).filter(page=>page.key).map(page => [page.key, read('pages/' + page.key + '.html')]));
+const sources=new Map();
+for(const {key} of Object.values(seed.pages)){
+  if(key&&!sources.has(key))sources.set(key,read('pages/'+key+'.html'));
+}
+// Register complete sources so page and section copies retain their component IDs.
+for(const {key,title} of Object.values(seed.pages)){
+  if(!['donate','founder','transparency'].includes(key))continue;
+  const $=load(sources.get('home'));
+  insertGenericPage($,{heading:title.split(' | ')[0]});
+  $('main').addClass('resource-page').append(load(sources.get(key))('main').html());
+  sources.set(key,$.html());
+}
 export const layoutKeys=new Map(Object.entries(JSON.parse(read('style-aliases.json'))));
 export const assetVersions=new Map();
 for(const key of new Set([...sources.keys()].map(key=>layoutKeys.get(key??'home')??key??'home'))){
@@ -81,6 +92,62 @@ function identify($) {
       href: element.attribs.href, src: element.attribs.src, alt: element.attribs.alt });
   });
   return registry;
+}
+
+function readProviders(){
+  const $=load(sources.get('donate'));
+  identify($);
+  return $('[data-provider]').toArray().map(node=>{
+    const link=$(node);
+    return {key:link.attr('data-provider'),id:link.attr('data-component'),href:link.attr('href'),components:componentPath(link)};
+  });
+}
+const providers=readProviders();
+
+function donationLinks(document,settings){
+  const links={};
+  for(const provider of providers){
+    if(!visibleAtAnySize(document,provider.components))continue;
+    const legacy=settings?.donation?.href;
+    const gofundme=provider.key==='gofundme';
+    const allowed=gofundme?/^https:\/\/(?:www\.)?gofundme\.com\//i:/^https:\/\/cash\.app\//i;
+    const href=document?.changes?.[provider.id]?.href??(gofundme&&allowed.test(legacy)?legacy:provider.href);
+    if(allowed.test(href))links[provider.key]=address(href);
+  }
+  return links;
+}
+
+function readArchive(){
+  const $=load(sources.get('events'));
+  identify($);
+  const list=$('#comp-mx25f23y');
+  const cards=list.find('[data-start-date]').toArray().map(node=>{
+    const card=$(node);
+    return {id:card.attr('id'),components:componentPath(card),title:card.find('h3').first().text(),
+      day:card.attr('data-start-date'),album:card.attr('data-album')};
+  });
+  return {cards,components:componentPath(list)};
+}
+const archive=readArchive();
+
+// The imported cards predate Portal IDs. Match by local start day and title,
+// preferring an explicit album assignment when two Portal events coincide.
+export function recapIndex(past=[],document,settings){
+  const available=visibleAtAnySize(document,archive.components);
+  const cards=archive.cards.filter(card=>visibleAtAnySize(document,card.components));
+  const matched=new Map();
+  const normalize=title=>title.trim().toLowerCase();
+  const titles=new Set(cards.map(card=>normalize(card.title)));
+  const candidates=past.filter(event=>titles.has(normalize(event.title)))
+    .map(event=>({id:event.id,title:normalize(event.title),day:eventLocalDay(event)}));
+  for(const card of cards){
+    const assigned=settings?.albumEvents?.[card.album];
+    const possible=candidates.filter(row=>!matched.has(row.id)&&row.day===card.day&&row.title===normalize(card.title));
+    const match=possible.find(row=>row.id===assigned)??possible[0];
+    if(match)matched.set(match.id,card);
+  }
+  const extra=past.filter(event=>!matched.has(event.id));
+  return {available,cards,matched,extra,count:available?cards.length+extra.length:0};
 }
 
 // Imported posts interleave text, blank lines and media. Give each uninterrupted
@@ -264,7 +331,7 @@ function applyChanges($,doc,registry,{strict,library,variants,canvas,canvasBase,
   if (doc.sections.length || doc.order.length) $('main').first().addClass('site-flow');
   if (doc.order.length) {
     if (strict && doc.order.some(id => !lookup.has(id))) throw Error('Order contains a component outside the main page');
-    const ids = [...new Set([...doc.order, ...lookup.keys()])];
+    const ids = sectionOrder(doc.order,[...lookup.keys()]);
     const main = $('main').first();
     for (const id of ids) {
       const element = lookup.get(id);
@@ -317,8 +384,12 @@ export function buildPage(page, options = {}) {
   const $ = load(sources.get(page.key??'home'));
   $('footer').remove();
   $('main').first().after(sharedFooter);
-  if(options.eventDetail)$('main').first().html(options.eventDetail);
+  if(options.eventDetail){
+    $('main').first().html(options.eventDetail.content);
+  }
   if(!page.key)insertGenericPage($,page);
+  else $('main [data-page-name]').text(page.heading);
+  if(page.categoryLabel)$('.category-header h1').text(page.categoryLabel);
   updateArticle($,page);
   $('a[href="/home"]').attr('href', '/');
   $('img[data-hook="post-metadata-avatar"]:not([src])').attr({ src: siteIcon, 'data-size-hint': '40px' });
@@ -350,9 +421,27 @@ export function buildPage(page, options = {}) {
     }
   });
   const donationHref=$('header a[id$="_r_comp-mu4obubs"]').first().attr('href');
+  const donations=donationLinks(page.id==='/donate'?document:options.catalogue?.documentFor('/donate'),options.siteSettings);
+  if(page.id==='/donate'&&donations.gofundme)$('main [data-provider="gofundme"]').attr('href',donations.gofundme);
+  const editing=options.canvas&&!options.interactive;
+  const eventsDocument=page.id==='/events'&&!options.eventDetail?document:options.catalogue?.documentFor('/events');
+  const recaps=options.recaps??(options.eventDetail||page.id==='/events'||$('[data-site-slot="recap-count"]').length
+    ?recapIndex(options.past,eventsDocument,options.siteSettings):null);
+  if(options.eventDetail){
+    const album=recaps.matched.get(options.eventDetail.id)?.album;
+    if(album)$('[data-recap-id]').attr('data-album',album);
+  }
+  if(recaps&&!editing){
+    $('.home-impact a[href^="/events#comp-mx25f23z__"]').each((_,link)=>{
+      if(!recaps.cards.some(card=>link.attribs.href==='/events#'+card.id))$(link).remove();
+    });
+  }
+  const recapCount=recaps?.count??0;
   $('[data-site-slot]').each((_, element) => {
     const node = $(element);
-    node.html(renderSlot(node.attr('data-site-slot'), { ...options, cms: seed.cms, variants, donationHref, upcoming: options.upcoming ?? [] }));
+    node.html(renderSlot(node.attr('data-site-slot'), { ...options, cms: seed.cms, variants, donations, recapCount, upcoming: options.upcoming ?? [] }));
+    if(!editing&&node.is('[data-site-slot="recap-count"]')&&!recaps.available)node.remove();
+    if(node.is('[data-site-slot="next-event"]')&&!options.next&&(!options.canvas||options.interactive))node.closest('.home-event').remove();
     if(options.siteSettings?.featuredVideos&&node.is('[data-site-slot="promo"],[data-site-slot="videos"]'))node.attr('data-shared-copy','');
     if (node.attr('data-site-slot') === 'contact') node.attr('data-contact', options.mode ?? 'preview');
   });
@@ -360,23 +449,21 @@ export function buildPage(page, options = {}) {
     const root=$(element);
     for(const slot of root.find('[data-site-slot]'))namespaceAnchors($,$(slot),root.attr('data-import-instance'),true);
   });
-  if (page.path === '/events' && options.past?.length) {
-    const list = $('#comp-mx25f23y ul').first();
-    const historic = list.find('h3').toArray();
-    const past = options.past.filter(item => {
-      // Match only the same dated historic event; recurring titles are distinct events.
-      const date = pastEventDate(item);
-      const title = item.title.trim().toLowerCase();
-      const match = historic.find(node => {
-        const heading = $(node);
-        return !heading.find('a').length && heading.text().trim().toLowerCase() === title &&
-          heading.closest('li').find('.comp-mx25f24g p').first().text().trim() === date;
-      });
-      if (!match) return true;
-      $(match).wrapInner($('<a>').attr('href','/events/'+item.id));
-      return false;
+  if (page.id === '/events'&&!options.eventDetail) {
+    const list=$('#comp-mx25f23y ul').first();
+    if(!editing)list.children('li').each((_,node)=>{
+      const id=$(node).find('[data-start-date]').attr('id');
+      if(!recaps.cards.some(card=>card.id===id))$(node).remove();
     });
-    list.prepend(eventCards(past, true, {...widgetCopyDefaults.events,...options.siteSettings?.widgetCopy?.events}));
+    for(const [id,card] of recaps.matched){
+      const box=$('#'+card.id).attr('data-recap-id',id);
+      const heading=box.find('h3').first();
+      if(!heading.find('a').length)heading.wrapInner($('<a>').attr('href','/events/'+id));
+    }
+    list.prepend(eventCards(recaps.extra,true,{...widgetCopyDefaults.events,...options.siteSettings?.widgetCopy?.events}));
+  }
+  if($('main [data-album],main [data-recap-id]').length){
+    linkRecaps($,options.siteSettings?.albums??eventAlbums(seed.cms.TmcEventPhotos),options.siteSettings,galleryPath(options.catalogue));
   }
   updateNavigation($,options.catalogue,options.siteSettings,page.path);
   $('.tmc-mobile-menu').each((_, element) => {
@@ -388,10 +475,10 @@ export function buildPage(page, options = {}) {
     menu.html('<summary class="tmc-menu-toggle" aria-label="Menu"><span aria-hidden="true"></span></summary>' + $.html(links));
   });
   const {css:customDesign,enhanced:globalLayout}=applySiteSettings($,options.siteSettings,variants,{
-    path:page.path,contactKey:options.contactKey,preview:options.mode!=='production'||options.canvas,
+    path:page.path,donationHref,portal:options.portal||'https://portal.themoralcoalition.org/',contactKey:options.contactKey,preview:options.mode!=='production'||options.canvas,
     assetBase:options.canvas?options.canvasBase||'/_manage/assets':''
   });
-  updateBlog($,page,options.catalogue,variants,blogCard,options.canvas);
+  updateBlog($,page,options.catalogue,variants,blogCard,options.canvas&&!options.interactive);
   if(page.article&&page.indexable&&document.seo.indexable!==false){
     const actions=sharing(page.canonical,page.heading,options.siteSettings);
     const original=$('main [aria-label="Social Share"]').first();
@@ -435,6 +522,24 @@ export function buildPage(page, options = {}) {
       setAttr:(node,name,value)=>{node.attribs[name]=value;}
     },null,document.canvasCopy))entry.write(document.canvasCopy[entry.key]);
   }
+  if(!editing){
+    updateResourceLinks($,options.catalogue);
+    if(page.id==='/donate'&&!$('#ways-to-give').length)$('a[href="/donate#ways-to-give"]').remove();
+    if(page.article){
+      const all=$('main button#comp-mwz8uuor');
+      if(all.length){
+        all[0].name='a';
+        all.removeAttr('type').attr('href','/blog');
+      }
+    }
+  }
+  // Apply saved canvas text before adding public title links, which change the text node paths.
+  if(!options.canvas||options.interactive)$('main .post-preview').each((_,node)=>{
+    const title=$(node).find('h2').first(),action=$(node).find('a[data-testid="buttonContent"]').first();
+    const href=action.attr('href');
+    if(href&&!title.find('a').length)title.wrapInner($('<a>').attr('href',href));
+    action.attr('aria-label',action.text().trim()+' — '+title.text().trim());
+  });
   const metadata = { ...page.meta };
   if(page.article&&page.managed){
     if(page.article.summary!==page.originalArticle?.summary)
@@ -504,7 +609,7 @@ export function buildPage(page, options = {}) {
     $('video[poster^="/posters/"]').each((_, element) => {
       $(element).attr('poster', canvasBase + element.attribs.poster);
     });
-    for (const node of $('img[src^="/media/"],video[src^="/media/"],video[poster^="/media/"],source[src^="/media/"],a[href^="/media/"]')) {
+    for (const node of $('img[src^="/media/"],video[src^="/media/"],video[poster^="/media/"],source[src^="/media/"],a[href^="/media/"]:not([download])')) {
       for (const attr of ['src', 'poster', 'href']) {
         const element = $(node);
         if (element.attr(attr)?.startsWith('/media/')) element.attr(attr, canvasBase + element.attr(attr));

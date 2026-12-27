@@ -8,6 +8,27 @@ export const idPattern = /^[\w-]{1,110}$/;
 const length = z.string().regex(/^(?:auto|0|(?:[0-9]|[1-9][0-9]{1,3})(?:px|%))$/);
 const bounded = z.string().regex(/^(?:0|(?:[0-9]|[1-9][0-9]{1,3})px)$/);
 const color = z.string().regex(/^#[a-f0-9]{6}$/i);
+export function componentPath(node){
+  return node.parents('[data-component]').addBack('[data-component]').toArray().map(element=>element.attribs['data-component']);
+}
+
+// Smaller breakpoints inherit visibility unless the editor explicitly overrides it.
+// Shared summaries include a component if it and its ancestors are visible together.
+export function visibleAtAnySize(document,ids) {
+  const changes=ids.map(id=>document?.changes?.[id]).filter(Boolean);
+  if(changes.some(change=>change.removed))return false;
+  const hidden=new Set();
+  for(const size of ['desktop','tablet','mobile']){
+    for(const change of changes){
+      const value=change.styles?.[size]?.hidden;
+      if(value===true)hidden.add(change);
+      if(value===false)hidden.delete(change);
+    }
+    if(!hidden.size)return true;
+  }
+  return false;
+}
+
 const look = z.strictObject({
   expandText:z.boolean().optional(), width: length.optional(), minWidth: length.optional(), maxWidth: length.optional(),
   height: length.optional(), minHeight: length.optional(), maxHeight: length.optional(),
@@ -69,6 +90,7 @@ const prose=z.array(z.strictObject({
 })).min(1).max(4000);
 const image = z.string().regex(/^\/(?:media|uploads)\/[a-z0-9_~.-]+\.(?:png|avif|gif|jpe?g|svg|webp)$/i);
 const teamLabels=z.strictObject({
+  founderLabel:z.string().trim().min(1).max(100).optional(),
   regionLabel:z.string().trim().min(1).max(100).optional(),previousLabel:z.string().trim().min(1).max(100).optional(),
   nextLabel:z.string().trim().min(1).max(100).optional(),portraitPrefix:z.string().max(100).optional(),
   slideLabel:z.string().trim().min(1).max(100).optional()

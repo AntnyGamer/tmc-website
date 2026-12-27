@@ -261,7 +261,7 @@
     if(!anchor)return;
     const link=new URL(anchor.href);
     if(link.protocol==='https:'&&['www.gofundme.com','gofundme.com'].includes(link.hostname)&&
-      link.pathname==='/f/support-the-moral-coalitions-mission'){
+      anchor.dataset.provider==='gofundme'){
       emit('donation_link_clicked');
     }
   }

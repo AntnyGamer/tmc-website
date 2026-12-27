@@ -10,17 +10,29 @@ $ npm start
 
 Open http://127.0.0.1:4173/ and http://127.0.0.1:4173/_manage/. The editor is available through loopback in development. It saves drafts, publishes to the local preview, and restores a prior publication.
 
-Run npm run check -- --media and npm test. The CI workflow checks the portable templates and runs the server tests without requiring the asset bundle.
+Run `npm run check`, `npm test` and `npm run test:browser` to repeat the CI checks. The browser tests use Chrome or Chromium for clicks and taps on article previews. Set `CHROME_PATH` if the executable is in a nonstandard location. With the full asset bundle installed, also run `npm run check -- --media`.
 
 ## Editing on the canvas
 
 Click a question or answer to edit it. Use the chevron to expand a question. Select a category to switch to it, then click it again to rename it. Use **Drag**, **Earlier** or **Later** to change the order. The homepage list has its own order. Manage membership in that list and add or remove questions under **Site design → Frequently asked questions**.
 
-Click the announcement, donation button, logo, navigation items, social icons, featured videos or event photos to edit shared content. **Save shared draft** updates the editor preview. Use the main **Publish** button to review and include saved shared changes, or publish the shared draft alone under **More → Site design → Publish site settings**. Editing an automatic navigation link creates a custom menu. Under **Site design**, drag links or use the up and down buttons to reorder them. Turn off **Use a custom menu** to resume automatic page links.
+Click the announcement, donation button label, logo, navigation items, social icons, featured videos or event photos to edit shared content. **Save shared draft** updates the editor preview. Use the main **Publish** button to review and include saved shared changes, or publish the shared draft alone under **More → Site design → Publish site settings**. Edit the GoFundMe and Cash App destinations on **Donate**. Publishing that page also updates the FAQ links. A saved shared GoFundMe destination remains the default until the Donate link is edited. Existing article category selections, including an empty selection, override the template categories.
+
+Editing an automatic navigation link creates a custom menu. Under **Site design**, drag links or use the up and down buttons to reorder them. Turn off **Use a custom menu** to resume automatic page links.
 
 Page changes use the page's **Save** and **Publish** buttons. Select an image to replace, crop or describe it. Select a link to edit its destination. Click a team portrait to open that member. Click the title, cover or summary on a blog card to edit the article itself.
 
 Use **Ctrl+S** or **Cmd+S** to save a draft. When switching pages with unsaved edits, choose whether to save, discard or stay. Use **Alt+F10** to focus the selection tools, **Escape** to cancel editing, and **Ctrl+Z** or **Ctrl+Shift+Z** for undo and redo. Undoing a shared change updates the draft. Publishing remains a separate action.
+
+### Public pages, impact and downloads
+
+Edit Donate, Nonprofit Transparency and Anthony Bongiovanni in the page picker. The downloadable nonprofit summary follows the published transparency sections. The biography link follows Anthony’s team record when volunteers are reordered. Its label is in the team editor. Footer links and the labels for the next event, impact and event photos are under **Site design**.
+
+The homepage uses the same cached public Portal feed as Events. Only a future start qualifies for the next event. The recap count combines the original archive with completed Portal events that have public recaps, matching by title and local date. If the feed is unavailable, the homepage shows the archived count with a plus sign as a lower bound. The editor keeps a placeholder for the event so it can still be repositioned. The other two figures are historical. Edit them and their source links together on the homepage.
+
+On Event Galleries, select a photo to associate its album with the number in a public Portal event URL. This links the recap and detail page after a recap is published. The five original matches use the album names on the archived events. Article settings supply dates and categories across the blog and Recent Posts.
+
+The Media download link and surrounding copy are editable on the canvas. The packaged ZIP in content/tmc-press-kit.zip contains a dated fact sheet and the original website logo and icon, verified against content/media.json. Replace the archive when issuing a new edition or point the link at a replacement download.
 
 ## Importing and delivering media
 

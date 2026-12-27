@@ -14,7 +14,29 @@ export function pageEvents(rows, now = Date.now()) {
   }
   upcoming.sort((a,b)=>Date.parse(a.start)-Date.parse(b.start)||a.id.localeCompare(b.id));
   past.sort((a,b)=>Date.parse(b.start)-Date.parse(a.start)||a.id.localeCompare(b.id));
-  return { upcoming, past };
+  // The homepage skips events already in progress, even if registration was never open.
+  return { upcoming, past, next:upcoming.find(event=>Date.parse(event.start)>now && event.title.trim()) };
+}
+
+export function eventDependency(page,document) {
+  const sections=document?.sections??[];
+  if(page.key==='events'||sections.some(({imported})=>imported?.source==='events'&&imported.component==='p-comp-mukkyv65-section-1'))return 'full';
+  if(page.key==='home'||sections.some(({imported})=>imported?.source==='home'&&
+    ['p-next-event-section-1','p-our-impact-section-1'].includes(imported.component)))return 'preview';
+}
+
+// A slow feed must not hold up the homepage. Leave the shared refresh running
+// for Events and subsequent visitors, without serving stale registration links.
+export async function eventsForPage(getEvents,dependency) {
+  if(!dependency)return {};
+  let timer;
+  try{
+    const refresh=getEvents();
+    const rows=dependency==='full'?await refresh:await Promise.race([
+      refresh,new Promise(resolve=>{timer=setTimeout(()=>resolve(null),150);})
+    ]);
+    return {...pageEvents(rows??[]),eventsUnavailable:!rows||!getEvents.ready};
+  }finally{clearTimeout(timer);}
 }
 
 function ordinalDay(day) {
@@ -41,6 +63,12 @@ export function eventLocationLabel(event) {
 function eventDateFormatter(event, style) {
   try { return new Intl.DateTimeFormat('en-US',{...style,timeZone:event.timeZone||'America/New_York'}); }
   catch { return new Intl.DateTimeFormat('en-US',{...style,timeZone:'America/New_York'}); }
+}
+
+export function eventLocalDay(event) {
+  const formatter=eventDateFormatter(event,{year:'numeric',month:'2-digit',day:'2-digit'});
+  const parts=Object.fromEntries(formatter.formatToParts(new Date(event.start)).map(({type,value})=>[type,value]));
+  return [parts.year,parts.month,parts.day].join('-');
 }
 
 export function pastEventDate(event) {
@@ -127,7 +155,8 @@ export function publicEvents(fetcher = fetch) {
         const ids=new Set();
         current = items.filter(item => item && typeof item==='object' &&
           (typeof item.id==='string'||Number.isSafeInteger(item.id)) && /^[1-9]\d{0,17}$/.test(item.id) &&
-          typeof item.title === 'string' && timestamp(item.starts_at) && (!item.ends_at || timestamp(item.ends_at)) &&
+          string(item.title).trim() && timestamp(item.starts_at) &&
+          (!item.ends_at || (timestamp(item.ends_at) && Date.parse(item.ends_at)>=Date.parse(item.starts_at))) &&
           !ids.has(String(item.id)) && ids.add(String(item.id)))
           .map(item => ({
             id: String(item.id), title: item.title, start: item.starts_at, end: item.ends_at || item.starts_at, timeZone:string(item.time_zone),

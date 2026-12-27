@@ -36,7 +36,7 @@ export function defaultFaq(rows, overrides) {
   }));
 }
 
-function faqAnswerRenderer(settings, portal, catalogue, donationHref) {
+function faqAnswerRenderer(settings, portal, catalogue, donations) {
   const pagePath = id => {
     if (!catalogue) return id;
     const page = catalogue.byId.get(id);
@@ -46,7 +46,7 @@ function faqAnswerRenderer(settings, portal, catalogue, donationHref) {
   const newsletter = catalogue
     ? pagePath('new-page-newsletter-signup') || catalogue.paths.get('/newsletter-signup')?.path
     : undefined;
-  const donation = settings?.donation?.href ?? donationHref;
+  const cashTag=donations?.cashapp?.match(/^https:\/\/cash\.app\/(\$[a-z0-9_]+)(?:[/?#]|$)/i)?.[1];
   const links = {
     'privacy policy': pagePath('/privacy-policy'),
     'terms & conditions': pagePath('/terms-conditions'),
@@ -54,31 +54,34 @@ function faqAnswerRenderer(settings, portal, catalogue, donationHref) {
     '10 moral points': pagePath('/10-moral-points'),
     'events page': events,
     'general contact form': events && events + '#contact',
-    'gofundme page': /^https:\/\/(?:www\.)?gofundme\.com\//i.test(donation || '') ? donation : undefined,
-    '$themoralcoalition': 'https://cash.app/$TheMoralCoalition',
+    'donate online': pagePath('/donate'),
+    'gofundme page': donations?.gofundme,
+    '$themoralcoalition': donations?.cashapp,
     '@moralcoalition': 'https://x.com/MoralCoalition',
     'newsletter': newsletter,
     'join us': settings?.join?.href || pagePath('/apply'),
     'join the coalition': settings?.join?.href || pagePath('/apply')
   };
   // Only known destinations and plain email addresses become links; escape all authored text.
-  const pattern = /\b(?:Privacy Policy|Terms & Conditions|TMC Portal|10 Moral Points|Events page|General Contact form|GoFundMe page|newsletter|Join us|Join the Coalition)\b|\$TheMoralCoalition\b|@MoralCoalition\b|[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
+  const pattern = /\b(?:Privacy Policy|Terms & Conditions|TMC Portal|10 Moral Points|Events page|General Contact form|donate online|GoFundMe page|newsletter|Join us|Join the Coalition)\b|\$TheMoralCoalition\b|@MoralCoalition\b|[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
   return text => {
     let html = '', offset = 0;
     for (const match of text.matchAll(pattern)) {
       const token = match[0];
       const key = token.toLowerCase();
       const url = address(Object.hasOwn(links, key) ? links[key] : 'mailto:' + token, 'https://www.themoralcoalition.org');
-      html += e(text.slice(offset, match.index)) + (url ? '<a href="' + e(url) + '">' + e(token) + '</a>' : e(token));
+      const label=key==='$themoralcoalition'?(cashTag??'see Donate for details'):token;
+      const marker=key==='gofundme page'?' data-provider="gofundme"':'';
+      html += e(text.slice(offset, match.index)) + (url ? '<a'+marker+' href="' + e(url) + '">' + e(label) + '</a>' : e(label));
       offset = match.index + token.length;
     }
     return html + e(text.slice(offset));
   };
 }
 
-function faq(categories, copy, full, editing, settings, portal, catalogue, donationHref) {
+function faq(categories, copy, full, editing, settings, portal, catalogue, donations) {
   const heading = full ? 'h2' : 'h3';
-  const renderAnswer = editing ? e : faqAnswerRenderer(settings, portal, catalogue, donationHref);
+  const renderAnswer = editing ? e : faqAnswerRenderer(settings, portal, catalogue, donations);
   const tabs = full ? '<div class="faq-categories" role="group" aria-label="' + e(copy.categories) + '"' + (editing ? '' : ' hidden') + '>' +
     categories.map(({id,label}, index) => '<button type="button" data-faq-category="' + e(id) +
       '" aria-controls="faq-questions-' + index + '" aria-pressed="' + (index === 0) + '">' + e(label) + '</button>').join('') +
@@ -133,9 +136,39 @@ export function eventAlbums(rows) {
   return group(rows.filter(photo=>photo.photo).sort((a, b) => b.galleryPosition - a.galleryPosition || a.position - b.position), 'gallery');
 }
 
+// Albums can be reordered and their cover photo can change independently of the recap.
+const albumId=name=>'album-'+createHash('sha256').update(name).digest('hex').slice(0,12);
+export function galleryPath(catalogue) {
+  const page=catalogue?.byId.get('/event-galleries');
+  return catalogue ? (page?.visibility==='public'?page.path:null) : '/event-galleries';
+}
+
+export function linkRecaps($,albums,settings,path) {
+  if(!path)return;
+  const names=new Set(albums.map(album=>album[0].gallery));
+  const byEvent=new Map(Object.entries(settings?.albumEvents??{}).map(([name,id])=>[id,name]));
+  const label=settings?.widgetCopy?.events?.gallery||widgetCopyDefaults.events.gallery;
+  $('main [data-album],main [data-recap-id]').each((_,node)=>{
+    const recap=$(node);
+    const name=byEvent.get(recap.attr('data-recap-id'))??recap.attr('data-album');
+    if(!names.has(name))return;
+    const link=$('<a class="recap-gallery" data-shared-copy>').attr('href',path+'#'+albumId(name)).text(label);
+    const summary=recap.find('.comp-mx25f24l');
+    (summary.length?summary:recap).append(link);
+  });
+}
+
+function galleryPreview(albums,variants,path) {
+  if(!path)return '';
+  return albums.slice(0,3).map(([photo])=>
+    '<a href="'+e(path)+'#'+albumId(photo.gallery)+'">'+
+    picture(photo.photo,photo.altText,variants,{sizes:'(max-width: 700px) 30vw, 220px'})+
+    '<span>'+e(photo.gallery)+'</span></a>').join('');
+}
+
 function galleries(albums, variants, copy = widgetCopyDefaults.galleries) {
   return '<div class="album-root"><div class="album-grid">' + albums.map(photos =>
-    '<article class="album-album" data-gallery><div class="album-cover">' + photos.map((photo, i) =>
+    '<article class="album-album" id="'+albumId(photos[0].gallery)+'" data-gallery><div class="album-cover">' + photos.map((photo, i) =>
       '<div class="album-slideFrame" data-slide' + (i ? ' hidden' : '') + '><a class="album-photoButton" data-gallery-photo href="' + e(photo.photo) +
       '" data-caption="' + e(photo.caption) + '" data-description="' + e(photo.description) + '" aria-label="' + e(copy.viewPrefix + (photo.altText || photo.gallery)) + '">' +
       picture(photo.photo, photo.altText || photo.gallery, variants, { sizes: '(max-width: 600px) 90vw, (max-width: 900px) 45vw, 30vw' }) + '</a></div>').join('') +
@@ -207,6 +240,7 @@ export function eventCards(rows, past = false, copy = widgetCopyDefaults.events)
       $('.comp-mx25f24g p').empty().append(detail);
       $('.comp-mx25f24l p').text(description);
       $('li').attr('data-live-recaps', 'true');
+      $('.comp-mx25f23z').attr('data-recap-id',item.id);
       return $.html();
     }
     const id = 'tmc-event-details-portal-' + item.id;
@@ -341,14 +375,29 @@ function configureFormMarkup(markup,kind,settings){
   return $.html();
 }
 
-export function renderSlot(slot, { cms, variants, mode, portal, upcoming, eventsUnavailable, contactKey, teamMembers, teamLabels, siteSettings, canvas, interactive, catalogue, donationHref }) {
+function nextEvent(event,copy) {
+  if(!event)return '';
+  const date=eventDateRange(event,{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
+  return '<h2>'+e(copy.nextEvent)+'</h2><a href="/events/'+e(event.id)+'">'+e(event.title)+'</a>'+
+    '<time datetime="'+e(event.start)+'">'+e(date)+'</time>';
+}
+
+export function renderSlot(slot, { cms, variants, mode, portal, upcoming, next, recapCount, eventsUnavailable, contactKey, teamMembers, teamLabels, siteSettings, canvas, interactive, catalogue, donations }) {
   const labels = group => ({...widgetCopyDefaults[group],...siteSettings?.widgetCopy?.[group]});
   const videos=siteSettings?.featuredVideos??cms.TmcFeaturedVideos;
   switch (slot) {
+    case 'next-event': return !next&&canvas&&!interactive
+      ? '<h2>'+e(labels('home').nextEvent)+'</h2><span data-editor-only>Hidden until a public event is scheduled.</span>'
+      : nextEvent(next,labels('home'));
+    case 'recap-count': {
+      const copy=labels('home');
+      return '<h3>'+recapCount+(eventsUnavailable?'+':'')+'</h3><p>'+e(copy.recaps)+'</p><a href="/events#comp-mukkyv651">'+e(copy.archive)+'</a>';
+    }
+    case 'gallery-preview': return galleryPreview(siteSettings?.albums??eventAlbums(cms.TmcEventPhotos),variants,galleryPath(catalogue));
     case 'contact': return configureFormMarkup(contact(contactKey),'contact',siteSettings);
     case 'application': return configureFormMarkup(application(mode, portal),'application',siteSettings);
     case 'faq':
-    case 'faq-page': return faq(siteSettings?.faq ?? defaultFaq(cms.TmcFaqQuestions), labels('faq'), slot === 'faq-page', canvas && !interactive, siteSettings, portal, catalogue, donationHref);
+    case 'faq-page': return faq(siteSettings?.faq ?? defaultFaq(cms.TmcFaqQuestions), labels('faq'), slot === 'faq-page', canvas && !interactive, siteSettings, portal, catalogue, donations);
     case 'promo': return '<div class="video-root video-promo" data-featured-video>' + youtubeVideo(videos[0], true,labels('videos')) + '</div>';
     case 'videos': return '<div class="video-root"><div class="video-gallery">' + videos.map(item=>youtubeVideo(item,false,labels('videos'))).join('') + '</div></div>';
     case 'team': return team(teamMembers ?? cms.TmcTeamMembers, variants, teamLabels);

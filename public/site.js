@@ -89,6 +89,9 @@ function shift(panel, direction) {
   const index = (active + direction + slides.length) % slides.length;
   if (active < 0 || slides.length < 2) return;
   if (track) {
+    if(slides[active].contains(document.activeElement)){
+      panel.querySelector('[data-step="'+direction+'"]')?.focus({preventScroll:true});
+    }
     for (const slide of slides) delete slide.dataset.exiting;
     slides[active].dataset.active = 'false';
     slides[active].setAttribute('aria-hidden', 'true');
@@ -247,9 +250,9 @@ function initializeFaqSearch(faq, categories, controls, category, open) {
     });
     const count = document.createElement('span');
     count.className = 'faq-category-count';
-    count.textContent = String(rows.length);
+    count.textContent = ' ' + rows.length;
     count.setAttribute('aria-hidden', 'true');
-    button.setAttribute('aria-label', button.textContent + ', ' + rows.length + (rows.length === 1 ? ' question' : ' questions'));
+    button.setAttribute('aria-label', button.textContent + ' ' + rows.length + (rows.length === 1 ? ' question' : ' questions'));
     button.append(count);
     return {button, panel, heading, rows};
   });

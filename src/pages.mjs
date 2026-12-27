@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 const origin = 'https://www.themoralcoalition.org';
 const articleRoot = '/blog/post/';
-const essential = new Set(['/','/faq','/apply','/blog','/events','/privacy-policy','/terms-conditions','/error404']);
+const essential = new Set(['/','/faq','/apply','/blog','/events','/donate','/transparency','/our-team/anthony-bongiovanni','/privacy-policy','/terms-conditions','/error404']);
 const reservedRoute = /^\/(?:_|api(?:\/|$)|analytics(?:\/|$)|submit(?:\/|$)|search(?:\/|$)|events\/[0-9]+(?:\/|$)|media\/|assets(?:\/|$)|uploads(?:\/|$)|layout(?:\/|$)|fonts(?:\/|$)|health(?:\/|$)|error404(?:\/|$)|robots(?:\/|$)|sitemap(?:\/|$))/i;
 const address = z.string().max(180).regex(/^\/(?:[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*)?$/);
 const mediaPath = /^\/(?:media|uploads)\/[a-z0-9_~.-]+\.(?:png|avif|gif|jpe?g|svg|webp)$/i;
@@ -84,9 +84,11 @@ export function pageRecord(seed,id,document) {
   const original=base?.title.split(' | The Moral Coalition')[0];
   const title=page?.title??original;
   const slug=page?.slug??base.path;
+  const category=id.startsWith('/blog/category/')&&seed.categories.find(item=>id==='/blog/category/'+item.slug);
   return {
     id, path:slug, key:base?.key??document?.template??null, heading:title, defaultHeading:original,
     title:page && (!base||page.title!==original)?page.title+' | The Moral Coalition':base?.title??title,
+    categoryLabel:category?(title===original?category.label:title):undefined,
     managed: Boolean(page),
     visibility:page?.visibility??(base.indexable?'public':'unlisted'),
     navigation:page?.navigation??defaultNav.includes(id),
@@ -141,7 +143,7 @@ export function pageCatalogue(seed,documents) {
     for(const alias of documents[id]?.aliases??[])aliases.set(alias,record.path);
   }
   for(const route of retiredRoutes)aliases.set(route,'/');
-  return {byId,paths,aliases};
+  return {byId,paths,aliases,documentFor:id=>documents[id]};
 }
 
 export function reservePage(seed,documents,id,record) {

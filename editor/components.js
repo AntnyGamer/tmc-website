@@ -4,6 +4,19 @@ export const escape=value=>String(value??'').replace(/[&<>"']/g,c=>entities[c]);
 const html=(parts,...values)=>parts.reduce((out,part,index)=>out+part+(index<values.length?escape(values[index]):''),'');
 export const fontAlias=path=>'tmc-font-'+path.slice(9,-6);
 export const isFont=path=>typeof path==='string'&&/^\/uploads\/[a-f0-9]{64}\.woff2$/.test(path);
+// Preserve saved arrangements. A homepage saved before the event and impact
+// sections existed should get each new section beside its original neighbour.
+export function sectionOrder(order,available){
+  const ids=[...new Set([...order,...available])];
+  for(const id of ['p-next-event-section-1','p-our-impact-section-1']){
+    const index=available.indexOf(id);
+    if(index<=0||order.includes(id))continue;
+    ids.splice(ids.indexOf(id),1);
+    ids.splice(ids.indexOf(available[index-1])+1,0,id);
+  }
+  return ids;
+}
+
 export function safeLink(value){
   if(typeof value!=='string'||!value||/[\x00-\x20\\]/.test(value)||value.startsWith('//'))return null;
   const url=URL.parse(value,'https://www.themoralcoalition.org');
@@ -130,6 +143,7 @@ export const newsletterDefaults={title:'The Moral Coalition newsletter',formLabe
   errorText:'',successText:''};
 export const footerNewsletterId='tmc-footer-newsletter';
 export const footerDefaults={
+  portalLabel:'Member portal login',transparencyLabel:'Nonprofit transparency',
   explore:'Explore',involvement:'Get Involved',newsletterHeading:'Stay Informed',
   newsletterDescription:'Get updates on our latest articles, events and initiatives.',
   emailLabel:newsletterDefaults.emailLabel,emailPlaceholder:'Enter your email address',
@@ -223,15 +237,16 @@ export function blockMarkup(block,options){
 }
 
 export const teamPageId = '/our-team';
+const founderId='f3facac3-f013-46a9-9925-89c4e2d9bf20';
 export const maxTeamMembers = 100;
 export const teamSlideSize = 4;
 export const teamDefaults={regionLabel:'Key volunteers',previousLabel:'Previous team profiles',nextLabel:'Next team profiles',
-  portraitPrefix:'Portrait of ',slideLabel:'Slide'};
+  portraitPrefix:'Portrait of ',slideLabel:'Slide',founderLabel:'Read Anthony’s biography'};
 export function teamPortraitSizes(image) {
   // object-fit: cover crops wide photos to the tall portrait frame. Request enough
   // source pixels for the visible crop, not just the width of the frame.
-  const scale=image?.width>0&&image?.height>0?Math.max(1,image.width/image.height*1.7193):1;
-  return '(max-width: 1023px) '+Math.ceil(240*scale)+'px, '+Math.ceil(20*scale*100)/100+'vw';
+  const scale=image?.width>0&&image?.height>0?Math.max(1,image.width/image.height*1.25):1;
+  return '(max-width: 520px) '+Math.ceil(80*scale)+'px, '+Math.ceil(200*scale)+'px';
 }
 
 const chevron = direction => '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="' +
@@ -250,7 +265,9 @@ export function teamMarkup(items, image, trackId = 'team-pages', labels = {}) {
       items.slice(i, i + teamSlideSize).map(item => '<article class="team-card" data-team-member="' + escape(item._id) + '"><div class="team-portrait">' +
         image(item.photo, item.altText || copy.portraitPrefix + item.title) +
         '</div><div class="team-details"><p class="team-role">' + escape(item.role) + '</p><h2 class="team-name">' +
-        escape(item.title) + '</h2><p class="team-description">' + escape(item.description) + '</p></div></article>').join('') + '</div>');
+        escape(item.title) + '</h2><p class="team-description">' + escape(item.description) + '</p>' +
+        (item._id===founderId?'<a class="team-bio" href="/our-team/anthony-bongiovanni">'+escape(copy.founderLabel)+'</a>':'') +
+        '</div></article>').join('') + '</div>');
   }
   return '<div class="team-root"><div class="team-carousel" data-carousel role="region" aria-label="' + escape(copy.regionLabel) + '" aria-roledescription="carousel">' +
     '<div class="team-pages" id="' + escape(trackId) + '">' + panels.join('') + '</div>' + (count > 1 ?
@@ -307,7 +324,8 @@ export function canvasCopyEntries(root, adapter, original = null, overrides = nu
     if(attr(node,'data-shared-copy')!==undefined||attr(node,'data-faq')!==undefined||attr(node,'data-faq-link')!==undefined)return;
     const component=attr(node,layoutMarker)===undefined?attr(node,'data-component'):undefined,id=attr(node,'id');
     if(component)path='component:'+component;
-    else if(id)path='id:'+id;
+    // Album anchors were added after editors could already save gallery captions.
+    else if(id&&!(name==='article'&&attr(node,'data-gallery')!==undefined))path='id:'+id;
     else if(name==='nav'&&attr(node,'aria-label')==='Mobile navigation')path='nav:mobile';
     // Never rewrite dynamic counters, announcements or hidden antispam fields.
     if(attr(node,'aria-live')!==undefined||attr(node,'role')==='status'||attr(node,'data-counter')!==undefined||
@@ -335,7 +353,8 @@ export const widgetCopyDefaults = {
   footer:footerDefaults,
   galleries:{previous:'Previous photo',next:'Next photo',viewPrefix:'View ',footerIntro:'And many more to come! ',footerLink:'View upcoming and past events.',pressLabel:'Media/Press contact: '},
   videos:{playPrefix:'Play '},
-  events:{close:'Close event details',view:'View event and share'},
+  home:{nextEvent:'Next public event',recaps:'Public events with published recaps',archive:'Read event recaps'},
+  events:{gallery:'View event photos',close:'Close event details',view:'View event and share'},
   feedback:{captchaLoading:'The security check is loading. Try again in a moment.',captchaUnavailable:'The security check is unavailable. Try submitting again. If it still fails, check your browser’s content blockers.',captchaIncomplete:'Complete the security check before submitting.',submitting:'Submitting…',previewSuccess:'Your sample submission was saved in the preview.',applicationSubmittedLabel:'APPLICATION SUBMITTED',applicationVerificationHeading:'Please verify your email!',applicationSuccess:'Open the verification email we sent and click the confirmation link to continue. Check your spam or junk folder if you do not see it.',contactSuccess:'Your message was received.',submitError:'Could not submit the form.'},
   measurement:{"heading":"Optional website measurement","intro":"We use Google Analytics to understand website visits, devices, approximate location and usage, and Google Ads to measure advertising performance. We do not use personalized advertising or remarketing.","consent":"Measurement may start automatically on ordinary pages for verified U.S. connections. Otherwise, we wait for your consent. Google uses cookies and IP addresses for measurement and approximate location.","exclusions":"We exclude form answers, applicant information and verification links from measurement. Advertising measurement is disabled on membership application and verification pages.","preferences":"You can change your preferences here anytime. Country detection uses ","allow":"Allow measurement","analytics":"Analytics only","decline":"Turn measurement off","prompt":"Allow optional site analytics and non-personalized Google Ads measurement?","privacyLink":"Privacy Policy","initial":"Measurement is optional.","blocked":"Website measurement is off because your browser sends Global Privacy Control.","allowed":"Website measurement is allowed on this browser.","analyticsOnly":"Analytics is allowed; advertising measurement is off.","off":"Website measurement is off on this browser.","unavailable":"Measurement preferences are temporarily unavailable.","saveError":"Your choice could not be saved. Try again."},
   eventPage:{"register":"Register for this event","join":"Join in TMC Portal","required":"Registration is required to attend.","registerNote":"Register to receive the joining link by email. Members can also join in the TMC Portal.","joinNote":"The joining link is available to members in the TMC Portal.","back":"All events","date":"Date & time","location":"Location","recap":"Event recap","details":"Event details","share":"Share this event"}
