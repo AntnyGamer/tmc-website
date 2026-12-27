@@ -2157,6 +2157,9 @@ body :focus-visible {
   border-color: var(--tmc-accent-hover);
   color: #fff;
 }
+#main_MF header a[id$="_r_comp-mx8czv1rb5ed"] {
+  gap: 7px;
+}
 #main_MF header a[id$="_r_comp-mx8czv1rb5ed"] ._animatedIcon_jg4gf_2 {
   display: inline-flex !important;
   align-items: center;
@@ -2164,7 +2167,7 @@ body :focus-visible {
   flex: 0 0 18px;
   width: 18px;
   height: 18px;
-  margin-left: 7px;
+  margin: 0;
   color: #fff;
 }
 #main_MF header a[id$="_r_comp-mx8czv1rb5ed"] ._animatedIcon_jg4gf_2 svg {
