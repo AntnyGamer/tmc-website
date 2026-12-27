@@ -1195,6 +1195,7 @@ body :focus-visible {
 .video-caption {
   margin: 0 !important;
   padding: 16px 18px 18px !important;
+  text-align: left !important;
   font: 600 1.02rem/1.38 var(--tmc-font-body) !important;
   color: var(--tmc-ink) !important;
 }
@@ -1203,12 +1204,12 @@ body :focus-visible {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.video-external {
+.video-caption .video-external {
   display: inline-flex;
   align-items: center;
-  min-height: 36px;
-  margin: 4px 18px 0 !important;
-  font: 600 0.9rem/1.2 var(--tmc-font-body);
+  min-height: 0;
+  margin: 0 !important;
+  font: 600 0.9rem/1.38 var(--tmc-font-body);
   color: var(--tmc-accent) !important;
   text-decoration: underline;
   text-underline-offset: 3px;
