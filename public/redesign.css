@@ -72,15 +72,21 @@ body :focus-visible {
   padding: 0;
 }
 .tmc-jump-nav select {
-  width: auto;
-  max-width: min(100%, 320px);
-  min-height: 40px;
-  padding: 8px 36px 8px 14px;
+  box-sizing: border-box;
+  width: clamp(240px, 28vw, 300px);
+  max-width: 100%;
+  min-height: 46px;
+  padding: 10px 42px 10px 16px;
+  appearance: none;
   border: 1px solid var(--tmc-border-strong);
-  border-radius: 6px;
-  background: var(--tmc-surface);
+  border-radius: 7px;
+  background-color: var(--tmc-surface);
+  background-image: linear-gradient(45deg, transparent 50%, var(--tmc-accent) 50%), linear-gradient(135deg, var(--tmc-accent) 50%, transparent 50%);
+  background-position: calc(100% - 19px) 19px, calc(100% - 14px) 19px;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
   color: var(--tmc-accent);
-  font: 600 0.92rem/1.2 var(--tmc-font-body);
+  font: 600 1rem/1.2 var(--tmc-font-body);
   cursor: pointer;
 }
 .tmc-jump-nav select:focus-visible {
@@ -366,7 +372,7 @@ body :focus-visible {
 #main_MF :is(#comp-mukl2exs, #comp-mukl2lff, #comp-mulqsmax) h2::after {
   content: "";
   display: block;
-  width: 52px;
+  width: clamp(76px, 8vw, 104px);
   height: 3px;
   border-radius: 99px;
   background: var(--tmc-accent);
@@ -769,7 +775,7 @@ body :focus-visible {
 #main_MF .comp-mulqp63s1-container #comp-mulqp63t5 h2::after {
   content: "";
   display: block;
-  width: 52px;
+  width: clamp(76px, 8vw, 104px);
   height: 3px;
   border-radius: 99px;
   background: var(--tmc-accent);
@@ -1076,7 +1082,7 @@ body :focus-visible {
 #main_MF #comp-mwwe14ye h1::after {
   content: "";
   display: block;
-  width: 52px;
+  width: clamp(76px, 8vw, 104px);
   height: 3px;
   border-radius: 99px;
   background: var(--tmc-accent);
@@ -1504,7 +1510,7 @@ body :focus-visible {
 #main_MF .category-header-title::after {
   content: "";
   display: block;
-  width: 52px;
+  width: clamp(76px, 8vw, 104px);
   height: 3px;
   border-radius: 99px;
   background: var(--tmc-accent);
@@ -2276,8 +2282,8 @@ body :focus-visible {
 }
 #main_MF main.resource-page > .resource-section h2::after {
   display: block;
-  width: 34px;
-  height: 2px;
+  width: clamp(76px, 8vw, 104px);
+  height: 3px;
   margin-top: 12px;
   border-radius: 2px;
   background: var(--tmc-accent);
