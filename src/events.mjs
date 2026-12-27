@@ -53,6 +53,19 @@ function formatEventDate(formatter, date) {
 
 export const isVirtualEvent = event => event?.mode === 'remote' || event?.mode === 'hybrid';
 
+export function eventActions(event, now = Date.now()) {
+  const pending = Date.parse(event.start) > now;
+  const registrationOpen = Boolean(event.registration && pending);
+  const active = Date.parse(event.end || event.start) >= now;
+  const showJoin = isVirtualEvent(event) && active;
+  return {pending, active, registrationOpen, showJoin, registrationUrl: portal + '/event-registration/' + event.id,
+    portalUrl: portal + '/events#event-' + event.id};
+}
+
+export function eventJoinNote({showJoin, registrationOpen}) {
+  return showJoin ? (registrationOpen ? 'Register for event details. Members can check the TMC Portal for joining information.' : 'Members can check the TMC Portal for joining information.') : '';
+}
+
 export function eventLocationLabel(event) {
   const location = (event?.location || '').trim();
   if (event?.mode === 'remote') return location ? 'Online · ' + location : 'Online';

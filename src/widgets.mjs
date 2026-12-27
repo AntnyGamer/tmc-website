@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { load } from 'cheerio';
 import { address, escape as e, picture } from './html.mjs';
 import { applicationTermsVersion } from './forms.mjs';
-import {calendarTimes,eventDateRange,eventLocationLabel,eventPresentation,pastEventDate,isVirtualEvent} from './events.mjs';
+import {calendarTimes,eventActions,eventJoinNote,eventDateRange,eventLocationLabel,eventPresentation,pastEventDate} from './events.mjs';
 import {widgetCopyDefaults,canvasCopyKey, youtubeId, faqDefaults, footerDefaults, homepageQuestions, stepButton, teamMarkup, teamPortraitSizes} from '../editor/components.js';
 
 const partial = name => readFileSync(new URL('../content/partials/' + name + '.html', import.meta.url), 'utf8');
@@ -168,10 +168,14 @@ function galleryPreview(albums,variants,path) {
 
 function galleries(albums, variants, copy = widgetCopyDefaults.galleries) {
   return '<div class="album-root"><div class="album-grid">' + albums.map(photos =>
-    '<article class="album-album" id="'+albumId(photos[0].gallery)+'" data-gallery><div class="album-cover">' + photos.map((photo, i) =>
-      '<div class="album-slideFrame" data-slide' + (i ? ' hidden' : '') + '><a class="album-photoButton" data-gallery-photo href="' + e(photo.photo) +
+    '<article class="album-album" id="'+albumId(photos[0].gallery)+'" data-gallery><div class="album-cover">' + photos.map((photo, i) => {
+      const info = variants[photo.photo?.split('/').at(-1)];
+      const portrait = info?.height > info?.width * 1.05;
+      const img = picture(photo.photo, photo.altText || photo.gallery, variants, { lazy: i > 0, sizes: '(max-width: 600px) 90vw, (max-width: 900px) 45vw, 30vw' });
+      return '<div class="album-slideFrame" data-slide' + (i ? ' hidden' : '') + '><a class="album-photoButton" data-gallery-photo href="' + e(photo.photo) +
       '" data-caption="' + e(photo.caption) + '" data-description="' + e(photo.description) + '" aria-label="' + e(copy.viewPrefix + (photo.altText || photo.gallery)) + '">' +
-      picture(photo.photo, photo.altText || photo.gallery, variants, { sizes: '(max-width: 600px) 90vw, (max-width: 900px) 45vw, 30vw' }) + '</a></div>').join('') +
+      (portrait ? img.replace('<img ', '<img data-orientation="portrait" ') : img) + '</a></div>';
+    }).join('') +
       (photos.length > 1 ? stepButton('album-', -1, copy.previous) + stepButton('album-', 1, copy.next) : '') +
       '<span class="album-count" role="status" aria-live="polite" data-counter>1 / ' + photos.length + '</span></div><h2>' +
       e(photos[0].gallery) + '</h2></article>').join('') +
@@ -246,24 +250,22 @@ export function eventCards(rows, past = false, copy = widgetCopyDefaults.events)
     const id = 'tmc-event-details-portal-' + item.id;
     const summary = description.replace(/\s+/g, ' ').trim();
     const location = eventLocationLabel(item);
-    const isVirtual = isVirtualEvent(item);
     const startMs = +start;
-    const registrationOpen = item.registration && startMs > Date.now();
-    const registrationUrl = 'https://portal.themoralcoalition.org/event-registration/' + item.id;
-    const portalUrl = 'https://portal.themoralcoalition.org/events#event-' + item.id;
+    const action = eventActions(item);
+    const {registrationOpen, showJoin, registrationUrl, portalUrl} = action;
     if (summary) $('.comp-mx25f2021 p').text(summary);
     else $('.comp-mx25f2021').attr('hidden', '');
     if (location) $('.comp-mx25f2151 p').text(location);
     else $('.comp-mx25f2151').attr('hidden', '');
     $('.comp-mx25f21b p').empty().append(detail);
-    const cardNote = item.registrationRequired && registrationOpen ? 'Registration is required to attend.' : '';
+    const cardNote = [item.registrationRequired && registrationOpen ? 'Registration is required to attend.' : '', eventJoinNote(action)].filter(Boolean).join(' ');
     if (cardNote) $('.comp-mx25f21b').after('<p class="event-join-note">' + cardNote + '</p>');
     $('.comp-mx283sox').attr('href', '#' + id);
     const times=calendarTimes(item);
     const calendarDetails = [
       description,
       times.note,
-      isVirtual ? (registrationOpen ? 'Register for joining details: ' + registrationUrl : 'Joining details for members: ' + portalUrl) : ''
+      showJoin ? (registrationOpen ? 'Register for joining details: ' + registrationUrl : 'Joining details for members: ' + portalUrl) : ''
     ].filter(Boolean).join('\n\n');
     const calendarLocation = item.location?.trim() || (item.mode === 'remote' ? 'Online' : '');
     const calendar = new URLSearchParams({
@@ -281,22 +283,17 @@ export function eventCards(rows, past = false, copy = widgetCopyDefaults.events)
     const actions = $('.event-card-actions');
     if (registrationOpen) {
       actions.prepend($('<a>').addClass('event-card-btn event-registration-action').attr('href', registrationUrl).text('Register'));
-    } else if (isVirtual) {
+    } else if (showJoin) {
       actions.prepend($('<a>').addClass('event-card-btn event-registration-action').attr('href', portalUrl).text('Join in Portal'));
     }
-    const dialogNote = isVirtual
-      ? (item.registrationRequired && registrationOpen ? 'Registration is required to attend. ' : '') +
-        (registrationOpen ? 'Register to receive the joining link by email. Members can also join in the TMC Portal.' : 'The joining link is available to members in the TMC Portal.')
-      : item.registrationRequired && registrationOpen
-        ? 'Registration is required to attend.'
-        : '';
+    const dialogNote = cardNote;
     return $.html() + '<dialog class="event-details" id="' + id + '" aria-label="' + e(item.title) + '">' +
       '<form method="dialog"><button aria-label="' + e(copy.close) + '">×</button></form><h2>' + e(item.title) + '</h2>' +
       '<p class="event-meta">' + e([date, location].filter(Boolean).join(' • ')) + '</p>' +
       (dialogNote ? '<p class="event-join-note">' + e(dialogNote) + '</p>' : '') +
       '<p class="event-description">' + e(description) + '</p><div class="event-actions">' +
       (registrationOpen ? '<a class="event-registration-action" href="' + e(registrationUrl) + '">Register for this event</a>' : '') +
-      (isVirtual ? '<a class="' + (registrationOpen ? 'event-secondary-action' : 'event-registration-action') + '" href="' + e(portalUrl) + '">Join in TMC Portal</a>' : '') +
+      (showJoin ? '<a class="' + (registrationOpen ? 'event-secondary-action' : 'event-registration-action') + '" href="' + e(portalUrl) + '">Join in TMC Portal</a>' : '') +
       '<a class="event-secondary-action" href="/events/' + e(item.id) + '">' + e(copy.view) + '</a></div></dialog>' +
       '<dialog class="event-details event-calendar-choice" id="' + e(calendarOptionsId) + '" aria-label="Add ' + e(item.title) + ' to your calendar">' +
       '<form method="dialog"><button aria-label="' + e(copy.close) + '">×</button></form><h2>Add to Calendar</h2>' +
