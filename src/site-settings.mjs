@@ -217,13 +217,9 @@ function renderDefaultFooter($,settings,options){
 export function applySiteSettings($,settings={},variants={},options={}){
   for(const [key,suffix] of [['donation','mu4obubs'],['join','mx8czv1rb5ed']]){
     const link=$('header a[id$="_r_comp-'+suffix+'"]');
-    if(settings[key]){
-      link.attr('href',settings[key].href).attr('data-shared-copy','');
-      link.find('.label').text(settings[key].label);
-    }
-    if(key==='donation'&&(!settings.donation||link.attr('href')===options.donationHref)){
-      link.attr('href','/donate');
-    }
+    if(!settings[key])continue;
+    link.attr('href',settings[key].href).attr('data-shared-copy','');
+    link.find('.label').text(settings[key].label);
     if(link.attr('href')?.startsWith('/'))link.removeAttr('target rel');
   }
   if(settings.navigation)$('header nav').attr('data-shared-copy','');
@@ -319,12 +315,16 @@ export function applySiteSettings($,settings={},variants={},options={}){
   }).join('');
   if(!settings.footerLayout)renderDefaultFooter($,settings,options);
   const enhanced=renderRegions($,settings,variants,options.path);
+  // Older saved layouts may still point at the original fundraiser.
+  if(options.donationHref)$('header a,footer a,a.comp-mu4d6qn3').filter((_,node)=>node.attribs.href===options.donationHref)
+    .attr('href','/donate').removeAttr('target rel');
   const footer=$('footer').first();
   if(settings.footerLayout){
     const copy={...footerDefaults,...settings.widgetCopy?.footer};
     const resources=$('<div data-region-item="start" class="footer-resources">');
+    const destinations=new Set(footer.find('a[href]').toArray().map(node=>node.attribs.href.replace(/\/$/,'')));
     for(const [href,key] of [['/faq','footerLink'],['/transparency','transparencyLabel'],[options.portal,'portalLabel']]){
-      if(footer.find('a').toArray().some(node=>node.attribs.href===href))continue;
+      if(destinations.has(href.replace(/\/$/,'')))continue;
       const link=$('<a>').attr('href',href);
       if(href==='/faq')link.attr('data-faq-link','').text(settings.widgetCopy?.faq?.footerLink?.trim()||widgetCopyDefaults.faq.footerLink);
       else link.attr('data-footer-copy',key).text(copy[key]);

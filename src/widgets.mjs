@@ -384,10 +384,12 @@ export function renderSlot(slot, { cms, variants, mode, portal, upcoming, next, 
   const labels = group => ({...widgetCopyDefaults[group],...siteSettings?.widgetCopy?.[group]});
   const videos=siteSettings?.featuredVideos??cms.TmcFeaturedVideos;
   switch (slot) {
-    case 'next-event': return nextEvent(next,labels('home'));
+    case 'next-event': return !next&&canvas&&!interactive
+      ? '<h2>'+e(labels('home').nextEvent)+'</h2><span data-editor-only>Hidden until a public event is scheduled.</span>'
+      : nextEvent(next,labels('home'));
     case 'recap-count': {
       const copy=labels('home');
-      return '<h3>'+recapCount+'</h3><p>'+e(copy.recaps)+'</p><a href="/events#comp-mukkyv651">'+e(copy.archive)+'</a>';
+      return '<h3>'+recapCount+(eventsUnavailable?'+':'')+'</h3><p>'+e(copy.recaps)+'</p><a href="/events#comp-mukkyv651">'+e(copy.archive)+'</a>';
     }
     case 'gallery-preview': return galleryPreview(siteSettings?.albums??eventAlbums(cms.TmcEventPhotos),variants,galleryPath(catalogue));
     case 'contact': return configureFormMarkup(contact(contactKey),'contact',siteSettings);

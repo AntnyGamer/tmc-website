@@ -174,14 +174,24 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     const {documents,catalogue}=published();
     const page=catalogue.paths.get('/transparency');
     if(!page)return res.sendStatus(404);
-    const $=load(buildPage(page,{document:documents[page.id],catalogue,library,mode,portal,siteSettings:documents[siteSettingsId]}));
+    const document=documents[page.id];
+    const $=load(buildPage(page,{document,catalogue,library,mode,portal,siteSettings:documents[siteSettingsId]}));
     const lines=[page.canonical];
-    $('main a[download]').remove();
-    $('main .managed-intro h1,main .resource-section :is(h2,h3,p,a)').each((_,node)=>{
-      const item=$(node),text=item.text().trim(),href=item.attr('href');
-      if(!text)return;
-      if(item.is('h1,h2,h3'))lines.push('');
-      lines.push(href&&!href.startsWith('mailto:')?text+' — '+new URL(href,page.canonical).href:text);
+    const content=$('main > .site-user-section');
+    content.find('a[download],form,[hidden],[data-site-slot]').remove();
+    content.find('[data-component]').addBack().each((_,node)=>{
+      const styles=document?.changes[node.attribs['data-component']]?.styles;
+      if(styles&&Object.values(styles).some(style=>style.hidden))$(node).remove();
+    });
+    $('main > .site-user-section a[href]').each((_,node)=>{
+      const link=$(node),url=URL.parse(link.attr('href'),page.canonical);
+      if(url&&url.protocol!=='mailto:'&&link.text().trim()!==url.href)link.text(link.text()+' — '+url.href);
+    });
+    $('main > .site-user-section :is(h1,h2,h3,h4,p,li,blockquote,a)').each((_,node)=>{
+      const item=$(node),text=item.text().trim();
+      if(!text||item.parents('h1,h2,h3,h4,p,li,blockquote').length)return;
+      if(item.is('h1,h2,h3,h4'))lines.push('');
+      lines.push(text);
     });
     res.set('Cache-Control','no-store').attachment('tmc-nonprofit.txt').send(lines.join('\n')+'\n');
   });

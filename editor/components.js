@@ -311,7 +311,8 @@ export function canvasCopyEntries(root, adapter, original = null, overrides = nu
     if(attr(node,'data-shared-copy')!==undefined||attr(node,'data-faq')!==undefined||attr(node,'data-faq-link')!==undefined)return;
     const component=attr(node,layoutMarker)===undefined?attr(node,'data-component'):undefined,id=attr(node,'id');
     if(component)path='component:'+component;
-    else if(id)path='id:'+id;
+    // Album anchors were added after editors could already save gallery captions.
+    else if(id&&!(name==='article'&&attr(node,'data-gallery')!==undefined))path='id:'+id;
     else if(name==='nav'&&attr(node,'aria-label')==='Mobile navigation')path='nav:mobile';
     // Never rewrite dynamic counters, announcements or hidden antispam fields.
     if(attr(node,'aria-live')!==undefined||attr(node,'role')==='status'||attr(node,'data-counter')!==undefined||

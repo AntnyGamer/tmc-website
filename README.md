@@ -26,7 +26,7 @@ Use **Ctrl+S** or **Cmd+S** to save a draft. When switching pages with unsaved e
 
 Edit Donate, Nonprofit Transparency and Anthony Bongiovanni in the page picker. The downloadable nonprofit summary follows the published transparency sections. The biography link follows Anthony’s team record when volunteers are reordered. Its label is in the team editor. Footer links and the labels for the next event, impact and event photos are under **Site design**.
 
-The homepage uses the same cached public Portal feed as Events. Only a future start qualifies for the next event. The recap count combines the original archive with completed Portal events that have public recaps, matching by title and local date. If the feed is unavailable, only the original archive contributes. The other two figures are historical. Edit them and their source links together on the homepage.
+The homepage uses the same cached public Portal feed as Events. Only a future start qualifies for the next event. The recap count combines the original archive with completed Portal events that have public recaps, matching by title and local date. If the feed is unavailable, the homepage shows the archived count with a plus sign as a lower bound. The editor keeps a placeholder for the event so it can still be repositioned. The other two figures are historical. Edit them and their source links together on the homepage.
 
 On Event Galleries, select a photo to associate its album with the number in a public Portal event URL. This links the recap and detail page after a recap is published. The five original matches use the album names on the archived events. Article settings supply dates and categories across the blog and Recent Posts.
 

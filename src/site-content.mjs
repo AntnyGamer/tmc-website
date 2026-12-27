@@ -85,7 +85,7 @@ export function updateArticle($, page) {
 
 const previewDate=new Intl.DateTimeFormat('en-US',{dateStyle:'medium',timeZone:'UTC'});
 
-function previewMetadata($,card,post,catalogue,canvas,category){
+function previewMetadata($,card,post,catalogue,category){
   const {date,categories}=post.article;
   const title=card.find('h2').first();
   card.addClass('post-preview');
@@ -98,44 +98,10 @@ function previewMetadata($,card,post,catalogue,canvas,category){
     if(slug!==category&&group?.visibility==='public')meta.append($('<a>').attr('href',group.path).text(group.heading));
   }
   title.closest('.collapsible-text').before(meta);
-  if(!canvas&&!title.find('a').length)title.wrapInner($('<a>').attr('href',post.path));
-  const action=card.find('a[data-testid="buttonContent"]').first();
-  action.attr('aria-label',action.text().trim()+' — '+title.text().trim());
 }
 
 export function updateBlog($,page,catalogue,variants,template,canvas){
-  if(page.article&&catalogue){
-    // Recent Posts is an authored selection on imported articles. Keep that selection and copy.
-    $('main .repeater-items-container > li').each((_,node)=>{
-      const card=$(node),url=card.find('a[href^="/blog/post/"]').first().attr('href');
-      const post=catalogue.byId.get(url)??catalogue.paths.get(url);
-      if(!post?.article||post.visibility!=='public')return;
-      card.find('a[href^="/blog/post/"]').attr('href',post.path);
-      previewMetadata($,card,post,catalogue,canvas);
-    });
-  }
-  if(!catalogue||(page.id!=='/blog'&&!page.id?.startsWith('/blog/category/')))return;
-  const category=page.id==='/blog'?null:page.id.slice('/blog/category/'.length);
-  const list=$('main .repeater-items-container').first();
-  if(!list.length)return;
-  const existing=new Map();
-  for(const node of list.children('li').toArray()){
-    const card=$(node),path=card.find('a[href^="/blog/post/"]').first().attr('href');
-    if(path)existing.set(path,card);
-  }
-  const posts=[...catalogue.byId.values()].filter(item=>item.article&&item.visibility==='public'&&
-    (!category||item.article.categories.includes(category))).sort((a,b)=>b.article.date.localeCompare(a.article.date));
-  const groups=new Map();
-  if(!category){
-    for(const slug of new Set(posts.flatMap(post=>post.article.categories))){
-      const group=catalogue.byId.get('/blog/category/'+slug);
-      if(group?.visibility==='public')groups.set(slug,group.heading);
-    }
-  }
-  const visiblePaths=new Set(posts.flatMap(post=>[post.id,post.path]));
-  for(const [path,card] of existing){
-    if(!visiblePaths.has(path))card.remove();
-  }
+  if(!catalogue)return;
   function updateCover(card,post){
     let cover=card.find('[data-hook="cover-media-link"]');
     if(!cover.length&&post.article.cover){
@@ -154,32 +120,85 @@ export function updateBlog($,page,catalogue,variants,template,canvas){
       cover.prepend(image);
     }else card.addClass('blog-card-no-cover');
   }
+  function updateCard(card,post,category,created=false){
+    const {article,originalArticle}=post;
+    if(created||post.managed){
+      if(created||post.heading!==post.defaultHeading)card.find('h2').first().text(post.heading);
+      if(created||article.summary!==originalArticle?.summary)card.find('.collapsible-text p').first().text(article.summary||post.excerpt||'');
+      if(created||article.cover!==originalArticle?.cover)updateCover(card,post);
+    }
+    if(canvas)card.attr('data-article-id',post.id);
+    card.find('a[href^="/blog/post/"]').attr('href',post.path);
+    previewMetadata($,card,post,catalogue,category);
+  }
+  if(page.article){
+    const groups=page.article.categories.map(slug=>catalogue.byId.get('/blog/category/'+slug))
+      .filter(group=>group?.visibility==='public');
+    let labels=$('main [data-hook="post-categories-list"]').first();
+    if(!labels.length&&page.custom&&groups.length){
+      labels=$('<ul class="article-categories">').insertAfter('main .managed-byline');
+    }
+    if(labels.length){
+      const original=labels.children('li');
+      const originalCategories=page.originalArticle?.categories;
+      // Keep the imported labels and their editable links when the categories haven't changed.
+      if(!original.length||groups.length!==original.length||groups.some((group,i)=>group.id!=='/blog/category/'+originalCategories?.[i])){
+        labels.empty();
+        for(const group of groups){
+          labels.append($('<li data-shared-copy>').append($('<a>').attr('href',group.path).text(group.heading)));
+        }
+      }
+      labels.closest('.post-categories').removeAttr('style').attr('hidden',groups.length?null:'');
+      if(groups.length)labels.addClass('article-categories');
+    }
+    // Preserve the authored Recent Posts selection and copy unless the article changes.
+    $('main .repeater-items-container > li').each((_,node)=>{
+      const card=$(node),url=card.find('a[href^="/blog/post/"]').first().attr('href');
+      if(!url)return;
+      const post=catalogue.byId.get(url)??catalogue.paths.get(url);
+      if(!post?.article||post.visibility!=='public')card.remove();
+      else updateCard(card,post);
+    });
+  }
+  if(page.id!=='/blog'&&!page.id?.startsWith('/blog/category/'))return;
+  const category=page.id==='/blog'?null:page.id.slice('/blog/category/'.length);
+  const list=$('main .repeater-items-container').first();
+  if(!list.length)return;
+  const existing=new Map();
+  for(const node of list.children('li').toArray()){
+    const card=$(node),path=card.find('a[href^="/blog/post/"]').first().attr('href');
+    if(path)existing.set(path,card);
+  }
+  const posts=[...catalogue.byId.values()].filter(item=>item.article&&item.visibility==='public'&&
+    (!category||item.article.categories.includes(category))).sort((a,b)=>b.article.date.localeCompare(a.article.date));
+  const groups=new Map();
+  if(!category){
+    // Keep existing filter positions stable for saved canvas text when new categories are added.
+    const used=new Set(posts.flatMap(post=>post.article.categories));
+    for(const slug of new Set(['member-spotlight-monday','bible-verses','official-policy-belief',...used])){
+      if(!used.has(slug))continue;
+      const group=catalogue.byId.get('/blog/category/'+slug);
+      if(group?.visibility==='public')groups.set(slug,group.heading);
+    }
+  }
+  const visiblePaths=new Set(posts.flatMap(post=>[post.id,post.path]));
+  for(const [path,card] of existing){
+    if(!visiblePaths.has(path))card.remove();
+  }
   for(const [index,post] of posts.entries()){
     const {article}=post;
-    const preview=article.summary||post.excerpt||'';
-    let card=existing.get(post.id)??existing.get(post.path);
-    if(!card){
-      card=$(template).clone();
+    const authored=existing.get(post.id)??existing.get(post.path);
+    const card=authored??$(template);
+    if(!authored){
       card.find('[id]').each((_,node)=>{
         const item=$(node),id=item.attr('id');
         item.attr('id',id.replace(/__\d+$/, '__post'+index));
         item.attr('class',(item.attr('class')??'').replace(/__\d+\b/g,'__post'+index));
       });
       card.find('[data-component]').removeAttr('data-component');
-      card.find('h2').first().text(post.heading);
-      card.find('.collapsible-text p').first().text(preview);
-      updateCover(card,post);
-    }else if(post.managed){
-      if(post.heading!==post.defaultHeading)card.find('h2').first().text(post.heading);
-      if(preview&&preview!==post.originalArticle?.summary)card.find('.collapsible-text p').first().text(preview);
-      if(article.cover!==post.originalArticle?.cover){
-        updateCover(card,post);
-      }
     }
-    if(canvas)card.attr('data-article-id',post.id);
+    updateCard(card,post,category,!authored);
     if(!category)card.attr('data-post-categories',article.categories.filter(slug=>groups.has(slug)).join(' '));
-    card.find('a[href^="/blog/post/"]').attr('href',post.path);
-    previewMetadata($,card,post,catalogue,canvas,category);
     list.append(card);
   }
   list.closest('.repeater').addClass('blog-listing');

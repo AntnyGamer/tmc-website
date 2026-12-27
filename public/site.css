@@ -900,7 +900,7 @@ main.managed-content:has(>.managed-intro>[data-site-slot=faq-page]){background:v
   width:min(91%,68rem);max-width:none;margin-inline:auto;padding:clamp(1.5rem,3.5vw,3rem) 0
 }
 #main_MF .resource-page .managed-intro{padding-bottom:clamp(1rem,2vw,1.75rem)}
-#main_MF .resource-page>.resource-section{
+#main_MF main>.resource-section{
   display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(1.5rem,6vw,5rem);
   border-top:1px solid var(--wst-shade-2-color,#c4c0d5)
 }
@@ -915,11 +915,11 @@ main.managed-content:has(>.managed-intro>[data-site-slot=faq-page]){background:v
 }
 #main_MF .resource-actions a.site-action+a.site-action{background:transparent;border-color:currentColor;color:var(--wst-accent-1-color,#5e4d8b)}
 #main_MF :is(.resource-section,.press-kit) a.site-action:is(:hover,:focus-visible){background:var(--wst-base-2-color,#2d2d3d);color:white}
-#main_MF .resource-page>.founder-profile{grid-template-columns:minmax(0,17.5rem) minmax(0,1fr);align-items:start}
+#main_MF main>.founder-profile{grid-template-columns:minmax(0,17.5rem) minmax(0,1fr);align-items:start}
 .founder-profile img{width:100%;margin:0;border-radius:6px}
 .founder-profile blockquote{padding-left:1.1rem;margin:1.5rem 0;border-inline-start:3px solid var(--wst-accent-1-color,#5e4d8b);font:400 clamp(1.2rem,2vw,1.55rem)/1.5 gloock,Georgia,serif}
 @media(max-width:700px){
-  #main_MF .resource-page>.resource-section{grid-template-columns:minmax(0,1fr)}
+  #main_MF main>.resource-section{grid-template-columns:minmax(0,1fr)}
   .founder-profile img{width:min(52vw,14rem)}
 }
 
@@ -1018,6 +1018,8 @@ main.managed-content:has(>.managed-intro>[data-site-slot=faq-page]){background:v
 }
 
 /* Article indexes and the Recent Posts strip use the same type and image scale. */
+#main_MF .article-categories{display:flex;flex-wrap:wrap;gap:.5rem 1rem;list-style:none;padding:0}
+#main_MF .article-categories a{font:600 1rem/1.45 instrument-sans,Arial,sans-serif;color:var(--wst-accent-1-color,#5e4d8b);text-decoration:underline;text-underline-offset:.2em;pointer-events:auto}
 #main_MF :is(.blog-listing,.post-previews){
   width:min(91%,72rem);aspect-ratio:auto;max-height:none;height:auto;align-self:start;
   margin:1.5rem auto clamp(2rem,4vw,3.5rem);justify-self:center;border-radius:0

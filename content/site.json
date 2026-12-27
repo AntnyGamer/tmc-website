@@ -1787,7 +1787,7 @@
     "/donate": {
       "title": "Donate | The Moral Coalition",
       "path": "/donate",
-      "key": null,
+      "key": "donate",
       "meta": {
         "description": "Support The Moral Coalition online or in person. Find our GoFundMe, Cash App, nonprofit information and how to request a donation receipt."
       },
@@ -1797,7 +1797,7 @@
     "/transparency": {
       "title": "Nonprofit Transparency | The Moral Coalition",
       "path": "/transparency",
-      "key": null,
+      "key": "transparency",
       "meta": {
         "description": "Find The Moral Coalition Inc.’s EIN, incorporation and exemption dates, public records, policies and document request information."
       },
@@ -1807,7 +1807,7 @@
     "/our-team/anthony-bongiovanni": {
       "title": "Anthony Bongiovanni | The Moral Coalition",
       "path": "/our-team/anthony-bongiovanni",
-      "key": null,
+      "key": "founder",
       "meta": {
         "description": "Meet Anthony Bongiovanni, founder and chair of The Moral Coalition and its Moral Advocate Leader."
       },
@@ -3135,7 +3135,7 @@
       "firstPublishedDate": "2026-05-04T13:57:10.984Z",
       "lastPublishedDate": "2026-11-24T00:27:53.093Z",
       "categoryIds": [
-        "news-and-events"
+        "b9ab6a7a-dd5e-448e-b91b-5c1187ed511c"
       ],
       "cover": "/media/341bf8_5da41766a9864e7c8802bc6522c5ac0f~mv2.png"
     },

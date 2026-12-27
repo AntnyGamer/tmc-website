@@ -38,7 +38,18 @@ const spotlightVideoPosters = new Set([
   '341bf8_2f519b1160b4471da405962d46d844b8',
   '341bf8_b03f3da1a4c7427896d461c2cc259612'
 ]);
-const sources = new Map(Object.values(seed.pages).filter(page=>page.key).map(page => [page.key, read('pages/' + page.key + '.html')]));
+const sources=new Map();
+for(const {key} of Object.values(seed.pages)){
+  if(key&&!sources.has(key))sources.set(key,read('pages/'+key+'.html'));
+}
+// Register complete sources so page and section copies retain their component IDs.
+for(const {key,title} of Object.values(seed.pages)){
+  if(!['donate','founder','transparency'].includes(key))continue;
+  const $=load(sources.get('home'));
+  insertGenericPage($,{heading:title.split(' | ')[0]});
+  $('main').addClass('resource-page').append(load(sources.get(key))('main').html());
+  sources.set(key,$.html());
+}
 export const layoutKeys=new Map(Object.entries(JSON.parse(read('style-aliases.json'))));
 export const assetVersions=new Map();
 for(const key of new Set([...sources.keys()].map(key=>layoutKeys.get(key??'home')??key??'home'))){
@@ -46,11 +57,6 @@ for(const key of new Set([...sources.keys()].map(key=>layoutKeys.get(key??'home'
 }
 for(const name of ['site.css','site.js','blocks.css','blocks.js','analytics.js','footer.css'])assetVersions.set('/'+name,createHash('sha256').update(readFileSync(new URL('../public/'+name,import.meta.url))).digest('hex').slice(0,16));
 const versioned=(path,base='')=>base+path+(!base&&assetVersions.has(path)?'?v='+assetVersions.get(path):'');
-const resourceSections=new Map([
-  ['/donate',read('partials/donate.html')],
-  ['/transparency',read('partials/transparency.html')],
-  ['/our-team/anthony-bongiovanni',read('partials/founder.html')]
-]);
 const recapKey=(title,date)=>title.trim().toLowerCase()+'|'+date.trim();
 const eventKey=event=>recapKey(event.title,pastEventDate(event));
 function archiveKeys($) {
@@ -338,7 +344,7 @@ export function buildPage(page, options = {}) {
     if(album)$('[data-recap-id]').attr('data-album',album);
   }
   if(!page.key)insertGenericPage($,page);
-  if(resourceSections.has(page.id))$('main').addClass('resource-page').append(resourceSections.get(page.id));
+  else $('main [data-page-name]').text(page.heading);
   if(page.key==='blog'&&page.id.startsWith('/blog/category/'))$('.category-header h1').text(page.heading);
   updateArticle($,page);
   $('a[href="/home"]').attr('href', '/');
@@ -382,7 +388,7 @@ export function buildPage(page, options = {}) {
   $('[data-site-slot]').each((_, element) => {
     const node = $(element);
     node.html(renderSlot(node.attr('data-site-slot'), { ...options, cms: seed.cms, variants, donationHref, recapCount, upcoming: options.upcoming ?? [] }));
-    if(node.is('[data-site-slot="next-event"]')&&!options.next)node.closest('.home-event').remove();
+    if(node.is('[data-site-slot="next-event"]')&&!options.next&&(!options.canvas||options.interactive))node.closest('.home-event').remove();
     if(options.siteSettings?.featuredVideos&&node.is('[data-site-slot="promo"],[data-site-slot="videos"]'))node.attr('data-shared-copy','');
     if (node.attr('data-site-slot') === 'contact') node.attr('data-contact', options.mode ?? 'preview');
   });
@@ -463,6 +469,13 @@ export function buildPage(page, options = {}) {
       setAttr:(node,name,value)=>{node.attribs[name]=value;}
     },null,document.canvasCopy))entry.write(document.canvasCopy[entry.key]);
   }
+  // Apply saved canvas text before adding public title links, which change the text node paths.
+  if(!options.canvas||options.interactive)$('main .post-preview').each((_,node)=>{
+    const title=$(node).find('h2').first(),action=$(node).find('a[data-testid="buttonContent"]').first();
+    const href=action.attr('href');
+    if(href&&!title.find('a').length)title.wrapInner($('<a>').attr('href',href));
+    action.attr('aria-label',action.text().trim()+' — '+title.text().trim());
+  });
   const metadata = { ...page.meta };
   if(page.article&&page.managed){
     if(page.article.summary!==page.originalArticle?.summary)
