@@ -2630,3 +2630,11 @@ body :focus-visible {
   object-fit: cover !important;
   object-position: center !important;
 }
+/* The selected navigation item already has a full-width accent bar; remove Wix's second label underline. */
+#main_MF header nav[aria-label="Site"] a[aria-current="page"] .item-label {
+  text-decoration: none !important;
+}
+#main_MF header nav[aria-label="Site"] a[aria-current="page"] .item-label::after {
+  content: none !important;
+  display: none !important;
+}
