@@ -163,11 +163,10 @@ function clickedCopy(event,element=event.target){
   const exact=caret&&copyByNode.get(caret);
   if(exact&&distance(exact)<=4)return {...exact,caretOffset:offset};
   const candidates=copyEntries.filter(entry=>!entry.attribute&&(!component||entry.parent.closest('[data-component]')===component));
-  const direct=candidates.filter(entry=>belongs(entry)&&distance(entry)<=4).sort((a,b)=>distance(a)-distance(b))[0];
-  if(direct)return {...direct,caretOffset:caret===direct.node?offset:null};
-  const nearest=candidates.map(entry=>({entry,distance:distance(entry)})).filter(item=>Number.isFinite(item.distance))
-    .sort((a,b)=>a.distance-b.distance)[0];
-  if(nearest&&nearest.distance<=144)return {...nearest.entry,caretOffset:caret===nearest.entry.node?offset:null};
+  const measured=candidates.map(entry=>({entry,distance:distance(entry)})).filter(item=>Number.isFinite(item.distance));
+  const direct=measured.filter(item=>belongs(item.entry)&&item.distance<=4).sort((a,b)=>a.distance-b.distance)[0];
+  const nearest=direct??measured.sort((a,b)=>a.distance-b.distance)[0];
+  if(nearest&&nearest.distance<=(direct?4:144))return {...nearest.entry,caretOffset:caret===nearest.entry.node?offset:null};
   return null;
 }
 function closeCopyOptions(){
@@ -1952,11 +1951,6 @@ function bindCanvas() {
     if(summary&&!copy){summary.parentElement.open=!summary.parentElement.open;return;}
     const galleryStep=element.closest('[data-gallery] [data-step],[data-gallery] [data-slide-by]');
     if(galleryStep&&!galleryStep.closest('.team-carousel')){stepCanvasGallery(galleryStep);return;}
-    if(copy&&!element.closest('[data-step],[data-slide-by]')&&!isLocked(copy.parent.closest('[data-component]'))){
-      startCopyEdit(copy,copy.caretOffset);
-      tools.link(element);
-      return;
-    }
     const popup=element.closest('[data-popup-open]');
     if(popup){popup.closest('[data-popup-block]')?.querySelector('dialog')?.showModal();return;}
     const eventLink=element.closest('a[href^="#"]');
