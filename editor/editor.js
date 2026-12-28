@@ -1600,14 +1600,26 @@ $('alignment').addEventListener('click',event=>{
   });
 });
 function resizeParent(node){
-  const parent=node.parentElement;
-  return parent.matches(textWidthWrapper)&&parent.children.length===1||parent.matches('.category-header-content')?parent:node;
+  const parent=node?.parentElement;
+  return parent&&(parent.matches(textWidthWrapper)&&parent.children.length===1||parent.matches('.category-header-content'))?parent:node;
 }
 function resizeWidth(node,width){
-  let container=resizeParent(node).parentElement;
+  const target=resizeParent(node);
+  let container=target.parentElement;
   const win=node.ownerDocument.defaultView;
   while(container&&win.getComputedStyle(container).display==='contents')container=container.parentElement;
-  const available=Math.min(9999,container?.clientWidth||win.innerWidth);
+  let available=win.innerWidth;
+  if(container){
+    const style=win.getComputedStyle(container);
+    const pad=(parseFloat(style.paddingLeft)||0)+(parseFloat(style.paddingRight)||0);
+    const targetStyle=win.getComputedStyle(target);
+    const marginLeft=Math.max(0,parseFloat(targetStyle.marginLeft)||0);
+    const marginRight=Math.max(0,parseFloat(targetStyle.marginRight)||0);
+    const offset=Math.abs(marginLeft-marginRight)<=2?0:marginLeft;
+    const contentWidth=container.clientWidth-pad;
+    available=Math.max(24,contentWidth>0?contentWidth-offset:container.clientWidth||win.innerWidth);
+  }
+  available=Math.min(9999,Math.floor(available));
   return Math.max(24,Math.min(available,Math.round(width/8)*8))+'px';
 }
 function resize(node,width,height){
@@ -1781,7 +1793,7 @@ function bindCanvas() {
         const size=resizeWidth(node,width);
         shownW=parseInt(size,10);
         if(parent!==node){parent.style.setProperty('width',parent.matches('.category-header-content')?'100%':size,'important');parent.style.setProperty('max-width','100%','important');}
-        node.style.setProperty('width',size,'important');node.style.setProperty('max-width','100%','important');
+        node.style.setProperty('width',parent!==node&&parent.matches(textWidthWrapper)?'100%':size,'important');node.style.setProperty('max-width','100%','important');
       }
       if(!widthOnly&&e.clientY!==start[1]&&doc.defaultView.getComputedStyle(node).aspectRatio==='auto'){
         const nextH=Math.max(24,height);

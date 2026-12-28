@@ -289,10 +289,13 @@ export function expandedTextAt(styles,view){
 }
 export function textWidthRules(selector,value){
   if(typeof value!=='string'||!/^(?:auto|0|(?:[0-9]|[1-9][0-9]{1,3})(?:px|%))$/.test(value))return '';
-  const parent=textWidthWrapper+':has(>'+selector+':only-child)';
-  return parent+'{width:'+value+'!important;max-width:100%!important}'+parent+'>'+selector+
+  const scoped=selector.match(/^(#main_MF\s+)(.+)$/);
+  const scope=scoped?scoped[1]:'';
+  const child=scoped?scoped[2]:selector;
+  const parent=scope+textWidthWrapper+':has(>'+child+':only-child)';
+  return parent+'{width:'+value+'!important;max-width:100%!important}'+parent+'>'+child+
     '{width:100%!important;max-width:100%}'+
-    '.category-header-content:has(>'+selector+'){width:100%!important}';
+    scope+'.category-header-content:has(>'+child+'){width:100%!important}';
 }
 // Shared text addresses use the original wording so a changed widget never receives an unrelated edit.
 export function canvasCopyKey(path,source){
