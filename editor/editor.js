@@ -151,8 +151,7 @@ function clickedCopy(event,element=event.target){
   const exact=caret&&copyByNode.get(caret);
   if(exact&&inside(exact))return {...exact,caretOffset:caret.startOffset};
   const match=copyEntries.find(entry=>(belongs(entry)||entry.parent.contains(element))&&inside(entry))??
-    copyEntries.find(entry=>!entry.attribute&&entry.parent.closest('[data-component]')===element.closest('[data-component]')&&
-      (entry.parent===element||entry.parent.contains(element)||element.contains(entry.parent)));
+    copyEntries.find(entry=>!entry.attribute&&(entry.parent===element||entry.parent.contains(element)||element.contains(entry.parent)));
   return match?{...match,caretOffset:caret?.startContainer===match.node?caret.startOffset:null}:null;
 }
 function closeCopyOptions(){
