@@ -18,7 +18,7 @@ import { siteSettingsId } from './src/site-settings.mjs';
 import {teamPageId} from './editor/components.js';
 import { livePage, pageCatalogue, redirectLocation } from './src/pages.mjs';
 import { digest, indexNowWorker } from './src/indexnow.mjs';
-import { publicEvents, pageEvents,eventPhoto,eventDependency,eventsForPage } from './src/events.mjs';
+import { publicEvents, pageEvents,eventPhoto,feedDependencies,eventsForPage,waitForPreview } from './src/events.mjs';
 import { commitScheduledArticle, registerEditor } from './src/editor-routes.mjs';
 import { escape,siteIcon } from './src/html.mjs';
 import { registerPublicDiscovery, eventDetail, publicMetadata, discoveryText, faqText } from './src/public-discovery.mjs';
@@ -61,17 +61,13 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
       }catch{/* Retain a recent milestone during short outages. */}
       finally{retryAt=Date.now()+60_000;}
     })().finally(()=>{pendingRaised=undefined;});
-    let timer;
-    try{await Promise.race([pendingRaised,new Promise(resolve=>{timer=setTimeout(resolve,150);})]);}
-    finally{clearTimeout(timer);}
+    await waitForPreview(pendingRaised);
     return lastKnown();
   }
   async function pageFeeds(page,document){
-    const dependency=eventDependency(page,document);
+    const dependency=feedDependencies(page,document);
     if(!dependency)return;
-    const impact=page.key==='home'||document?.sections?.some(({imported})=>
-      imported?.source==='home'&&imported.component==='p-our-impact-section-1');
-    const [events,raised]=await Promise.all([eventsForPage(getEvents,dependency),impact?fundraising():undefined]);
+    const [events,raised]=await Promise.all([eventsForPage(getEvents,dependency),dependency.impact?fundraising():undefined]);
     return {...events,raised};
   }
   const publicPages=new Map();
@@ -145,7 +141,7 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
       (/^\/(?:media|posters|crops|apply)\/[a-zA-Z0-9_.~-]+$/.test(path)&&existsSync(localPath('public'+path)))||
       (/^\/uploads\/[a-zA-Z0-9_.~-]+$/.test(path)&&Boolean(library.record(path.slice(9)))),
     render:(page,documents,events,catalogue)=>buildPage(page,{document:documents[page.id],siteSettings:documents[siteSettingsId],
-      teamMembers:documents[teamPageId]?.teamMembers,teamLabels:documents[teamPageId]?.teamLabels,catalogue,library,mode,portal,contactKey:delivery?.siteKey,...(eventDependency(page,documents[page.id])?events:{})})
+      teamMembers:documents[teamPageId]?.teamMembers,teamLabels:documents[teamPageId]?.teamLabels,catalogue,library,mode,portal,contactKey:delivery?.siteKey,...(feedDependencies(page,documents[page.id])?events:{})})
   });
   const newsletterSignup=mode==='production'?async email=>{
     const response=await fetcher('http://127.0.0.1:3000/api/newsletter/website-signup',{
@@ -294,7 +290,7 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     const entries=[];
     for(const page of catalogue.paths.values()){
       if(!publicMetadata(page,documents[page.id]).indexable)continue;
-      const eventsPage=eventDependency(page,documents[page.id]);
+      const eventsPage=feedDependencies(page,documents[page.id]);
       const stable=stableSitemapEntries.get(page.id);
       if(!eventsPage&&stable){entries.push(stable);continue;}
       const html=buildPage({...page,lastmod:''},{document:documents[page.id],siteSettings:documents[siteSettingsId],teamMembers:documents[teamPageId]?.teamMembers,teamLabels:documents[teamPageId]?.teamLabels,catalogue,library,mode,portal,analytics:false,contactKey:delivery?.siteKey,...(eventsPage?sitemapEvents:{})});

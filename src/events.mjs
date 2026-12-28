@@ -18,25 +18,27 @@ export function pageEvents(rows, now = Date.now()) {
   return { upcoming, past, next:upcoming.find(event=>Date.parse(event.start)>now && event.title.trim()) };
 }
 
-export function eventDependency(page,document) {
+export function feedDependencies(page,document) {
   const sections=document?.sections??[];
-  if(page.key==='events'||sections.some(({imported})=>imported?.source==='events'&&imported.component==='p-comp-mukkyv65-section-1'))return 'full';
-  if(page.key==='home'||sections.some(({imported})=>imported?.source==='home'&&
-    ['p-next-event-section-1','p-our-impact-section-1'].includes(imported.component)))return 'preview';
+  const uses=(source,component)=>page.key===source||
+    sections.some(({imported})=>imported?.source===source&&imported.component===component);
+  const impact=uses('home','p-our-impact-section-1');
+  if(uses('events','p-comp-mukkyv65-section-1'))return {events:'full',impact};
+  if(impact||uses('home','p-next-event-section-1'))return {events:'preview',impact};
 }
 
-// A slow feed must not hold up the homepage. Leave the shared refresh running
-// for Events and subsequent visitors, without serving stale registration links.
-export async function eventsForPage(getEvents,dependency) {
-  if(!dependency)return {};
+// Give both homepage feeds the same time budget. The refresh continues for later requests.
+export async function waitForPreview(refresh) {
   let timer;
   try{
-    const refresh=getEvents();
-    const rows=dependency==='full'?await refresh:await Promise.race([
-      refresh,new Promise(resolve=>{timer=setTimeout(()=>resolve(null),150);})
-    ]);
-    return {...pageEvents(rows??[]),eventsUnavailable:!rows||!getEvents.ready};
+    return await Promise.race([refresh,new Promise(resolve=>{timer=setTimeout(()=>resolve(null),150);})]);
   }finally{clearTimeout(timer);}
+}
+
+export async function eventsForPage(getEvents,feeds) {
+  if(!feeds)return {};
+  const rows=feeds.events==='full'?await getEvents():await waitForPreview(getEvents());
+  return {...pageEvents(rows??[]),eventsUnavailable:!rows||!getEvents.ready};
 }
 
 function ordinalDay(day) {
