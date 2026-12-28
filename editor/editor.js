@@ -3499,6 +3499,11 @@ function componentMenu(x,y){
     item.textContent=control.textContent;
     item.disabled=selection.size!==1||control.disabled;
   }
+  const canAlign=selection.size>=2&&selectionNodes().length===selection.size;
+  for(const item of menu.querySelectorAll('[data-align-action]')){
+    item.disabled=!canAlign;
+    item.title=canAlign?'':'Select 2 or more elements to align or distribute';
+  }
   menu.showPopover();
   menu.style.left=Math.max(4,Math.min(x,innerWidth-menu.offsetWidth-4))+'px';
   menu.style.top=Math.max(4,Math.min(y,innerHeight-menu.offsetHeight-4))+'px';
@@ -3516,6 +3521,7 @@ $('component-menu').addEventListener('click',event=>{
   if(!button||button.disabled)return;
   $('component-menu').hidePopover();
   if(button.dataset.layerAction)$(button.dataset.layerAction).click();
+  else if(button.dataset.alignAction)document.querySelector('#alignment [data-align="'+button.dataset.alignAction+'"]')?.click();
   if(state.selected)$('layer-menu').focus({preventScroll:true});
 });
 $('component-menu').addEventListener('keydown',event=>{
