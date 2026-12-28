@@ -238,7 +238,6 @@ function stepCanvasGallery(button){
     if(counter)counter.textContent=(next+1)+' / '+slides.length;
   }
 }
-// Keep structured blocks and their existing settings in sync with direct editing.
 function structuredCopyTarget(entry,block){
   const parent=entry.parent;
   const property=(object,key,limit,required=false,trim=false)=>({limit,required,trim,set:value=>{object[key]=value;}});
@@ -298,7 +297,6 @@ function structuredCopyTarget(entry,block){
   }
   return null;
 }
-// Inline editing for standalone text blocks on ordinary pages.
 function startParagraphEdit(node,event){
   const id=node.dataset.component;
   if(!node.children.length){
