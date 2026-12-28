@@ -3,7 +3,7 @@ import {escape as e,siteIcon} from './html.mjs';
 import {socialHost,socialLinks} from './socials.mjs';
 import {livePage,redirectLocation} from './pages.mjs';
 import {pageEvents,eventActions,eventCalendar,eventDateRange,eventHasPublicPage,eventLocationLabel,eventPresentation} from './events.mjs';
-import {eventStructuredData} from './seo.mjs';
+import {eventStructuredData,excerpt} from './seo.mjs';
 
 const origin='https://www.themoralcoalition.org';
 const portal='https://portal.themoralcoalition.org';
@@ -70,7 +70,7 @@ export function discoveryText(pages,events){
     if(heading==='Public pages'&&main)rows.unshift(main);
     if(rows.length)lines.push('## '+heading,'',...rows.map(page=>link(page.title,page.canonical,page.description)),'');
   }
-  if(events.length)lines.push('## Public event pages','',...events.map(event=>{const {canonical,description}=eventDiscovery(event);return link(event.title,canonical,description.replace(/\s+/g,' ').slice(0,250));}),'');
+  if(events.length)lines.push('## Public event pages','',...events.map(event=>{const {canonical,description}=eventDiscovery(event);return link(event.title,canonical,excerpt(description,250));}),'');
   lines.push('## Discovery feeds','');
   if(pages.some(page=>page.id==='/faq'))lines.push(link('Frequently asked questions (plain text)',origin+'/faq.txt','Full published questions and answers'));
   lines.push(link('Sitemap',origin+'/sitemap.xml',''),link('RSS feed',origin+'/rss.xml',''),'');
@@ -103,7 +103,7 @@ export function eventDetail(event,settings){
     (hasPhoto?'<div class="event-page-media"><img class="discovery-event-image" src="'+e(image)+'" alt="'+e(title)+'"></div>':'')+
     '<h2>'+(hasRecap?e(copy.recap):e(copy.details))+'</h2><p class="event-page-description">'+e(description)+'</p>'+
     '</div></div><div class="event-page-share"><h2>'+e(copy.share)+'</h2>'+sharing(canonical,title,settings)+'</div></div></section>';
-  return {id:event.id,title,canonical,image,description:description.replace(/\s+/g,' ').slice(0,250),schema,content};
+  return {id:event.id,title,canonical,image,description:excerpt(description,250),schema,content};
 }
 
 export function registerPublicDiscovery(app,{published,getEvents,renderEvent,campaigns=[]}){

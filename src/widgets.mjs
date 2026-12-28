@@ -55,6 +55,7 @@ function faqAnswerRenderer(settings, portal, catalogue, donations) {
     'events page': events,
     'general contact form': events && events + '#contact',
     'donate online': pagePath('/donate'),
+    'irs recognition': pagePath('/transparency'),
     'gofundme page': donations?.gofundme,
     '$themoralcoalition': donations?.cashapp,
     '@moralcoalition': 'https://x.com/MoralCoalition',
@@ -63,7 +64,7 @@ function faqAnswerRenderer(settings, portal, catalogue, donations) {
     'join the coalition': settings?.join?.href || pagePath('/apply')
   };
   // Only known destinations and plain email addresses become links; escape all authored text.
-  const pattern = /\b(?:Privacy Policy|Terms & Conditions|TMC Portal|10 Moral Points|Events page|General Contact form|donate online|GoFundMe page|newsletter|Join us|Join the Coalition)\b|\$TheMoralCoalition\b|@MoralCoalition\b|[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
+  const pattern = /\b(?:Privacy Policy|Terms & Conditions|TMC Portal|10 Moral Points|Events page|General Contact form|donate online|IRS recognition|GoFundMe page|newsletter|Join us|Join the Coalition)\b|\$TheMoralCoalition\b|@MoralCoalition\b|[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
   return text => {
     let html = '', offset = 0;
     for (const match of text.matchAll(pattern)) {

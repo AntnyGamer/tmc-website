@@ -81,7 +81,7 @@ export function pageRecord(seed,id,document) {
   const article=page?.article??(originalArticle&&{
     ...originalArticle,categories:[...originalArticle.categories],tags:[...originalArticle.tags]
   });
-  const original=base?.title.split(' | The Moral Coalition')[0];
+  const original=base?.heading??base?.title.split(' | The Moral Coalition')[0];
   const title=page?.title??original;
   const slug=page?.slug??base.path;
   const category=id.startsWith('/blog/category/')&&seed.categories.find(item=>id==='/blog/category/'+item.slug);

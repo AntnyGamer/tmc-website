@@ -164,8 +164,8 @@ export function contentStore(file) {
         const dates=new Map();
         for(const {url,digest,lastmod} of entries){
           const old=previous.get(url);
-          const modified=old?.digest===digest?old.modified:old?iso():(lastmod||'');
-          if(old?.digest!==digest)upsert.run(url,digest,modified);
+          const modified=old?.digest===digest?(old.modified||lastmod||''):old?iso():(lastmod||'');
+          if(old?.digest!==digest||old?.modified!==modified)upsert.run(url,digest,modified);
           dates.set(url,modified);previous.delete(url);
         }
         if(previous.size){
