@@ -1585,7 +1585,24 @@ $('alignment').addEventListener('click',event=>{
   const [start,end,dimension]=horizontal?['left','right','width']:['top','bottom','height'];
   const items=selectionNodes().map(node=>({node,box:node.getBoundingClientRect(),offset:offset(node)}))
     .sort((a,b)=>a.box[start]-b.box[start]);
-  if(items.length<2||items.length!==selection.size)return;
+  if(!items.length||items.length!==selection.size)return;
+  if(items.length===1){
+    if(command.startsWith('gap'))return;
+    const {node,box,offset:[x,y]}=items[0];
+    if(node.matches('main > section[data-page-section]'))return;
+    const target=resizeParent(node);
+    let container=target.parentElement;
+    const win=node.ownerDocument.defaultView;
+    while(container&&win.getComputedStyle(container).display==='contents')container=container.parentElement;
+    if(!container)return;
+    const cs=win.getComputedStyle(container),rect=container.getBoundingClientRect();
+    const first=horizontal?rect.left+(parseFloat(cs.borderLeftWidth)||0)+(parseFloat(cs.paddingLeft)||0):rect.top+(parseFloat(cs.borderTopWidth)||0)+(parseFloat(cs.paddingTop)||0);
+    const last=horizontal?rect.right-(parseFloat(cs.borderRightWidth)||0)-(parseFloat(cs.paddingRight)||0):rect.bottom-(parseFloat(cs.borderBottomWidth)||0)-(parseFloat(cs.paddingBottom)||0);
+    const goal=command.startsWith('center')?(first+last-box[dimension])/2:command===start?first:last-box[dimension];
+    const delta=goal-box[start];
+    edit(()=>setOffset(node,horizontal?x+delta:x,horizontal?y:y+delta));
+    return;
+  }
   const first=items[0].box[start], last=Math.max(...items.map(item=>item.box[end]));
   let position=first;
   const gap=(last-first-items.reduce((total,{box})=>total+box[dimension],0))/(items.length-1);
@@ -3499,10 +3516,14 @@ function componentMenu(x,y){
     item.textContent=control.textContent;
     item.disabled=selection.size!==1||control.disabled;
   }
-  const canAlign=selection.size>=2&&selectionNodes().length===selection.size;
+  const nodes=selectionNodes();
+  const canMultiAlign=nodes.length>=2&&nodes.length===selection.size;
+  const canSingleAlign=nodes.length===1&&selection.size===1&&!nodes[0].matches('main > section[data-page-section]');
   for(const item of menu.querySelectorAll('[data-align-action]')){
-    item.disabled=!canAlign;
-    item.title=canAlign?'':'Select 2 or more elements to align or distribute';
+    const isGap=item.dataset.alignAction.startsWith('gap');
+    const enabled=isGap?canMultiAlign:(canMultiAlign||canSingleAlign);
+    item.disabled=!enabled;
+    item.title=enabled?'':(isGap?'Select 2 or more elements to distribute':'Select an unlocked element to align');
   }
   menu.showPopover();
   menu.style.left=Math.max(4,Math.min(x,innerWidth-menu.offsetWidth-4))+'px';
