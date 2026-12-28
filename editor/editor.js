@@ -1324,14 +1324,18 @@ function showProperties() {
   $('selection-details').hidden=!node;
   const arranged=selectionNodes();
   const group=groupRecord(state.selected);
-  $('arrange-selection').hidden=state.preview||(!multi&&!group);
+  const canSingleAlign=arranged.length===1&&selection.size===1&&!arranged[0].matches('main > section[data-page-section]');
+  const canMultiAlign=multi&&arranged.length===selection.size;
+  $('arrange-selection').hidden=state.preview||(!multi&&!group&&!canSingleAlign);
   $('group-selection').hidden=!multi;
   $('group-selection').disabled=!canGroup(arranged);
   $('ungroup-selection').hidden=multi||!group;
   $('ungroup-selection').disabled=inspectionOnly;
-  $('alignment').hidden=!multi;
-  for(const control of $('alignment').children)control.disabled=arranged.length!==(selection.size)||
-    arranged.length<(control.dataset.align.startsWith('gap')?3:2);
+  $('alignment').hidden=!multi&&!canSingleAlign;
+  for(const control of $('alignment').children){
+    const isGap=control.dataset.align.startsWith('gap');
+    control.disabled=isGap?(!canMultiAlign||arranged.length<3):(!canMultiAlign&&!canSingleAlign);
+  }
   $('snap-field').hidden=!node||state.preview;
   $('extra-element-tools').hidden=inspectionOnly||multi;
   $('layer-actions').hidden=$('layer-name-field').hidden=!node||state.preview;
@@ -1578,8 +1582,7 @@ function setOffset(node,x,y) {
     style.translate=translation(x,0);
   }else style.translate=translation(x,y);
 }
-$('alignment').addEventListener('click',event=>{
-  const command=event.target.closest('button')?.dataset.align;
+function alignSelection(command){
   if(!command)return;
   const horizontal=['left','right','centerX','gapX'].includes(command);
   const [start,end,dimension]=horizontal?['left','right','width']:['top','bottom','height'];
@@ -1615,7 +1618,8 @@ $('alignment').addEventListener('click',event=>{
       position+=box[dimension]+gap;
     }
   });
-});
+}
+$('alignment').addEventListener('click',event=>alignSelection(event.target.closest('button')?.dataset.align));
 function resizeParent(node){
   const parent=node?.parentElement;
   return parent&&(parent.matches(textWidthWrapper)&&parent.children.length===1||parent.matches('.category-header-content'))?parent:node;
@@ -3518,12 +3522,13 @@ function componentMenu(x,y){
   }
   const nodes=selectionNodes();
   const canMultiAlign=nodes.length>=2&&nodes.length===selection.size;
+  const canGapAlign=nodes.length>=3&&nodes.length===selection.size;
   const canSingleAlign=nodes.length===1&&selection.size===1&&!nodes[0].matches('main > section[data-page-section]');
   for(const item of menu.querySelectorAll('[data-align-action]')){
     const isGap=item.dataset.alignAction.startsWith('gap');
-    const enabled=isGap?canMultiAlign:(canMultiAlign||canSingleAlign);
+    const enabled=isGap?canGapAlign:(canMultiAlign||canSingleAlign);
     item.disabled=!enabled;
-    item.title=enabled?'':(isGap?'Select 2 or more elements to distribute':'Select an unlocked element to align');
+    item.title=enabled?'':(isGap?'Select 3 or more elements to distribute':'Select an unlocked element to align');
   }
   menu.showPopover();
   menu.style.left=Math.max(4,Math.min(x,innerWidth-menu.offsetWidth-4))+'px';
@@ -3542,7 +3547,7 @@ $('component-menu').addEventListener('click',event=>{
   if(!button||button.disabled)return;
   $('component-menu').hidePopover();
   if(button.dataset.layerAction)$(button.dataset.layerAction).click();
-  else if(button.dataset.alignAction)document.querySelector('#alignment [data-align="'+button.dataset.alignAction+'"]')?.click();
+  else if(button.dataset.alignAction)alignSelection(button.dataset.alignAction);
   if(state.selected)$('layer-menu').focus({preventScroll:true});
 });
 $('component-menu').addEventListener('keydown',event=>{
