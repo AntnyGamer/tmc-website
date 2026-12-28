@@ -47,7 +47,8 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
   const library=mediaLibrary(uploadDirectory,store,media,variantsAtStart);
   const getEvents = publicEvents(fetcher);
   // Only the rounded public milestone is cached. Never block the homepage on a slow portal.
-  let raised, refreshedAt=0, retryAt=0, pendingRaised;
+  const savedRaised=store.fundraisingCache();
+  let raised=savedRaised?.amount, refreshedAt=savedRaised?.refreshed??0, retryAt=0, pendingRaised;
   async function fundraising(){
     const lastKnown=()=>Date.now()-refreshedAt<24*60*60_000?raised:undefined;
     if(Date.now()<retryAt)return lastKnown();
@@ -59,6 +60,7 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
         if(!Number.isSafeInteger(total_raised)||total_raised<0||total_raised%50)return;
         raised=total_raised;
         refreshedAt=Date.now();
+        store.saveFundraisingCache(raised,refreshedAt);
       }catch{/* Retain a recent milestone during short outages. */}
       finally{retryAt=Date.now()+60_000;}
     })().finally(()=>{pendingRaised=undefined;});

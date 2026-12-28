@@ -9,7 +9,7 @@ const founderId=origin+founderPath+'#person';
 // The portal publishes a single location string. Only split known US address formats.
 function eventPlace(value){
   const match=/^(?:(?<name>[^,]+),\s*)?(?<street>\d[^,]*),\s*(?<city>[^,]+),\s*(?<state>[A-Z]{2})\s+(?<zip>\d{5}(?:-\d{4})?)(?:,\s*(?:US|USA|United States))?$/i.exec(value);
-  if(!match)return null;
+  if(!match)return value&&!/^(?:TBD|TBA|to be (?:determined|announced)|unknown|pending)$/i.test(value)?{'@type':'Place',name:value}:null;
   const {name,street,city,state,zip}=match.groups;
   return {'@type':'Place',...(name?{name:name.trim()}:{}),address:{
     '@type':'PostalAddress',streetAddress:street.trim(),addressLocality:city.trim(),
