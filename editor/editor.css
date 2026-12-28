@@ -107,6 +107,7 @@ aside summary{padding:9px 12px;font-weight:650;cursor:pointer}
 iframe{display:block;border:0;width:100%;height:calc(100vh - 96px);background:white}
 #component-menu{margin:0;position:fixed;max-height:calc(100dvh - 8px);overflow:auto;padding:4px;border:1px solid var(--line);border-radius:6px;color:var(--ink);background:var(--paper);box-shadow:var(--shadow);width:205px}
 #component-menu button{display:flex;justify-content:space-between;align-items:center;text-align:start;width:100%;border:0;min-height:34px}
+#component-menu hr{margin:4px 0;border:0;border-top:1px solid var(--line)}
 kbd{font:inherit;font-size:.72rem;color:var(--muted);margin-inline-start:6px}
 dialog{border:1px solid var(--line);border-radius:9px;padding:0;max-width:94vw;color:var(--ink);background:var(--paper);box-shadow:var(--shadow)}
 dialog::backdrop{background:#151c34a5}
