@@ -160,13 +160,27 @@ function clickedCopy(event,element=event.target){
       return dx*dx+dy*dy;
     }));
   };
+  const offsetAt=entry=>{
+    if(entry.node!==caret&&entry.node.nodeType!==3)return 0;
+    const node=entry.node;
+    let nearest={offset:0,distance:Infinity};
+    for(let i=0;i<node.length;i++){
+      const charRange=canvasDoc.createRange();charRange.setStart(node,i);charRange.setEnd(node,i+1);
+      const box=charRange.getBoundingClientRect();
+      const dx=event.clientX<box.left?box.left-event.clientX:event.clientX>box.right?event.clientX-box.right:0;
+      const dy=Math.max(box.top-event.clientY,0,event.clientY-box.bottom);
+      const d=dx*dx+dy*dy;
+      if(d<nearest.distance)nearest={offset:event.clientX>(box.left+box.right)/2?i+1:i,distance:d};
+    }
+    return nearest.offset;
+  };
   const exact=caret&&copyByNode.get(caret);
-  if(exact&&distance(exact)<=4)return {...exact,caretOffset:offset};
+  if(exact&&distance(exact)<=4)return {...exact,caretOffset:offset??offsetAt(exact)};
   const candidates=copyEntries.filter(entry=>!entry.attribute&&(!component||entry.parent.closest('[data-component]')===component));
   const measured=candidates.map(entry=>({entry,distance:distance(entry)})).filter(item=>Number.isFinite(item.distance));
   const direct=measured.filter(item=>belongs(item.entry)&&item.distance<=4).sort((a,b)=>a.distance-b.distance)[0];
   const nearest=direct??measured.sort((a,b)=>a.distance-b.distance)[0];
-  if(nearest&&nearest.distance<=(direct?4:144))return {...nearest.entry,caretOffset:caret===nearest.entry.node?offset:null};
+  if(nearest&&nearest.distance<=(direct?4:144))return {...nearest.entry,caretOffset:caret===nearest.entry.node&&offset!==null?offset:offsetAt(nearest.entry)};
   return null;
 }
 function closeCopyOptions(){
@@ -443,8 +457,9 @@ function startCopyEdit(entry,caretOffset=null){
   }
   else{
     const range=canvasDoc.createRange();
-    if(caretOffset!==null&&control.firstChild?.nodeType===3){
-      range.setStart(control.firstChild,Math.min(caretOffset,control.firstChild.length));range.collapse(true);
+    const textNode=control.firstChild;
+    if(textNode?.nodeType===3){
+      range.setStart(textNode,Math.min(caretOffset??0,textNode.length));range.collapse(true);
     }else range.selectNodeContents(control);
     const selected=canvasDoc.getSelection();selected.removeAllRanges();selected.addRange(range);
   }
