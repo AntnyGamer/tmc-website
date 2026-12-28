@@ -854,13 +854,13 @@ function appearanceRules() {
     return condition ? '@media ' + condition + '{' + rules + '}' : rules;
   }).join('\n');
 }
+const importKey=({source,component,count})=>source+'|'+component+'|'+count;
 function importNode(section){
-  const {source,component}=section.imported;
-  const key=source+'|'+component;
+  const key=importKey(section.imported);
   const fragment=importSources.get(key);
   if(!fragment){
     importSources.set(key,{pending:true});
-    request('section-source?'+new URLSearchParams({source,component})).then(result=>{
+    request('section-source?'+new URLSearchParams(section.imported)).then(result=>{
       importSources.set(key,result);
       updateCanvas();
     }).catch(error=>{
@@ -907,7 +907,7 @@ function newElements(main,share) {
     const prior=existing.get(section.id);
     existing.delete(section.id);
     const signature=sectionSignature(section);
-    const source=section.imported?importSources.get(section.imported.source+'|'+section.imported.component):null;
+    const source=section.imported?importSources.get(importKey(section.imported)):null;
     const cached=prior&&renderedSections.get(prior);
     if(cached?.signature===signature&&cached.source===source){
       panels.push(prior);retained.add(prior);if(cached.css)imports.push(cached.css);continue;

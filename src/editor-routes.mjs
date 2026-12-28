@@ -4,7 +4,6 @@ import { isDeepStrictEqual } from 'node:util';
 import { Router,json,raw,static as serveStatic } from 'express';
 import { z } from 'zod';
 import { cropRequest, documentSchema, emptyDocument, templateSchema } from './document.mjs';
-import { eventDependency, eventsForPage } from './events.mjs';
 import { commitPage,descriptor,livePage,newPageId,pageCatalogue,pageRecord,pageSettingsSchema,reservePage } from './pages.mjs';
 import {socialLinks} from './socials.mjs';
 import { siteSettingsId,siteSettingsSchema,validateSiteAssets } from './site-settings.mjs';
@@ -51,7 +50,7 @@ export function commitScheduledArticle(path,draft,documents){
 }
 
 
-export function registerEditor(app, { store, key, allowLocal, getEvents, library, links, invalidatePages }) {
+export function registerEditor(app, { store, key, allowLocal, pageFeeds, library, links, invalidatePages }) {
   const router = Router();
   let receivingUpload=false;
   app.use('/_manage', router);
@@ -385,7 +384,8 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
   });
   router.get('/export', (_req, res) => res.attachment('tmc-website-content.json').json(store.export()));
   router.get('/section-source', async (req,res)=>{
-    const {source,component}=parse(z.strictObject({source:z.string(),component:z.string()}),req.query);
+    const {source,component,count}=parse(z.strictObject({source:z.string(),component:z.string(),
+      count:z.coerce.number().int().min(1).max(900).optional()}),req.query);
     const page=findPage('/');
     try{
       const teamDocument=store.draft(teamPageId).document;
@@ -393,13 +393,13 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
       res.json(importPreview(page,source,component,{library,siteSettings,teamMembers:teamDocument?.teamMembers,
         teamLabels:teamDocument?.teamLabels,canvasBase:req.portal?'/api/website/assets':'',mode:'preview',
         catalogue:pageCatalogue(seed,store.published().documents),
-        ...await eventsForPage(getEvents,eventDependency({},{sections:[{imported:{source,component}}]}))}));
+        ...await pageFeeds({},{sections:[{imported:{source,component,count}}]})},count));
     }catch(error){throw bad(error.message);}
   });
   router.get('/canvas', async (req, res) => {
     const page = findPage(req.query.path);
     const document=req.query.base==='true'?null:store.draft(page.id).document;
-    const events=await eventsForPage(getEvents,eventDependency(page,document));
+    const feeds=await pageFeeds(page,document);
     res.set('Content-Security-Policy', "default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'self'; form-action 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://portal.themoralcoalition.org; media-src 'self'; frame-src https://www.youtube-nocookie.com");
     const teamDocument=page.id===teamPageId?document:store.draft(teamPageId).document;
     const published=store.published().documents;
@@ -408,7 +408,7 @@ export function registerEditor(app, { store, key, allowLocal, getEvents, library
       designVersion:design.version,
       document, canvas: true, interactive: req.query.interactive === 'true',
       teamMembers:teamDocument?.teamMembers,teamLabels:teamDocument?.teamLabels,
-      catalogue:pageCatalogue(seed,published),siteSettings:sharedSettings(design.document,published['/']),library,canvasBase: req.portal ? '/api/website/assets' : '', noindex: true, mode: 'preview', ...events
+      catalogue:pageCatalogue(seed,published),siteSettings:sharedSettings(design.document,published['/']),library,canvasBase: req.portal ? '/api/website/assets' : '', noindex: true, mode: 'preview', ...feeds
     }));
   });
   router.use((_req, res) => res.sendStatus(404));

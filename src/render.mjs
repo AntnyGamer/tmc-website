@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { load } from 'cheerio';
 import { address, escape as e, homeHero, json, picture, pictureAttributes, siteIcon } from './html.mjs';
 import { correctCashAppTag, defaultFaq, eventAlbums, eventCards, galleryPath, linkRecaps, renderSlot, widgetCopyDefaults } from './widgets.mjs';
-import { structuredData } from './seo.mjs';
+import { founderPath,structuredData } from './seo.mjs';
 import { eventLocalDay } from './events.mjs';
 import { applySiteSettings } from './site-settings.mjs';
 import { analyticsPath } from './analytics.mjs';
@@ -43,10 +43,10 @@ for(const {key} of Object.values(seed.pages)){
   if(key&&!sources.has(key))sources.set(key,read('pages/'+key+'.html'));
 }
 // Register complete sources so page and section copies retain their component IDs.
-for(const {key,title} of Object.values(seed.pages)){
+for(const {key,title,heading} of Object.values(seed.pages)){
   if(!['donate','founder','transparency'].includes(key))continue;
   const $=load(sources.get('home'));
-  insertGenericPage($,{heading:title.split(' | ')[0]});
+  insertGenericPage($,{heading:heading??title.split(' | ')[0]});
   $('main').addClass('resource-page').append(load(sources.get(key))('main').html());
   sources.set(key,$.html());
 }
@@ -201,7 +201,7 @@ function insertSections($, registry, document, variants,options,page) {
   for (const section of document.sections) {
     if(section.imported){
       const {source,component}=section.imported;
-      const original=sourceSection(source,component);
+      const original=sourceSection(source,component,section.imported.count);
       const result=cloneImported({$,source,component,...original,registry,section,mount:main});
       css.push(result.css);
       fragment=result;
@@ -374,9 +374,14 @@ function applyChanges($,doc,registry,{strict,library,variants,canvas,canvasBase,
   return {css:[...fonts].map(path=>fontFace(path,base)).join('')+rules.join('\n'),enhanced};
 }
 
-function sourceSection(source, component) {
+const originalImpact=read('partials/impact-legacy.html');
+function sourceSection(source, component, savedCount) {
   if(!sources.has(source))throw Error('Imported section source was not found.');
   const $=load(sources.get(source));
+  // Saved imports address components by position. Keep edits on their original
+  // cards instead of applying speaker or lemonade text to the new milestones.
+  if(source==='home'&&component==='p-our-impact-section-1'&&savedCount===9)
+    $('main > #our-impact').replaceWith(originalImpact);
   const registry=identify($);
   const node=registry.get(component)?.element;
   if (!node?.is('main > section')) throw Error('Choose an imported top-level section.');
@@ -386,8 +391,8 @@ function sourceSection(source, component) {
   return {sourceRoot:node,sourceRegistry:registry};
 }
 
-export function importPreview(page, source, component, options) {
-  const {sourceRoot}=sourceSection(source,component);
+export function importPreview(page, source, component, options, savedCount) {
+  const {sourceRoot}=sourceSection(source,component,savedCount);
   const count=sourceRoot.find('[data-component]').length+1;
   const id='new-00000000-0000-4000-8000-000000000000';
   const section={id,title:'Imported section',blocks:[],imported:{source,component,count}};
@@ -452,6 +457,14 @@ export function buildPage(page, options = {}) {
     $('.home-impact a[href^="/events#comp-mx25f23z__"]').each((_,link)=>{
       if(!recaps.cards.some(card=>link.attribs.href==='/events#'+card.id))$(link).remove();
     });
+  }
+  const raised=$('.home-impact [id$="total-raised"] h3');
+  if(Number.isSafeInteger(options.raised))raised.text('$'+options.raised.toLocaleString('en-US')+'+');
+  else raised.text('—');
+  // Add the link after component identification to preserve imported section IDs.
+  if(raised.length){
+    const details=visibleAtAnySize(options.catalogue?.documentFor('/donate'),['p-donation-details-section-1']);
+    raised.parent().append($('<a>').attr('href',details?'/donate#donation-details':'/donate').text('How we use donations'));
   }
   const recapCount=recaps?.count??0;
   $('[data-site-slot]').each((_, element) => {
@@ -590,7 +603,12 @@ export function buildPage(page, options = {}) {
   }
   const footerSocialUrls=$('footer nav[aria-label="Social Bar"] a[href],footer nav[aria-label="Social links"] a[href]').map((_,node)=>$(node).attr('href')).get();
   const questions=page.id==='/faq'&&!options.canvas ? faqQuestions($) : [];
-  const schema=structuredData(page,{...options,questions,footerSocialUrls,articleHeadline:$('main h1').first().text().trim()});
+  const profile=page.id===founderPath?$('main #founder'):null;
+  const visible=node=>node?.length&&visibleAtAnySize(document,componentPath(node));
+  const photo=profile?.find('img').first(),role=profile?.find('h2').first();
+  const portrait=visible(photo)&&photo.attr('src')?new URL(photo.attr('src'),page.canonical).href:undefined;
+  const schema=structuredData(page,{...options,questions,footerSocialUrls,portrait,
+    role:visible(role)?role.text().trim():undefined,articleHeadline:$('main h1').first().text().trim()});
   // Authored video metadata must describe an actual video, not a removed player or a related-post card.
   if(schema.some(block=>block['@type']==='VideoObject')){
     const sources=new Set($('main video:not([data-hook="cover-media-first-frame"])[src],main video:not([data-hook="cover-media-first-frame"]):not([src]) source[src]')
@@ -613,6 +631,7 @@ export function buildPage(page, options = {}) {
   if (document.seo.title) metadata['og:title'] = document.seo.title;
   if(page.indexable){
     metadata['og:title']??=page.title;
+    metadata['og:image']??=portrait??new URL(siteIcon,page.canonical).href;
     metadata['og:url']??=page.canonical;
     metadata['og:type']??='website';
     if(metadata.description!==undefined)metadata['og:description']??=metadata.description;
@@ -668,7 +687,7 @@ export function buildPage(page, options = {}) {
   const statusAttrs=['blocked','allowed','analyticsOnly','off','unavailable','saveError'].map(key=>' data-copy-'+key.replace(/[A-Z]/g,c=>'-'+c.toLowerCase())+'="'+label(key)+'"').join('');
   const controls=['allow','analytics','decline'].map(key=>'<button type="button" data-choice="'+key+'">'+label(key)+'</button>').join(' ');
   const prompt=analytics&&page.id!=='/privacy-policy'?
-    '<aside hidden data-ga-consent data-ga-prompt'+statusAttrs+' aria-label="'+label('heading')+'"><p>'+label('prompt')+' <a href="/privacy-policy#analytics-privacy">'+label('privacyLink')+'</a></p>'+controls+'<p role="status" aria-live="polite"></p></aside>':'';
+    '<aside hidden data-ga-consent data-ga-prompt'+statusAttrs+' aria-label="'+label('heading')+'"><div data-nosnippet><p>'+label('prompt')+' <a href="/privacy-policy#analytics-privacy">'+label('privacyLink')+'</a></p>'+controls+'<p role="status" aria-live="polite"></p></div></aside>':'';
   if(analytics&&page.id==='/privacy-policy')$('main').append(
     '<section id="analytics-privacy" class="site-user-section" data-ga-consent'+statusAttrs+'><h2>'+label('heading')+'</h2>'+['intro','consent','exclusions'].map(key=>'<p>'+label(key)+'</p>').join('')+
     '<p>'+label('preferences')+'<a href="https://db-ip.com/db/lite.php">IP Geolocation by DB-IP</a>.</p>'+controls+'<p role="status" aria-live="polite">'+label('initial')+'</p></section>');

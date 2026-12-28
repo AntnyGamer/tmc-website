@@ -18,6 +18,7 @@ export function contentStore(file) {
     'CREATE TABLE IF NOT EXISTS section_template (id TEXT PRIMARY KEY, actor TEXT NOT NULL, saved_at TEXT NOT NULL, data TEXT NOT NULL);' +
     'CREATE TABLE IF NOT EXISTS analytics_event (id TEXT PRIMARY KEY, expires INTEGER NOT NULL);' +
     'CREATE INDEX IF NOT EXISTS analytics_event_expires ON analytics_event(expires);' +
+    'CREATE TABLE IF NOT EXISTS fundraising_cache (id INTEGER PRIMARY KEY CHECK(id=1), amount INTEGER NOT NULL, refreshed INTEGER NOT NULL);' +
     'CREATE TABLE IF NOT EXISTS sitemap_state (url TEXT PRIMARY KEY, digest TEXT NOT NULL, modified TEXT NOT NULL);' +
     'CREATE TABLE IF NOT EXISTS article_schedule (path TEXT PRIMARY KEY, version INTEGER NOT NULL, due TEXT NOT NULL, actor TEXT NOT NULL, failure TEXT);' +
     'CREATE TABLE IF NOT EXISTS manual_redirect (source TEXT PRIMARY KEY, target TEXT NOT NULL, status INTEGER NOT NULL CHECK(status IN (301,302,307,308)));' +
@@ -74,6 +75,10 @@ export function contentStore(file) {
     return result;
   }
   return {
+    fundraisingCache() { return db.prepare('SELECT amount,refreshed FROM fundraising_cache WHERE id=1').get(); },
+    saveFundraisingCache(amount,refreshed) {
+      db.prepare('INSERT INTO fundraising_cache(id,amount,refreshed) VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET amount=excluded.amount,refreshed=excluded.refreshed').run(amount,refreshed);
+    },
     automationSignals() {
       return db.prepare('SELECT id,event,occurred FROM automation_signal WHERE occurred>=? ORDER BY occurred DESC LIMIT 500')
         .all(new Date(Date.now()-14*86400_000).toISOString());
@@ -157,22 +162,27 @@ export function contentStore(file) {
       const { id, data } = current.get();
       return { id: id ?? 0, documents: data ? JSON.parse(data) : {} };
     },
-    sitemapDates(entries) {
+    sitemapState(entries) {
       return transactional(()=>{
         const previous=new Map(db.prepare('SELECT * FROM sitemap_state').all().map(row=>[row.url,row]));
         const upsert=db.prepare('INSERT INTO sitemap_state(url,digest,modified) VALUES(?,?,?) ON CONFLICT(url) DO UPDATE SET digest=excluded.digest,modified=excluded.modified');
-        const dates=new Map();
-        for(const {url,digest,lastmod} of entries){
+        const dates=new Map(),digests={};
+        for(const {url,digest:content,lastmod,milestone} of entries){
           const old=previous.get(url);
-          const modified=old?.digest===digest?old.modified:old?iso():(lastmod||'');
-          if(old?.digest!==digest)upsert.run(url,digest,modified);
+          // No milestone field means the card is absent. A null value means
+          // the card exists but its feed has not returned a confirmed value.
+          const known=milestone===null?old?.digest.split(':')[1]:milestone;
+          const digest=known?content+':'+known:content;
+          const modified=old?.digest===digest?(old.modified||lastmod||''):old?iso():(lastmod||'');
+          if(old?.digest!==digest||old?.modified!==modified)upsert.run(url,digest,modified);
+          digests[url]=digest;
           dates.set(url,modified);previous.delete(url);
         }
         if(previous.size){
           const remove=db.prepare('DELETE FROM sitemap_state WHERE url=?');
           for(const url of previous.keys())remove.run(url);
         }
-        return dates;
+        return {dates,digests};
       });
     },
     draft(path) {

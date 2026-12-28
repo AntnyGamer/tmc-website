@@ -889,7 +889,7 @@ main.managed-content:has(>.managed-intro>[data-site-slot=faq-page]){background:v
   font:400 1.0625rem/1.6 instrument-sans,Arial,sans-serif;overflow-wrap:anywhere;pointer-events:auto
 }
 #main_MF :is(.resource-page,.press-kit,.home-impact,.post-preview-meta) a:not(.button),
-#main_MF :is(.recap-gallery,.team-bio){
+#main_MF :is(.recap-gallery,.team-bio,a.context-link){
   color:var(--wst-accent-1-color,#5e4d8b);font-weight:600;text-decoration:underline;text-underline-offset:.2em;pointer-events:auto
 }
 #main_MF :is(.resource-page,.press-kit,.home-impact,.post-preview-meta,.home-event) a:hover,

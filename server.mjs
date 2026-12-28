@@ -18,7 +18,8 @@ import { siteSettingsId } from './src/site-settings.mjs';
 import {teamPageId} from './editor/components.js';
 import { livePage, pageCatalogue, redirectLocation } from './src/pages.mjs';
 import { digest, indexNowWorker } from './src/indexnow.mjs';
-import { publicEvents, pageEvents,eventPhoto,eventDependency,eventsForPage } from './src/events.mjs';
+import { articleDescription } from './src/seo.mjs';
+import { publicEvents, pageEvents,eventPhoto,feedDependencies,eventsForPage,waitForPreview } from './src/events.mjs';
 import { commitScheduledArticle, registerEditor } from './src/editor-routes.mjs';
 import { escape,siteIcon } from './src/html.mjs';
 import { registerPublicDiscovery, eventDetail, publicMetadata, discoveryText, faqText } from './src/public-discovery.mjs';
@@ -45,6 +46,33 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
   if(initializeNewsletter)ensureNewsletterPage(store,seed);
   const library=mediaLibrary(uploadDirectory,store,media,variantsAtStart);
   const getEvents = publicEvents(fetcher);
+  // Only the rounded public milestone is cached. Never block the homepage on a slow portal.
+  const savedRaised=store.fundraisingCache();
+  let raised=savedRaised?.amount, refreshedAt=savedRaised?.refreshed??0, retryAt=0, pendingRaised;
+  async function fundraising(){
+    const lastKnown=()=>Date.now()-refreshedAt<24*60*60_000?raised:undefined;
+    if(Date.now()<retryAt)return lastKnown();
+    pendingRaised??=(async()=>{
+      try{
+        const response=await fetcher(portal+'/api/public/fundraising',{signal:AbortSignal.timeout(3000),redirect:'error'});
+        if(!response.ok){await response.body?.cancel();return;}
+        const {total_raised}=await response.json();
+        if(!Number.isSafeInteger(total_raised)||total_raised<0||total_raised%50)return;
+        raised=total_raised;
+        refreshedAt=Date.now();
+        store.saveFundraisingCache(raised,refreshedAt);
+      }catch{/* Retain a recent milestone during short outages. */}
+      finally{retryAt=Date.now()+60_000;}
+    })().finally(()=>{pendingRaised=undefined;});
+    await waitForPreview(pendingRaised);
+    return lastKnown();
+  }
+  async function pageFeeds(page,document){
+    const dependency=feedDependencies(page,document);
+    if(!dependency)return;
+    const [events,raised]=await Promise.all([eventsForPage(getEvents,dependency),dependency.impact?fundraising():undefined]);
+    return {...events,raised};
+  }
   const publicPages=new Map();
   function cachedPage(key){
     const html=publicPages.get(key);
@@ -63,17 +91,32 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     return publication;
   }
   const indexKey=mode==='production'?"8fbca5723eb02fd1222a3e3a313e137a21c2ca52f8239260":null;
-  let sitemapEvents,eventVersion;
+  let sitemapEvents,eventVersion,lastGoodEventsAt;
   async function refreshDiscoveryEvents(){
     const rows=await getEvents();
-    if(!getEvents.ready)return false;
+    if(!getEvents.ready){
+      // Only sitemap discovery can use the last good event set. Public event
+      // details and registration links always require a healthy portal feed.
+      if(sitemapEvents&&Date.now()-lastGoodEventsAt>=60*60_000){
+        sitemapEvents=undefined;eventVersion=undefined;imageXml=undefined;
+      }
+      return false;
+    }
+    lastGoodEventsAt=Date.now();
     const events=pageEvents(rows),version=JSON.stringify(events);
     if(version!==eventVersion){sitemapEvents=events;eventVersion=version;imageXml=undefined;}
     return true;
   }
-  const indexNow=indexKey&&file!==':memory:'?indexNowWorker({origin:contentOrigin,key:indexKey,stateFile:file+'.indexnow.json',snapshot:async()=>{
-    if(!await refreshDiscoveryEvents())throw Error('Event feed not ready; indexing deferred');
-    return refreshSitemap().entries;
+  const indexNow=indexKey&&file!==':memory:'?indexNowWorker({origin:contentOrigin,key:indexKey,stateFile:file+'.indexnow.json',snapshot:async previous=>{
+    const [ready]=await Promise.all([refreshDiscoveryEvents(),fundraising()]);
+    const {entries}=refreshSitemap();
+    if(ready)return entries;
+    // Defer only event detail changes. A failed feed is not a deletion signal.
+    const current={...entries};
+    const detail=url=>url.startsWith(contentOrigin+'/events/');
+    for(const url of Object.keys(current))if(detail(url))delete current[url];
+    for(const [url,hash] of Object.entries(previous))if(detail(url))current[url]=hash;
+    return current;
   }}):null;
   let cachedRevision;
   const gaEnabled=mode==='production'&&ga4;
@@ -116,7 +159,7 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
       (/^\/(?:media|posters|crops|apply)\/[a-zA-Z0-9_.~-]+$/.test(path)&&existsSync(localPath('public'+path)))||
       (/^\/uploads\/[a-zA-Z0-9_.~-]+$/.test(path)&&Boolean(library.record(path.slice(9)))),
     render:(page,documents,events,catalogue)=>buildPage(page,{document:documents[page.id],siteSettings:documents[siteSettingsId],
-      teamMembers:documents[teamPageId]?.teamMembers,teamLabels:documents[teamPageId]?.teamLabels,catalogue,library,mode,portal,contactKey:delivery?.siteKey,...(eventDependency(page,documents[page.id])?events:{})})
+      teamMembers:documents[teamPageId]?.teamMembers,teamLabels:documents[teamPageId]?.teamLabels,catalogue,library,mode,portal,contactKey:delivery?.siteKey,...(feedDependencies(page,documents[page.id])?events:{})})
   });
   const newsletterSignup=mode==='production'?async email=>{
     const response=await fetcher('http://127.0.0.1:3000/api/newsletter/website-signup',{
@@ -127,7 +170,7 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     return response.status===202;
   }:null;
   registerForms(app, { store, mode, origin: mode === 'production' ? contentOrigin : undefined, delivery, seed, newsletterSignup });
-  registerEditor(app, { store, key: editorKey, allowLocal: mode === 'preview' && previewLocal, getEvents, library, links,
+  registerEditor(app, { store, key: editorKey, allowLocal: mode === 'preview' && previewLocal, pageFeeds, library, links,
     invalidatePages:()=>publicPages.clear() });
   if(indexKey)app.get('/'+indexKey+'.txt',(_req,res)=>res.type('text').send(indexKey));
   app.get('/health', (_req, res) => res.type('text').send('ok\n'));
@@ -175,7 +218,7 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
   app.get('/media/tmc-nonprofit.txt',(_req,res)=>{
     const {documents,catalogue}=published();
     const page=catalogue.paths.get('/transparency');
-    if(!page)return res.sendStatus(404);
+    if(!page||!publicMetadata(page,documents[page.id]).indexable)return res.set('X-Robots-Tag','noindex').sendStatus(404);
     const document=documents[page.id];
     const $=load(buildPage(page,{document,catalogue,library,mode,portal,siteSettings:documents[siteSettingsId]}));
     const lines=[page.canonical];
@@ -200,7 +243,7 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
       if(item.is('h1,h2,h3,h4'))lines.push('');
       lines.push(text);
     });
-    res.set('Cache-Control','no-store').attachment('tmc-nonprofit.txt').send(lines.join('\n')+'\n');
+    res.set('Link','<'+page.canonical+'>; rel="canonical"').set('Cache-Control','no-store').attachment('tmc-nonprofit.txt').send(lines.join('\n')+'\n');
   });
   app.use(express.static(localPath('public/'), { index: false, redirect: false, maxAge: mode === 'production' ? '5m' : 0,setHeaders:versionCache }));
   app.get('/uploads/:name',(req,res)=>{
@@ -224,20 +267,22 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     if(mode==='production')res.set('Cache-Control','public, no-cache');
     return res.sendFile(req.params.name,{root:library.directory,dotfiles:'deny'});
   });
+  const publicRules='Allow: /\nDisallow: /_manage/\nDisallow: /analytics/\nDisallow: /cdn-cgi/\n';
   app.get('/robots.txt', (_req, res) => res.set('Cache-Control','no-store').type('text').send(mode === 'preview'
     ? 'User-agent: *\nDisallow: /\n'
-    : 'User-agent: OAI-SearchBot\nAllow: /\n\nUser-agent: GPTBot\nDisallow: /\n\nUser-agent: *\nAllow: /\nDisallow: /_manage/\nDisallow: /analytics/\nDisallow: /cdn-cgi/\nSitemap: ' + contentOrigin + '/sitemap.xml\n'));
+    : 'User-agent: OAI-SearchBot\n'+publicRules+'\nUser-agent: GPTBot\nDisallow: /\n\nUser-agent: *\n'+publicRules+'Sitemap: ' + contentOrigin + '/sitemap.xml\n'));
+  app.get('/blog-feed.xml',(_req,res)=>res.redirect(301,'/rss.xml'));
   app.get('/rss.xml', (_req,res)=>{
     res.set('Cache-Control','no-store');
     const snapshot=published();
     if(snapshot.rss)return res.type('application/rss+xml').send(snapshot.rss);
     const {documents,catalogue}=snapshot;
     const articles=[...catalogue.paths.values()].filter(page=>page.article&&page.indexable&&documents[page.id]?.seo.indexable!==false).sort((a,b)=>b.article.date.localeCompare(a.article.date));
-    const items=articles.map(page=>'<item><title>'+escape(page.heading)+'</title><link>'+escape(page.canonical)+'</link><guid>'+escape(page.canonical)+'</guid><pubDate>'+new Date(page.article.date).toUTCString()+'</pubDate><description>'+escape(page.article.summary)+'</description></item>');
+    const items=articles.map(page=>'<item><title>'+escape(page.heading)+'</title><link>'+escape(page.canonical)+'</link><guid>'+escape(page.canonical)+'</guid><pubDate>'+new Date(page.article.date).toUTCString()+'</pubDate><description>'+escape(articleDescription(page,documents[page.id]))+'</description></item>');
     snapshot.rss='<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>The Moral Coalition</title><link>'+contentOrigin+'/blog</link><description>Published articles from The Moral Coalition</description>'+items.join('')+'</channel></rss>';
     res.type('application/rss+xml').send(snapshot.rss);
   });
-  let imageRevision,imageXml,imageEntries,imageMedia;
+  let imageRevision,imageXml,imageEntries,imageMedia,imageRaised;
   const stableSitemapEntries=new Map();
   let eventSitemapEntries=new Map();
   function discoverableEvents(catalogue,documents){
@@ -254,21 +299,26 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     });
     // A calendar rollover does not constitute a substantive content update.
     $('footer [data-copyright-year]').empty();
-    return {url,lastmod,digest:digest(JSON.stringify([$('title').text(),$('meta[name="description"],meta[property^="og:"],script[type="application/ld+json"]').toArray().map(node=>$(node).toString()),$('main').html(),$('header').html(),$('footer').html()])),images:[...images].slice(0,1000)};
+    // Track the public milestone separately. An empty cache after a restart
+    // must not look like a removal and subsequent republication of the amount.
+    const amount=$('.home-impact [id$="total-raised"] h3');
+    const milestone=amount.length?(raised===undefined?null:digest(String(raised))):undefined;
+    amount.empty();
+    return {url,lastmod,milestone,digest:digest(JSON.stringify([$('title').text(),$('meta[name="description"],meta[property^="og:"],script[type="application/ld+json"]').toArray().map(node=>$(node).toString()),$('main').html(),$('header').html(),$('footer').html()])),images:[...images].slice(0,1000)};
   }
   function refreshSitemap(){
     const snapshot=published();
     const {id,documents,catalogue}=snapshot;
     const mediaVersion=digest(JSON.stringify(store.mediaList()));
-    if(imageRevision===id&&imageMedia===mediaVersion&&imageXml)return {xml:imageXml,entries:imageEntries};
+    if(imageRevision===id&&imageMedia===mediaVersion&&imageRaised===raised&&imageXml)return {xml:imageXml,entries:imageEntries};
     if(imageRevision!==id||imageMedia!==mediaVersion){stableSitemapEntries.clear();eventSitemapEntries.clear();}
     const entries=[];
     for(const page of catalogue.paths.values()){
       if(!publicMetadata(page,documents[page.id]).indexable)continue;
-      const eventsPage=eventDependency(page,documents[page.id]);
+      const eventsPage=feedDependencies(page,documents[page.id]);
       const stable=stableSitemapEntries.get(page.id);
       if(!eventsPage&&stable){entries.push(stable);continue;}
-      const html=buildPage({...page,lastmod:''},{document:documents[page.id],siteSettings:documents[siteSettingsId],teamMembers:documents[teamPageId]?.teamMembers,teamLabels:documents[teamPageId]?.teamLabels,catalogue,library,mode,portal,analytics:false,contactKey:delivery?.siteKey,...(eventsPage?sitemapEvents:{})});
+      const html=buildPage({...page,lastmod:''},{document:documents[page.id],siteSettings:documents[siteSettingsId],teamMembers:documents[teamPageId]?.teamMembers,teamLabels:documents[teamPageId]?.teamLabels,catalogue,library,mode,portal,analytics:false,contactKey:delivery?.siteKey,...(eventsPage?sitemapEvents:{}),raised});
       const entry=sitemapEntry(html,page.canonical,page.lastmod);
       entries.push(entry);
       if(!eventsPage)stableSitemapEntries.set(page.id,entry);
@@ -283,15 +333,15 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
       nextEvents.set(event.id,{version,entry});
     }
     eventSitemapEntries=nextEvents;
-    const dates=store.sitemapDates(entries);
-    imageRevision=id;imageMedia=mediaVersion;
+    const {dates,digests}=store.sitemapState(entries);
+    imageRevision=id;imageMedia=mediaVersion;imageRaised=raised;
     imageXml='<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">'+entries.map(({url,images})=>'<url><loc>'+escape(url)+'</loc>'+(dates.get(url)?'<lastmod>'+escape(dates.get(url))+'</lastmod>':'')+images.map(image=>'<image:image><image:loc>'+escape(image)+'</image:loc></image:image>').join('')+'</url>').join('')+'</urlset>';
-    imageEntries=Object.fromEntries(entries.map(entry=>[entry.url,entry.digest]));
+    imageEntries=digests;
     return {xml:imageXml,entries:imageEntries};
   }
   app.get('/sitemap.xml',async(_req,res)=>{
     res.set('Cache-Control','no-store');
-    if(!await refreshDiscoveryEvents())return res.set('Retry-After','60').sendStatus(503);
+    await Promise.all([refreshDiscoveryEvents(),fundraising()]);
     res.type('application/xml').send(refreshSitemap().xml);
   });
   function renderEvent({documents,catalogue},event,{past,recaps}){
@@ -333,18 +383,17 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     const status=page.id==='/error404'?404:200;
     const noindex=status===404||!page.indexable||documents[page.id]?.seo.indexable===false;
     if(noindex)res.set('X-Robots-Tag','noindex');
-    const eventsPage=eventDependency(page,documents[page.id]);
-    const events=eventsPage?await eventsForPage(getEvents,eventsPage):{};
-    if(eventsPage){
+    const feeds=await pageFeeds(page,documents[page.id]);
+    if(feeds){
       // An asynchronous event lookup can overlap publication of a newer FAQ.
       // Do not return old rendered content or populate the cache from a superseded snapshot.
       if(store.publicationId()!==id)return res.set('Retry-After','1').sendStatus(503);
-      cacheKey=pageCacheKey()+':'+digest(JSON.stringify(events));
+      cacheKey=pageCacheKey()+':'+digest(JSON.stringify(feeds));
       const cached=cachedPage(cacheKey);
       if(cached!==undefined)return res.type('html').send(cached);
     }
     const html=buildPage(page,{document:documents[page.id],siteSettings:documents[siteSettingsId],teamMembers:documents[teamPageId]?.teamMembers,teamLabels:documents[teamPageId]?.teamLabels,catalogue,library,mode,portal,
-      analytics:analyticsEnabled&&!noindex,campaigns,contactKey:delivery?.siteKey,noindex:mode==='preview',...events});
+      analytics:analyticsEnabled&&!noindex,campaigns,contactKey:delivery?.siteKey,noindex:mode==='preview',...feeds});
     if(!noindex&&store.publicationId()===id){
       if(publicPages.size===16)publicPages.delete(publicPages.keys().next().value);
       publicPages.set(cacheKey,html);

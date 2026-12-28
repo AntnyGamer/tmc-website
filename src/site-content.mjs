@@ -1,4 +1,5 @@
 import { escape as e, picture } from './html.mjs';
+import { founderPath } from './seo.mjs';
 
 function anchors($,selector) { return $(selector).toArray().map(node=>$(node)); }
 const navLabel = page => ({'/':'Home','/our-mission':'Our Mission','/our-team':'Our Team','/10-moral-points':'10 Moral Points',
@@ -54,6 +55,18 @@ export function updateNavigation($,catalogue,settings,path) {
 
 export function updateResourceLinks($,catalogue){
   if(!catalogue)return;
+  // Add contextual links after saved text edits so existing editor paths stay valid.
+  function linkText(selector,label,id){
+    const target=catalogue.byId.get(id);
+    if(target?.visibility!=='public'||catalogue.documentFor(id)?.seo?.indexable===false)return;
+    $(selector).contents().each((_,node)=>{
+      if(node.type!=='text'||!node.data.includes(label))return;
+      const offset=node.data.indexOf(label);
+      $(node).replaceWith(e(node.data.slice(0,offset))+'<a class="context-link" href="'+e(target.path)+'">'+e(label)+'</a>'+e(node.data.slice(offset+label.length)));
+    });
+  }
+  linkText('#comp-mu4d5awk p, #viewer-ldils7 > span > span','Anthony Bongiovanni',founderPath);
+  linkText('#comp-mu4d5b04 p','501(c)(3) tax-exempt nonprofit organization','/transparency');
   if(catalogue.byId.get('/event-galleries')?.visibility!=='public'){
     $('main [data-site-slot="gallery-preview"]').closest('section').remove();
   }

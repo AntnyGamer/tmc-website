@@ -59,6 +59,8 @@ test('production serves safe analytics page paths and verifies the cross-site ou
  const articleResponse=await request(article);
  assert.equal(articleResponse.status,200);
  const page=load(await articleResponse.text());
+ assert.equal(page('[data-ga-prompt] div[data-nosnippet] button[data-choice]').length,3);
+ assert.equal(page('main [data-nosnippet]').length,0);
  const analyticsPath=page('script[data-ga-path]').attr('data-ga-path');
  assert.ok(analyticsPath);
  assert.ok(!analyticsPath.includes(article.split('/').at(-1))&&!analyticsPath.includes(articleId),'Analytics must not expose the article slug or internal ID.');
