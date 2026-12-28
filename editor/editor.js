@@ -139,20 +139,36 @@ function refreshCanvasCopy(){
 function clickedCopy(event,element=event.target){
   if(!element||element.closest('[data-counter],[data-slide-status],svg,[aria-hidden=true]:not([data-slide])'))return null;
   const range=canvasDoc.caretRangeFromPoint?.(event.clientX,event.clientY);
-  const caret=range?.startContainer;
-  const belongs=entry=>entry.parent===element||element.contains(entry.parent);
-  const inside=entry=>{
-    if(entry.attribute)return entry.parent===element;
-    if(!entry.node.isConnected)return false;
-    const bounds=canvasDoc.createRange();bounds.selectNodeContents(entry.node);
-    return [...bounds.getClientRects()].some(rect=>event.clientX>=rect.left-2&&event.clientX<=rect.right+2&&
-      event.clientY>=rect.top-2&&event.clientY<=rect.bottom+2);
+  const position=canvasDoc.caretPositionFromPoint?.(event.clientX,event.clientY);
+  const caret=range?.startContainer??position?.offsetNode;
+  const offset=range?.startOffset??position?.offset??null;
+  const component=element.closest('[data-component]');
+  const bounds=component?.getBoundingClientRect();
+  if(bounds&&(event.clientX<bounds.left-2||event.clientX>bounds.right+2||event.clientY<bounds.top-2||event.clientY>bounds.bottom+2))return null;
+  const belongs=entry=>entry.parent===element||element.contains(entry.parent)||entry.parent.contains(element);
+  const rects=entry=>{
+    if(entry.attribute||!entry.node.isConnected)return [];
+    const textRange=canvasDoc.createRange();textRange.selectNodeContents(entry.node);
+    return [...textRange.getClientRects()];
+  };
+  const distance=entry=>{
+    const boxes=rects(entry);
+    if(!boxes.length)return Infinity;
+    return Math.min(...boxes.map(box=>{
+      const dx=Math.max(box.left-event.clientX,0,event.clientX-box.right);
+      const dy=Math.max(box.top-event.clientY,0,event.clientY-box.bottom);
+      return dx*dx+dy*dy;
+    }));
   };
   const exact=caret&&copyByNode.get(caret);
-  if(exact&&inside(exact))return {...exact,caretOffset:caret.startOffset};
-  const match=copyEntries.find(entry=>(belongs(entry)||entry.parent.contains(element))&&inside(entry))??
-    copyEntries.find(entry=>!entry.attribute&&(entry.parent===element||entry.parent.contains(element)||element.contains(entry.parent)));
-  return match?{...match,caretOffset:caret?.startContainer===match.node?caret.startOffset:null}:null;
+  if(exact&&distance(exact)<=4)return {...exact,caretOffset:offset};
+  const candidates=copyEntries.filter(entry=>!entry.attribute&&(!component||entry.parent.closest('[data-component]')===component));
+  const direct=candidates.filter(entry=>belongs(entry)&&distance(entry)<=4).sort((a,b)=>distance(a)-distance(b))[0];
+  if(direct)return {...direct,caretOffset:caret===direct.node?offset:null};
+  const nearest=candidates.map(entry=>({entry,distance:distance(entry)})).filter(item=>Number.isFinite(item.distance))
+    .sort((a,b)=>a.distance-b.distance)[0];
+  if(nearest&&nearest.distance<=144)return {...nearest.entry,caretOffset:caret===nearest.entry.node?offset:null};
+  return null;
 }
 function closeCopyOptions(){
   copyOptionMenu?.remove();copyOptionMenu=null;
@@ -1924,8 +1940,13 @@ function bindCanvas() {
       startParagraphEdit(paragraph,event);return;
     }
     tools.hide();
+    const copy=mode==='replace'&&!isLocked(element.closest('[data-component]'))?clickedCopy(event,element):null;
+    if(copy&&!element.closest('[data-step],[data-slide-by]')){
+      startCopyEdit(copy,copy.caretOffset);
+      tools.link(element);
+      return;
+    }
     if(mode==='replace'&&!isLocked(element.closest('[data-component]'))&&tools.click(element,event))return;
-    const copy=mode==='replace'&&clickedCopy(event,element);
     if(element.closest('dialog form[method=dialog] button')){element.closest('dialog')?.close();return;}
     const summary=element.closest('details > summary');
     if(summary&&!copy){summary.parentElement.open=!summary.parentElement.open;return;}
