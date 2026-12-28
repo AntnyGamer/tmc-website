@@ -149,8 +149,9 @@ function clickedCopy(event,element=event.target){
       event.clientY>=rect.top-2&&event.clientY<=rect.bottom+2);
   };
   const exact=caret&&copyByNode.get(caret);
-  if(exact&&belongs(exact)&&inside(exact))return exact;
-  return copyEntries.find(entry=>belongs(entry)&&inside(entry))??null;
+  if(exact&&belongs(exact)&&inside(exact))return {...exact,caretOffset:caret.startOffset};
+  const match=copyEntries.find(entry=>belongs(entry)&&inside(entry));
+  return match?{...match,caretOffset:caret?.startContainer===match.node?caret.startOffset:null}:null;
 }
 function closeCopyOptions(){
   copyOptionMenu?.remove();copyOptionMenu=null;
@@ -398,7 +399,8 @@ function startCopyEdit(entry,caretOffset=null){
   function blur(){finish();}
   function keydown(event){
     if(multiline&&event.key!=='Escape'){event.stopPropagation();return;}
-    if(!['Escape','Enter'].includes(event.key))return;
+    if(event.key==='Enter'&&control.isContentEditable){event.stopPropagation();return;}
+    if(event.key!=='Escape'&&event.key!=='Enter')return;
     event.preventDefault();event.stopPropagation();
     finish(event.key==='Escape');
     control.blur();
@@ -414,7 +416,10 @@ function startCopyEdit(entry,caretOffset=null){
     else control.select();
   }
   else{
-    const range=canvasDoc.createRange();range.selectNodeContents(control);
+    const range=canvasDoc.createRange();
+    if(caretOffset!==null&&control.firstChild?.nodeType===3){
+      range.setStart(control.firstChild,Math.min(caretOffset,control.firstChild.length));range.collapse(true);
+    }else range.selectNodeContents(control);
     const selected=canvasDoc.getSelection();selected.removeAllRanges();selected.addRange(range);
   }
 }
@@ -1153,7 +1158,7 @@ function updateCanvas(caret) {
   }
   updateTeamCanvas(main);
   canvasDoc.dispatchEvent(new Event('tmc:canvas-update'));
-  const css = imports+'\n'+appearanceRules()+(!state.preview?'\n.editor-drop{outline:3px solid #2457c5!important;outline-offset:-2px;background-color:#2457c51c!important}.editor-copy-target{cursor:text!important}.editor-option-menu{position:fixed;z-index:10003;max-height:220px;overflow:auto;background:white;border:1px solid #777;box-shadow:0 4px 14px #0003}.editor-option-menu button{width:100%;text-align:left;display:block;padding:8px;background:white;border:0;border-bottom:1px solid #ddd;cursor:text;color:#222}.editor-option-menu button:hover{background:#e8effd}.editor-inline-text{cursor:text!important;outline:2px solid #2563eb;outline-offset:2px;min-width:1ch;display:inline;white-space:pre-wrap}.editor-rich-paragraph{outline:2px solid #2563eb;outline-offset:2px;cursor:text!important}.editor-article-text{display:block;width:100%;min-height:1.8em;box-sizing:border-box;font:inherit;color:inherit;line-height:inherit;text-align:inherit;background:transparent;border:0;outline:2px solid #2563eb;padding:0;resize:none;overflow:hidden;overflow-wrap:anywhere}.managed-content p[data-component^=new-]:empty{min-height:1.8em;cursor:text;outline:1px dashed #999;outline-offset:4px}.managed-content p[data-component^=new-]:empty::before{content:"Write your article here…";color:#777;pointer-events:none}':'');
+  const css = imports+'\n'+appearanceRules()+(!state.preview?'\n.editor-drop{outline:3px solid #2457c5!important;outline-offset:-2px;background-color:#2457c51c!important}.editor-copy-target{cursor:text!important}.editor-option-menu{position:fixed;z-index:10003;max-height:220px;overflow:auto;background:white;border:1px solid #777;box-shadow:0 4px 14px #0003}.editor-option-menu button{width:100%;text-align:left;display:block;padding:8px;background:white;border:0;border-bottom:1px solid #ddd;cursor:text;color:#222}.editor-option-menu button:hover{background:#e8effd}.editor-inline-text{cursor:text!important;min-width:1ch;display:inline;white-space:pre-wrap}.editor-rich-paragraph{cursor:text!important}.editor-article-text{display:block;width:100%;min-height:1.8em;box-sizing:border-box;font:inherit;color:inherit;line-height:inherit;text-align:inherit;background:transparent;border:0;outline:0;padding:0;resize:none;overflow:hidden;overflow-wrap:anywhere}.managed-content p[data-component^=new-]:empty{min-height:1.8em;cursor:text;outline:1px dashed #999;outline-offset:4px}.managed-content p[data-component^=new-]:empty::before{content:"Write your article here…";color:#777;pointer-events:none}':'');
   if(canvasStyle.textContent!==css)canvasStyle.textContent=css;
   const titlePatch=layerPatch(managedHeading);
   if(managedHeading&&titlePatch?.text===undefined&&!titlePatch?.richText){
@@ -1915,7 +1920,7 @@ function bindCanvas() {
     const galleryStep=element.closest('[data-gallery] [data-step],[data-gallery] [data-slide-by]');
     if(galleryStep&&!galleryStep.closest('.team-carousel')){stepCanvasGallery(galleryStep);return;}
     if(copy&&!element.closest('[data-step],[data-slide-by]')&&!isLocked(copy.parent.closest('[data-component]'))){
-      startCopyEdit(copy);
+      startCopyEdit(copy,copy.caretOffset);
       tools.link(element);
       return;
     }
