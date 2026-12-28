@@ -66,6 +66,14 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     finally{clearTimeout(timer);}
     return lastKnown();
   }
+  async function pageFeeds(page,document){
+    const dependency=eventDependency(page,document);
+    if(!dependency)return;
+    const impact=page.key==='home'||document?.sections?.some(({imported})=>
+      imported?.source==='home'&&imported.component==='p-our-impact-section-1');
+    const [events,raised]=await Promise.all([eventsForPage(getEvents,dependency),impact?fundraising():undefined]);
+    return {...events,raised};
+  }
   const publicPages=new Map();
   function cachedPage(key){
     const html=publicPages.get(key);
@@ -148,7 +156,7 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     return response.status===202;
   }:null;
   registerForms(app, { store, mode, origin: mode === 'production' ? contentOrigin : undefined, delivery, seed, newsletterSignup });
-  registerEditor(app, { store, key: editorKey, allowLocal: mode === 'preview' && previewLocal, getEvents, library, links,
+  registerEditor(app, { store, key: editorKey, allowLocal: mode === 'preview' && previewLocal, pageFeeds, library, links,
     invalidatePages:()=>publicPages.clear() });
   if(indexKey)app.get('/'+indexKey+'.txt',(_req,res)=>res.type('text').send(indexKey));
   app.get('/health', (_req, res) => res.type('text').send('ok\n'));
@@ -354,20 +362,17 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     const status=page.id==='/error404'?404:200;
     const noindex=status===404||!page.indexable||documents[page.id]?.seo.indexable===false;
     if(noindex)res.set('X-Robots-Tag','noindex');
-    const eventsPage=eventDependency(page,documents[page.id]);
-    const [events,raised]=await Promise.all([
-      eventsForPage(getEvents,eventsPage),page.key==='home'?fundraising():undefined
-    ]);
-    if(eventsPage){
+    const feeds=await pageFeeds(page,documents[page.id]);
+    if(feeds){
       // An asynchronous event lookup can overlap publication of a newer FAQ.
       // Do not return old rendered content or populate the cache from a superseded snapshot.
       if(store.publicationId()!==id)return res.set('Retry-After','1').sendStatus(503);
-      cacheKey=pageCacheKey()+':'+digest(JSON.stringify([events,raised]));
+      cacheKey=pageCacheKey()+':'+digest(JSON.stringify(feeds));
       const cached=cachedPage(cacheKey);
       if(cached!==undefined)return res.type('html').send(cached);
     }
     const html=buildPage(page,{document:documents[page.id],siteSettings:documents[siteSettingsId],teamMembers:documents[teamPageId]?.teamMembers,teamLabels:documents[teamPageId]?.teamLabels,catalogue,library,mode,portal,
-      analytics:analyticsEnabled&&!noindex,campaigns,contactKey:delivery?.siteKey,noindex:mode==='preview',...events,raised});
+      analytics:analyticsEnabled&&!noindex,campaigns,contactKey:delivery?.siteKey,noindex:mode==='preview',...feeds});
     if(!noindex&&store.publicationId()===id){
       if(publicPages.size===16)publicPages.delete(publicPages.keys().next().value);
       publicPages.set(cacheKey,html);
