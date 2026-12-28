@@ -108,7 +108,7 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     return true;
   }
   const indexNow=indexKey&&file!==':memory:'?indexNowWorker({origin:contentOrigin,key:indexKey,stateFile:file+'.indexnow.json',snapshot:async previous=>{
-    const ready=await refreshDiscoveryEvents();
+    const [ready]=await Promise.all([refreshDiscoveryEvents(),fundraising()]);
     const {entries}=refreshSitemap();
     if(ready)return entries;
     // Defer only event detail changes. A failed feed is not a deletion signal.
@@ -341,7 +341,7 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
   }
   app.get('/sitemap.xml',async(_req,res)=>{
     res.set('Cache-Control','no-store');
-    await refreshDiscoveryEvents();
+    await Promise.all([refreshDiscoveryEvents(),fundraising()]);
     res.type('application/xml').send(refreshSitemap().xml);
   });
   function renderEvent({documents,catalogue},event,{past,recaps}){
