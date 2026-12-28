@@ -49,9 +49,8 @@ function ordinalDay(day) {
   return n + ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th');
 }
 
-function formatEventDate(formatter, date) {
-  return formatter.formatToParts(date).map(part => part.type === 'day' ? ordinalDay(part.value) : part.value).join('');
-}
+const formatEventParts = parts => parts.map(part => part.type === 'day' ? ordinalDay(part.value) : part.value).join('');
+const formatEventDate = (formatter, date) => formatEventParts(formatter.formatToParts(date));
 
 export const isVirtualEvent = event => event?.mode === 'remote' || event?.mode === 'hybrid';
 
@@ -93,8 +92,7 @@ export function pastEventDate(event) {
 export function eventDateRange(event, style = {dateStyle:'full',timeStyle:'short'}) {
   const format = eventDateFormatter(event,style);
   const start = new Date(event.start), end = new Date(event.end);
-  const range=end>start?format.formatRangeToParts(start,end)
-    .map(part=>part.type==='day'?ordinalDay(part.value):part.value).join(''):formatEventDate(format,start);
+  const range=end>start?formatEventParts(format.formatRangeToParts(start,end)):formatEventDate(format,start);
   const zone=eventDateFormatter(event,{timeZoneName:'shortGeneric'}).formatToParts(start)
     .find(part=>part.type==='timeZoneName');
   return zone?range+' '+zone.value:range;
