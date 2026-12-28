@@ -149,8 +149,8 @@ function clickedCopy(event,element=event.target){
       event.clientY>=rect.top-2&&event.clientY<=rect.bottom+2);
   };
   const exact=caret&&copyByNode.get(caret);
-  if(exact&&belongs(exact)&&inside(exact))return {...exact,caretOffset:caret.startOffset};
-  const match=copyEntries.find(entry=>belongs(entry)&&inside(entry));
+  if(exact&&inside(exact))return {...exact,caretOffset:caret.startOffset};
+  const match=copyEntries.find(entry=>(belongs(entry)||entry.parent.contains(element))&&inside(entry));
   return match?{...match,caretOffset:caret?.startContainer===match.node?caret.startOffset:null}:null;
 }
 function closeCopyOptions(){
@@ -399,7 +399,17 @@ function startCopyEdit(entry,caretOffset=null){
   function blur(){finish();}
   function keydown(event){
     if(multiline&&event.key!=='Escape'){event.stopPropagation();return;}
-    if(event.key==='Enter'&&control.isContentEditable){event.stopPropagation();return;}
+    if(event.key==='Enter'&&control.isContentEditable){
+      event.preventDefault();event.stopPropagation();
+      const selected=canvasDoc.getSelection();
+      if(selected?.rangeCount){
+        const range=selected.getRangeAt(0);range.deleteContents();
+        const newline=canvasDoc.createTextNode(String.fromCharCode(10));range.insertNode(newline);
+        range.setStartAfter(newline);range.collapse(true);
+        selected.removeAllRanges();selected.addRange(range);
+      }
+      return;
+    }
     if(event.key!=='Escape'&&event.key!=='Enter')return;
     event.preventDefault();event.stopPropagation();
     finish(event.key==='Escape');
@@ -2471,7 +2481,7 @@ function syncPageEntry(fields){
   return true;
 }
 function pageOptions(){
-  const names={'/':'Home','/10-moral-points':'10 Moral Points','/apply':'Apply to Join','/our-mission':'Our Mission','/our-team':'Our Team','/events':'Events','/media':'Media'};
+  const names={'/':'Home','/our-mission':'Our Mission','/our-team':'Our Team','/our-team/anthony-bongiovanni':'Anthony Bongiovanni','/10-moral-points':'10 Moral Points','/events':'Events','/media':'Media','/blog':'Blog','/apply':'Apply to Join'};
   const menuOrder=['/','/our-mission','/our-team','/10-moral-points','/events','/media','/blog'];
   const rank=item=>menuOrder.includes(item.value)?menuOrder.indexOf(item.value):menuOrder.length;
   const groups=new Map();
