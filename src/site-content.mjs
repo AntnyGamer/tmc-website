@@ -2,6 +2,8 @@ import { escape as e, picture } from './html.mjs';
 import { founderPath } from './seo.mjs';
 
 function anchors($,selector) { return $(selector).toArray().map(node=>$(node)); }
+const articleDate = new Intl.DateTimeFormat('en-US',{dateStyle:'long',timeZone:'UTC'});
+const formatArticleDate = value => articleDate.format(new Date(value+'T00:00:00Z'));
 const navLabel = page => ({'/':'Home','/our-mission':'Our Mission','/our-team':'Our Team','/10-moral-points':'10 Moral Points',
   '/events':'Events','/media':'Media','/blog':'Blog'})[page.id];
 
@@ -87,7 +89,7 @@ export function insertGenericPage($, page) {
   const article=page.article;
   let content='<section class="site-user-section managed-intro"><h1 data-page-name>' + e(page.heading) + '</h1>';
   if(article){
-    const date=new Intl.DateTimeFormat('en-US',{dateStyle:'long',timeZone:'UTC'}).format(new Date(article.date+'T00:00:00Z'));
+    const date=formatArticleDate(article.date);
     content+='<p class="managed-byline">'+e(article.author)+' · <time datetime="'+e(article.date)+'">'+e(date)+'</time></p>';
     if(article.summary)content+='<p>'+e(article.summary)+'</p>';
     if(article.tags.length)content+='<ul class="managed-tags" aria-label="Article tags">'+article.tags.map(tag=>'<li>'+e(tag)+'</li>').join('')+'</ul>';
@@ -104,7 +106,7 @@ export function updateArticle($, page) {
   if(page.heading!==page.defaultHeading)heading.text(page.heading);
   if(article.author!==originalArticle.author)$('[data-hook="post-metadata-author"]').text(article.author);
   if(article.date!==originalArticle.date){
-    const date=new Intl.DateTimeFormat('en-US',{dateStyle:'long',timeZone:'UTC'}).format(new Date(article.date+'T00:00:00Z'));
+    const date=formatArticleDate(article.date);
     $('[data-hook="post-metadata-date"]').attr('datetime',article.date).text(date);
   }
   if(article.tags.length)heading.parent().after('<ul class="managed-tags" aria-label="Article tags">'+article.tags.map(tag=>'<li>'+e(tag)+'</li>').join('')+'</ul>');
