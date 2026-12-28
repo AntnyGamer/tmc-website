@@ -85,6 +85,84 @@ test('IndexNow continues stable updates without sending deletions on a feed fail
   assert.ok(batches[2].includes(origin+'/events/6'));
 });
 
+test('old and current impact copies retain their own editor keys and render in the sitemap',async t=>{
+  const {app,store}=createWebsite({fetcher:async url=>url.endsWith('/tmc-events.json')
+    ?Response.json({items:[]}):Response.json({total_raised:1250})});
+  const server=app.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  t.after(async()=>{await new Promise(resolve=>server.close(resolve));store.close();});
+  const get=async path=>{
+    const response=await fetch('http://127.0.0.1:'+server.address().port+path);
+    assert.equal(response.status,200,path);
+    return response.text();
+  };
+  const section=count=>({id:'new-'+String(count).repeat(36),title:'Our Impact',blocks:[],
+    imported:{source:'home',component:'p-our-impact-section-1',count}});
+  const old=section(9),current=section(7);
+  const doc={...emptyDocument(),sections:[old,current],changes:{[old.id+'-i3']:{text:'Guest speakers at our meetings'}}};
+  const {version}=store.save('/our-mission',0,doc,'fixture');
+  store.publish('/our-mission',store.publicationId(),version,'fixture');
+  const $=load(await get('/our-mission'));
+  assert.equal($('.home-impact').length,2);
+  assert.equal($('[data-import-original-id="meeting-speakers"] p').text(),'Guest speakers at our meetings');
+  assert.equal($('[data-import-original-id="total-raised"] h3').text(),'$1,250+');
+  assert.match(await get('/sitemap.xml'),/\/our-mission<\/loc>/);
+  for(const {imported} of [old,current]){
+    const preview=JSON.parse(await get('/_manage/section-source?'+new URLSearchParams(imported)));
+    assert.equal(preview.keys.length,imported.count);
+    assert.equal(preview.keys[3],imported===old.imported?'p-meeting-speakers-p-1':'p-nonprofit-status-p-1');
+  }
+});
+
+test('cold milestone cache preserves sitemap and IndexNow state until a real change',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'tmc-milestone-'));
+  t.after(()=>rm(dir,{recursive:true,force:true}));
+  t.mock.timers.enable({apis:['Date'],now:Date.now()});
+  const batches=[],request=globalThis.fetch;
+  t.mock.method(globalThis,'fetch',async(url,options)=>{
+    assert.equal(url,'https://api.indexnow.org/indexnow');
+    batches.push(JSON.parse(options.body).urlList);
+    return new Response(null,{status:202});
+  });
+  let value=750;
+  const open=async()=>{
+    const {app,store,indexNow}=createWebsite({mode:'production',editorKey:'fixture-key'.repeat(4),
+      file:join(dir,'site.sqlite'),fetcher:async url=>url.endsWith('/tmc-events.json')
+        ?Response.json({items:[]}):Response.json({total_raised:value})});
+    const server=app.listen(0,'127.0.0.1');
+    await once(server,'listening');
+    const get=async path=>(await request('http://127.0.0.1:'+server.address().port+path)).text();
+    return {indexNow,visit:()=>get('/'),date:async()=>{
+      const $=load(await get('/sitemap.xml'),{xmlMode:true});
+      return $('url > loc').filter((_,node)=>$(node).text()===origin+'/').siblings('lastmod').text();
+    },close:async()=>{await new Promise(resolve=>server.close(resolve));store.close();}};
+  };
+  let site=await open();
+  let first;
+  try{
+    await site.visit();
+    first=await site.date();
+    assert.ok(first);
+    await site.indexNow();
+  }finally{await site.close();}
+  t.mock.timers.tick(61000);
+  site=await open();
+  try{
+    assert.equal(await site.date(),first);
+    await site.indexNow();
+    await site.visit();
+    assert.equal(await site.date(),first);
+    await site.indexNow();
+    assert.equal(batches.length,1);
+    value=800;
+    t.mock.timers.tick(61000);
+    await site.visit();
+    assert.notEqual(await site.date(),first);
+    await site.indexNow();
+    assert.deepEqual(batches[1],[origin+'/']);
+  }finally{await site.close();}
+});
+
 test('only individual event pages expose location markup and previews use complete sentences',async t=>{
   const get=await serve(t,()=>Response.json({items:[event,{...event,id:8,location:'TBD'}]}));
   const listing=load(await (await get('/events')).text());

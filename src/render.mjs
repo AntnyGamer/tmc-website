@@ -201,7 +201,7 @@ function insertSections($, registry, document, variants,options,page) {
   for (const section of document.sections) {
     if(section.imported){
       const {source,component}=section.imported;
-      const original=sourceSection(source,component);
+      const original=sourceSection(source,component,section.imported.count);
       const result=cloneImported({$,source,component,...original,registry,section,mount:main});
       css.push(result.css);
       fragment=result;
@@ -374,9 +374,14 @@ function applyChanges($,doc,registry,{strict,library,variants,canvas,canvasBase,
   return {css:[...fonts].map(path=>fontFace(path,base)).join('')+rules.join('\n'),enhanced};
 }
 
-function sourceSection(source, component) {
+const originalImpact=read('partials/impact-legacy.html');
+function sourceSection(source, component, savedCount) {
   if(!sources.has(source))throw Error('Imported section source was not found.');
   const $=load(sources.get(source));
+  // Saved imports address components by position. Keep edits on their original
+  // cards instead of applying speaker or lemonade text to the new milestones.
+  if(source==='home'&&component==='p-our-impact-section-1'&&savedCount===9)
+    $('main > #our-impact').replaceWith(originalImpact);
   const registry=identify($);
   const node=registry.get(component)?.element;
   if (!node?.is('main > section')) throw Error('Choose an imported top-level section.');
@@ -386,8 +391,8 @@ function sourceSection(source, component) {
   return {sourceRoot:node,sourceRegistry:registry};
 }
 
-export function importPreview(page, source, component, options) {
-  const {sourceRoot}=sourceSection(source,component);
+export function importPreview(page, source, component, options, savedCount) {
+  const {sourceRoot}=sourceSection(source,component,savedCount);
   const count=sourceRoot.find('[data-component]').length+1;
   const id='new-00000000-0000-4000-8000-000000000000';
   const section={id,title:'Imported section',blocks:[],imported:{source,component,count}};

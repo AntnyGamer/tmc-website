@@ -297,7 +297,12 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
     });
     // A calendar rollover does not constitute a substantive content update.
     $('footer [data-copyright-year]').empty();
-    return {url,lastmod,digest:digest(JSON.stringify([$('title').text(),$('meta[name="description"],meta[property^="og:"],script[type="application/ld+json"]').toArray().map(node=>$(node).toString()),$('main').html(),$('header').html(),$('footer').html()])),images:[...images].slice(0,1000)};
+    // Track the public milestone separately. An empty cache after a restart
+    // must not look like a removal and subsequent republication of the amount.
+    const amount=$('.home-impact [id$="total-raised"] h3');
+    const milestone=amount.length?(raised===undefined?null:digest(String(raised))):undefined;
+    amount.empty();
+    return {url,lastmod,milestone,digest:digest(JSON.stringify([$('title').text(),$('meta[name="description"],meta[property^="og:"],script[type="application/ld+json"]').toArray().map(node=>$(node).toString()),$('main').html(),$('header').html(),$('footer').html()])),images:[...images].slice(0,1000)};
   }
   function refreshSitemap(){
     const snapshot=published();
@@ -326,10 +331,10 @@ export function createWebsite({ mode = 'preview', file = ':memory:', editorKey =
       nextEvents.set(event.id,{version,entry});
     }
     eventSitemapEntries=nextEvents;
-    const dates=store.sitemapDates(entries);
+    const {dates,digests}=store.sitemapState(entries);
     imageRevision=id;imageMedia=mediaVersion;imageRaised=raised;
     imageXml='<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">'+entries.map(({url,images})=>'<url><loc>'+escape(url)+'</loc>'+(dates.get(url)?'<lastmod>'+escape(dates.get(url))+'</lastmod>':'')+images.map(image=>'<image:image><image:loc>'+escape(image)+'</image:loc></image:image>').join('')+'</url>').join('')+'</urlset>';
-    imageEntries=Object.fromEntries(entries.map(entry=>[entry.url,entry.digest]));
+    imageEntries=digests;
     return {xml:imageXml,entries:imageEntries};
   }
   app.get('/sitemap.xml',async(_req,res)=>{

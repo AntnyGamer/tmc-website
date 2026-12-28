@@ -384,7 +384,8 @@ export function registerEditor(app, { store, key, allowLocal, pageFeeds, library
   });
   router.get('/export', (_req, res) => res.attachment('tmc-website-content.json').json(store.export()));
   router.get('/section-source', async (req,res)=>{
-    const {source,component}=parse(z.strictObject({source:z.string(),component:z.string()}),req.query);
+    const {source,component,count}=parse(z.strictObject({source:z.string(),component:z.string(),
+      count:z.coerce.number().int().min(1).max(900).optional()}),req.query);
     const page=findPage('/');
     try{
       const teamDocument=store.draft(teamPageId).document;
@@ -392,7 +393,7 @@ export function registerEditor(app, { store, key, allowLocal, pageFeeds, library
       res.json(importPreview(page,source,component,{library,siteSettings,teamMembers:teamDocument?.teamMembers,
         teamLabels:teamDocument?.teamLabels,canvasBase:req.portal?'/api/website/assets':'',mode:'preview',
         catalogue:pageCatalogue(seed,store.published().documents),
-        ...await pageFeeds({},{sections:[{imported:{source,component}}]})}));
+        ...await pageFeeds({},{sections:[{imported:{source,component,count}}]})},count));
     }catch(error){throw bad(error.message);}
   });
   router.get('/canvas', async (req, res) => {

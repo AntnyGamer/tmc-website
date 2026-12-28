@@ -157,22 +157,27 @@ export function contentStore(file) {
       const { id, data } = current.get();
       return { id: id ?? 0, documents: data ? JSON.parse(data) : {} };
     },
-    sitemapDates(entries) {
+    sitemapState(entries) {
       return transactional(()=>{
         const previous=new Map(db.prepare('SELECT * FROM sitemap_state').all().map(row=>[row.url,row]));
         const upsert=db.prepare('INSERT INTO sitemap_state(url,digest,modified) VALUES(?,?,?) ON CONFLICT(url) DO UPDATE SET digest=excluded.digest,modified=excluded.modified');
-        const dates=new Map();
-        for(const {url,digest,lastmod} of entries){
+        const dates=new Map(),digests={};
+        for(const {url,digest:content,lastmod,milestone} of entries){
           const old=previous.get(url);
+          // No milestone field means the card is absent. A null value means
+          // the card exists but its feed has not returned a confirmed value.
+          const known=milestone===null?old?.digest.split(':')[1]:milestone;
+          const digest=known?content+':'+known:content;
           const modified=old?.digest===digest?(old.modified||lastmod||''):old?iso():(lastmod||'');
           if(old?.digest!==digest||old?.modified!==modified)upsert.run(url,digest,modified);
+          digests[url]=digest;
           dates.set(url,modified);previous.delete(url);
         }
         if(previous.size){
           const remove=db.prepare('DELETE FROM sitemap_state WHERE url=?');
           for(const url of previous.keys())remove.run(url);
         }
-        return dates;
+        return {dates,digests};
       });
     },
     draft(path) {
