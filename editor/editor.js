@@ -452,7 +452,7 @@ function startCopyEdit(entry,caretOffset=null){
   control.addEventListener('keydown',keydown);
   control.focus({preventScroll:true});
   if(control.matches('input,textarea')){
-    if(multiline&&caretOffset!==null)control.setSelectionRange(caretOffset,caretOffset);
+    if(control.matches('textarea'))control.setSelectionRange(caretOffset??0,caretOffset??0);
     else control.select();
   }
   else{
