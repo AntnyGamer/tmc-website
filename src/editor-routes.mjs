@@ -14,7 +14,7 @@ import {teamPageId,appendArticleBody} from '../editor/components.js';
 import {publicMetadata} from './public-discovery.mjs';
 
 const file = path => fileURLToPath(new URL('../' + path, import.meta.url));
-const equals = (left, right) => timingSafeEqual(createHash('sha256').update(left).digest(), createHash('sha256').update(right).digest());
+export const equal = (left, right) => timingSafeEqual(createHash('sha256').update(left).digest(), createHash('sha256').update(right).digest());
 const version = z.number().int().nonnegative();
 const writeDraft = z.strictObject({ path: z.string(), version, document: documentSchema });
 const publication = z.strictObject({ path: z.string(), version, revision: version, sharedVersion:version.optional() });
@@ -59,7 +59,7 @@ export function registerEditor(app, { store, key, allowLocal, pageFeeds, library
     res.set('X-Robots-Tag', 'noindex, nofollow');
     const bearer = req.get('authorization') ?? '';
     const actor = req.get('x-tmc-actor') ?? '';
-    const authenticated = key.length >= 32 && equals(bearer, 'Bearer ' + key) && /^\d{1,18}$/.test(actor);
+    const authenticated = key.length >= 32 && equal(bearer, 'Bearer ' + key) && /^\d{1,18}$/.test(actor);
     if (authenticated) {
       req.siteActor = actor;
       req.portal = true;

@@ -17,9 +17,9 @@ export function sectionOrder(order,available){
   return ids;
 }
 
-export function safeLink(value){
+export function safeLink(value,origin='https://www.themoralcoalition.org'){
   if(typeof value!=='string'||!value||/[\x00-\x20\\]/.test(value)||value.startsWith('//'))return null;
-  const url=URL.parse(value,'https://www.themoralcoalition.org');
+  const url=URL.parse(value,origin||undefined);
   if(!url||!['https:','mailto:','tel:'].includes(url.protocol)||url.username||url.password)return null;
   return /^[\/#]/.test(value)?value:url.href;
 }
@@ -77,6 +77,20 @@ export function legacyHeadingLines(patch){
   return legacyLines('p',runs);
 }
 
+export function runsMarkup(runs,fonts){
+  let html='';
+  for(const run of runs){
+    let part=escape(run.text).replaceAll('\n','<br>');
+    for(const mark of new Set(run.marks))if(['strong','em','u','s'].includes(mark))part='<'+mark+'>'+part+'</'+mark+'>';
+    const rules=[];
+    for(const [name,format] of Object.entries(inlineStyles))if(run[name]!=null)rules.push(format(run[name]));
+    if(isFont(run.fontFamily))fonts?.add(run.fontFamily);
+    if(rules.length)part='<span style="'+escape(rules.join(';'))+'">'+part+'</span>';
+    const href=safeLink(run.href);
+    html+=href?'<a href="'+escape(href)+'">'+part+'</a>':part;
+  }
+  return html;
+}
 // Build semantic HTML from validated data. Raw clipboard markup is never stored.
 export function proseMarkup(lines,fonts){
   let list='',html='';
@@ -89,18 +103,7 @@ export function proseMarkup(lines,fonts){
     }
     const tag=list?line.kind??'p':line.type, style=lineStyle(line);
     if(list)html+='<li>';
-    html+='<'+tag+(style?' style="'+escape(style)+'"':'')+'>';
-    for(const run of line.runs){
-      let part=escape(run.text).replaceAll('\n','<br>');
-      for(const mark of new Set(run.marks))if(['strong','em','u','s'].includes(mark))part='<'+mark+'>'+part+'</'+mark+'>';
-      const rules=[];
-      for(const [name,format] of Object.entries(inlineStyles))if(run[name]!=null)rules.push(format(run[name]));
-      if(isFont(run.fontFamily))fonts?.add(run.fontFamily);
-      if(rules.length)part='<span style="'+escape(rules.join(';'))+'">'+part+'</span>';
-      const href=safeLink(run.href);
-      html+=href?'<a href="'+escape(href)+'">'+part+'</a>':part;
-    }
-    html+='</'+tag+'>';
+    html+='<'+tag+(style?' style="'+escape(style)+'"':'')+'>'+runsMarkup(line.runs,fonts)+'</'+tag+'>';
     if(list)html+='</li>';
   }
   return html+(list?'</'+list+'>':'');
@@ -151,9 +154,6 @@ export const footerDefaults={
   subscribe:newsletterDefaults.button,contactLabel:'Contact form',termsLabel:'Terms & Conditions',
   nonprofitStatus:'The Moral Coalition Inc. is a 501(c)(3) nonprofit organization. EIN: 43-3185300.'
 };
-const validLink=value=>typeof value==='string'&&!/[\s\\]/.test(value)&&!value.startsWith('//')&&
-  ['https:','mailto:','tel:'].includes(URL.parse(value,'https://www.themoralcoalition.org')?.protocol)?value:null;
-
 function gallery(block,image,asset){
   const {mode,viewer,gap,ratio,interval,previousLabel,nextLabel,pauseLabel,playLabel,galleryLabel,carouselLabel,photoLabel}={...galleryDefaults,...block.display};
   const carousel=mode==='carousel';
@@ -175,7 +175,7 @@ function gallery(block,image,asset){
 }
 function popup(block){
   const {title,text,button,trigger,threshold,action,closeLabel='Close dialog'}=block.config;
-  const href=validLink(action?.href);
+  const href=safeLink(action?.href);
   return html`<div data-popup-block data-popup-trigger="${trigger}" data-popup-threshold="${threshold}">
     <button type="button" class="button site-action" data-popup-open aria-haspopup="dialog" aria-controls="popup-${block.id}">${button}</button>
     <dialog class="managed-popup" id="popup-${block.id}" aria-labelledby="popup-title-${block.id}">

@@ -1,4 +1,3 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
 import { chmodSync, existsSync } from 'node:fs';
 import { dirname,join,resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,7 +19,7 @@ import { livePage, pageCatalogue, redirectLocation } from './src/pages.mjs';
 import { digest, indexNowWorker } from './src/indexnow.mjs';
 import { articleDescription } from './src/seo.mjs';
 import { publicEvents, pageEvents,eventPhoto,feedDependencies,eventsForPage,waitForPreview } from './src/events.mjs';
-import { commitScheduledArticle, registerEditor } from './src/editor-routes.mjs';
+import { commitScheduledArticle, equal, registerEditor } from './src/editor-routes.mjs';
 import { escape,siteIcon } from './src/html.mjs';
 import { registerPublicDiscovery, eventDetail, publicMetadata, discoveryText, faqText } from './src/public-discovery.mjs';
 import { linkChecker } from './src/link-checker.mjs';
@@ -37,8 +36,6 @@ const fonts = {
   'wix-madefor-display.woff2': '@fontsource-variable/wix-madefor-display/files/wix-madefor-display-latin-wght-normal.woff2'
 };
 
-const equal = (left, right) => timingSafeEqual(
-  createHash('sha256').update(left).digest(), createHash('sha256').update(right).digest());
 export function createWebsite({ mode = 'preview', file = ':memory:', editorKey = '', previewKey = '', previewLocal = true, fetcher = fetch, delivery = null, ga4 = false, campaigns = [], countryLookup, initializeNewsletter = false, uploadDirectory = file===':memory:'?null:join(dirname(resolve(file)),'uploads') } = {}) {
   if (mode === 'production' && editorKey.length < 32) throw Error('Production requires a separate website editor service key');
   const app = express();

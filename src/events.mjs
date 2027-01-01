@@ -52,7 +52,7 @@ function ordinalDay(day) {
 const formatEventParts = parts => parts.map(part => part.type === 'day' ? ordinalDay(part.value) : part.value).join('');
 const formatEventDate = (formatter, date) => formatEventParts(formatter.formatToParts(date));
 
-export const isVirtualEvent = event => event?.mode === 'remote' || event?.mode === 'hybrid';
+const isVirtualEvent = event => event?.mode === 'remote' || event?.mode === 'hybrid';
 
 export function eventActions(event, now = Date.now()) {
   const pending = Date.parse(event.start) > now;
