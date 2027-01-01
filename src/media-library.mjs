@@ -42,8 +42,8 @@ function displayName(name) {
 async function put(directory,name,bytes){
   const temp=join(directory,'.'+randomUUID()+'.tmp');
   await writeFile(temp,bytes,{mode:0o600,flag:'wx'});
-  try { await link(temp,join(directory,name)); }
-  catch(error){if(error.code!=='EEXIST')throw error;}
+  try { await link(temp,join(directory,name)); return true; }
+  catch(error){if(error.code!=='EEXIST')throw error; return false;}
   finally{await unlink(temp);}
 }
 
@@ -85,6 +85,7 @@ export function mediaLibrary(directory,store,manifest,generated){
       if(busy)throw fail('Another upload is processing. Retry in a moment.',429);
       busy=true;
       let temporary;
+      const created=[];
       try {
         await mkdir(directory,{recursive:true,mode:0o700});
         const hash=createHash('sha256').update(bytes).digest('hex');
@@ -120,13 +121,16 @@ export function mediaLibrary(directory,store,manifest,generated){
             ({width,height}=resized.info);
             for(const size of [360,720,1440].filter(size=>size<width*.93)){
               const variant=hash+'.'+size+'.webp';
-              await put(directory,variant,await sharp(output).resize({width:size}).webp({quality:81}).toBuffer());
+              if(await put(directory,variant,await sharp(output).resize({width:size}).webp({quality:81}).toBuffer()))created.push(variant);
               sizes.push([variant,size]);
             }
           } catch(error){throw error.status?error:fail('The image could not be decoded safely.',415);}
         }
-        await put(directory,file,output);
+        if(await put(directory,file,output))created.push(file);
         return store.saveMedia({file,name:displayName(name),kind:font?'font':video?'video':'image',width,height,sizes,bytes:(await stat(join(directory,file))).size,alt:''});
+      }catch(error){
+        for(const name of created)await unlink(join(directory,name)).catch(()=>{});
+        throw error;
       }finally{
         try{if(temporary)await unlink(temporary).catch(()=>{});}finally{busy=false;}
       }

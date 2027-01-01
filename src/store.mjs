@@ -6,7 +6,7 @@ import { isDeepStrictEqual } from 'node:util';
 export function contentStore(file) {
   if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
   const db = new DatabaseSync(file);
-  db.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=3500;');
+  db.exec('PRAGMA journal_mode=WAL; PRAGMA journal_size_limit=16777216; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=3500;');
   db.exec('CREATE TABLE IF NOT EXISTS draft (path TEXT PRIMARY KEY, version INTEGER NOT NULL, data TEXT NOT NULL, actor TEXT NOT NULL, saved_at TEXT NOT NULL);' +
     'CREATE TABLE IF NOT EXISTS revision (id INTEGER PRIMARY KEY, actor TEXT NOT NULL, published_at TEXT NOT NULL, restore_of INTEGER REFERENCES revision(id), data TEXT NOT NULL);' +
     'CREATE TABLE IF NOT EXISTS publication (id INTEGER PRIMARY KEY CHECK(id=1), revision_id INTEGER REFERENCES revision(id));' +
