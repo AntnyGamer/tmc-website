@@ -429,6 +429,7 @@ main.managed-content:has(>.managed-intro>[data-site-slot=faq-page]){background:v
 .video-caption{margin:10px 0 0;font-size:clamp(1rem,1.4vw,1.15rem);line-height:1.4;font-weight:600;overflow-wrap:anywhere;text-wrap:pretty}
 .video-caption a{color:inherit;text-decoration:none}.video-caption a:hover{text-decoration:underline}
 .video-external{display:inline-block;margin-top:8px;color:var(--wst-accent-1-color,#5e4d8b);font-size:14px}
+.video-promo .video-external{display:block;margin:0;padding:0}
 .video-root button:focus-visible,.video-root a:focus-visible{outline:3px solid #9b8bc6;outline-offset:3px}
 .video-player:focus-within{outline:3px solid #9b8bc6;outline-offset:3px}.video-play:focus-visible{outline-offset:-3px}
 @media(max-width:900px){.video-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}}
