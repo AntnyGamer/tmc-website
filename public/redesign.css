@@ -2697,7 +2697,7 @@ body {
 
 /* Compact Facebook community callout on the Our Team page. */
 #main_MF #comp-mu4d2ki71 {
-  background: var(--tmc-bg);
+  background: var(--wst-shade-2-color, #c2bed2);
 }
 #main_MF #comp-mu4d2kio2 {
   background: transparent !important;
