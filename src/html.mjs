@@ -1,17 +1,11 @@
+import { escape, safeLink } from '../editor/components.js';
+
 export const siteIcon='/media/341bf8_5da41766a9864e7c8802bc6522c5ac0f~mv2.png';
 export const homeHero='/media/341bf8_3bd74a124bc94fdb8d73f578dc69b536~mv2.webp';
 
-const entities = {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'};
-export const escape = value => String(value ?? '').replace(/[&<>"']/g, char => entities[char]);
+export { escape };
 export const json = value => JSON.stringify(value).replaceAll('<', '\\u003c');
-
-export function address(value, origin) {
-  if (typeof value !== 'string' || /[\x00-\x20\\]/.test(value) || value.startsWith('//')) return null;
-  const url = URL.parse(value, origin);
-  if (!url || !['https:', 'mailto:', 'tel:'].includes(url.protocol) || url.username || url.password) return null;
-  if (value.startsWith('/') || value.startsWith('#')) return value;
-  return url.href;
-}
+export const address = (value, origin = '') => safeLink(value, origin);
 
 export function pictureAttributes(src, variants, options = {}) {
   if (!src || !/^\/(?:media|uploads|crops)\/[a-z0-9_~.-]+$/i.test(src)) return null;

@@ -52,12 +52,13 @@ async function sourceCopies(source,target){
   try { await backup(db,target); } finally {db.close();}
   return snapshotRows(target);
 }
-async function fileObjects(path,home,recipient,counts,drive){
+async function fileObjects(path,home,recipient,counts,drive,compress=false){
   const parts=[];
+  const args=['--trust-model','always','--compress-algo',compress?'zlib':'none','--recipient',recipient,'--encrypt'];
   for await(const bytes of createReadStream(path,{highWaterMark:chunkSize})){
     const checksum=digest(bytes);
     const objectKey=digest(recipient.toUpperCase()+':'+checksum);
-    const encrypt=()=>gpg(home,['--trust-model','always','--compress-algo','none','--recipient',recipient,'--encrypt'],bytes);
+    const encrypt=()=>gpg(home,args,bytes);
     const item=await drive.upload({database:objectGroup,bytes:encrypt,objectKey});
     counts[item.reused?'reused':'uploaded']++;
     parts.push({id:item.id,sha256:checksum,size:bytes.length});
@@ -93,7 +94,7 @@ async function save(source,releaseDirectory,config,serviceFile,statusDirectory){
     const files=[];
     const counts={uploaded:0,reused:0};
     for(const [name,path] of sources.files){
-      files.push({name,parts:await fileObjects(path,home,recipient,counts,drive)});
+      files.push({name,parts:await fileObjects(path,home,recipient,counts,drive,name==='website.sqlite')});
     }
     const data=JSON.stringify({version:1,createdAt:new Date().toISOString(),release,revision,files});
     const encrypted=gpg(home,['--trust-model','always','--recipient',recipient,'--encrypt'],Buffer.from(data));

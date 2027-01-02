@@ -8,7 +8,7 @@ import { eventLocalDay } from './events.mjs';
 import { applySiteSettings } from './site-settings.mjs';
 import { analyticsPath } from './analytics.mjs';
 import { emptyDocument,componentPath,visibleAtAnySize } from './document.mjs';
-import {sectionOrder,blockMarkup,canvasCopyEntries,textWidthRules,blogLayoutSelector,layoutMarker,expandedTextAt,proseMarkup,legacyHeadingLines} from '../editor/components.js';
+import {sectionOrder,blockMarkup,canvasCopyEntries,textWidthRules,blogLayoutSelector,layoutMarker,expandedTextAt,proseMarkup,runsMarkup,legacyHeadingLines} from '../editor/components.js';
 import {sharing} from './public-discovery.mjs';
 import {fontAlias,fontFace,fontPath} from './fonts.mjs';
 import {cloneImported,namespaceAnchors} from './imported-sections.mjs';
@@ -275,17 +275,6 @@ function renderAppearance(styles, id, level, rules, expandText) {
   rules.push(level === 0 ? rule : '@media ' + panels[level] + '{' + rule + '}');
 }
 
-function richMarkup(runs) {
-  return runs.map(run=>{
-    let markup=e(run.text).replaceAll('\n','<br>');
-    for(const mark of new Set(run.marks)) {
-      if(['strong','em','u','s'].includes(mark))markup='<'+mark+'>'+markup+'</'+mark+'>';
-    }
-    const href=address(run.href,'https://www.themoralcoalition.org');
-    return href?'<a href="'+e(href)+'">'+markup+'</a>':markup;
-  }).join('');
-}
-
 function applyChanges($,doc,registry,{strict,library,variants,canvas,canvasBase,article}) {
   const lookup = doc.order.length ? new Map($('main').first().children('[data-page-section]').toArray()
     .map(element => [$(element).attr('data-page-section'), element])) : null;
@@ -318,7 +307,7 @@ function applyChanges($,doc,registry,{strict,library,variants,canvas,canvasBase,
           target[0].name='div';
           target.addClass('article-prose').html(proseMarkup(prose,fonts));
         }else if (item.editableText) {
-          if(change.richText&&item.tag!=='a')(item.target??element).html(richMarkup(change.richText));
+          if(change.richText&&item.tag!=='a')(item.target??element).html(runsMarkup(change.richText));
           else if(change.text!==undefined){
             (item.target??element).text(change.text);
             if(item.tag==='p'&&change.text.includes('\n'))element.attr('data-multiline-text','');
