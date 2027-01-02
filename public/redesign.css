@@ -973,7 +973,6 @@ body :focus-visible {
   border: 1px solid var(--tmc-border);
   border-radius: var(--tmc-radius-lg);
 }
-.event-page-actions,
 .event-details .event-actions {
   margin-top: 20px;
 }
@@ -1228,76 +1227,6 @@ body :focus-visible {
   }
 }
 
-/* Media page inline Event Galleries preview grid */
-.media-albums-preview {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 20px;
-  width: 100%;
-  max-width: 1180px;
-  margin: 4px auto 8px;
-}
-.media-album-preview-card {
-  display: flex;
-  flex-direction: column;
-  text-decoration: none;
-  background: var(--tmc-surface);
-  border: 1px solid var(--tmc-border);
-  border-radius: var(--tmc-radius-lg);
-  overflow: hidden;
-  box-shadow: var(--tmc-shadow-sm);
-  color: var(--tmc-ink);
-  transition: box-shadow 180ms ease, transform 180ms ease, border-color 180ms ease;
-}
-.media-album-preview-card:hover {
-  box-shadow: var(--tmc-shadow-md);
-  border-color: #bfb6d4;
-  transform: translateY(-2px);
-}
-.media-album-preview-frame {
-  position: relative;
-  aspect-ratio: 4 / 3;
-  background: var(--tmc-surface-tint);
-  overflow: hidden;
-  border-bottom: 1px solid var(--tmc-border);
-}
-.media-album-preview-frame img {
-  width: 100%;
-  height: 100%;
-  display: block;
-  object-fit: cover;
-  object-position: center 12%;
-}
-.media-album-preview-frame img[data-media-fit="contain"] {
-  object-fit: contain;
-  object-position: center;
-}
-.media-album-preview-count {
-  position: absolute;
-  bottom: 10px;
-  right: 10px;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 10px;
-  border-radius: 999px;
-  background: rgba(31, 27, 46, 0.84);
-  color: #ffffff;
-  font: 600 0.82rem/1 var(--tmc-font-body);
-  font-variant-numeric: tabular-nums;
-}
-.media-album-preview-count svg {
-  width: 13px;
-  height: 13px;
-  flex: none;
-}
-.media-album-preview-title {
-  margin: 0;
-  padding: 14px 16px 16px;
-  font: 600 1.04rem/1.3 var(--tmc-font-body);
-  color: var(--tmc-ink);
-  text-align: center;
-}
 #main_MF #comp-mwwefndg {
   min-height: 48px !important;
   padding: 12px 30px !important;
@@ -1317,17 +1246,6 @@ body :focus-visible {
 #main_MF #comp-mwwefndg:hover {
   background: var(--tmc-accent-hover) !important;
   border-color: var(--tmc-accent-hover) !important;
-}
-@media (max-width: 900px) {
-  .media-albums-preview {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
-  }
-}
-@media (max-width: 560px) {
-  .media-albums-preview {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 /* Event Galleries page (/event-galleries) */
@@ -1492,12 +1410,6 @@ body :focus-visible {
   margin: 14px auto 0;
 }
 
-/* Blog Category Filter Navigation Bar */
-.blog-category-nav {
-  margin: 0 auto clamp(1.75rem, 3.5vw, 2.5rem);
-  max-width: 960px;
-}
-
 /* Reset Wix blog repeater aspect-ratio/max-height constraints */
 #main_MF .blog-listing,
 #main_MF #comp-mwz8uurv {
@@ -1631,34 +1543,6 @@ body :focus-visible {
   filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.45));
 }
 
-/* Blog Card Meta row (date + category chip) */
-.blog-card-meta {
-  order: 2;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
-  margin: 18px 20px 8px;
-}
-.blog-card-date {
-  font: 500 0.88rem/1.3 var(--tmc-font-body);
-  color: var(--tmc-muted);
-}
-.blog-card-cat {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: var(--tmc-accent-soft);
-  color: var(--tmc-accent-hover);
-  font: 600 0.8rem/1.3 var(--tmc-font-body);
-  text-decoration: none;
-}
-.blog-card-cat:hover {
-  background: #ddd5ec;
-  text-decoration: underline;
-}
-
 /* Blog Card Title & Excerpt */
 #main_MF .blog-listing .collapsible-text {
   width: auto !important;
@@ -1752,11 +1636,6 @@ body :focus-visible {
     height: 100% !important;
     border-bottom: 0 !important;
     border-right: 1px solid var(--tmc-border);
-  }
-  #main_MF .blog-listing[data-blog-home] > ul.repeater-items-container > li:first-child .blog-card-meta {
-    grid-column: 2 / 3 !important;
-    grid-row: 2 / 3 !important;
-    margin: 28px 34px 10px !important;
   }
   #main_MF .blog-listing[data-blog-home] > ul.repeater-items-container > li:first-child .collapsible-text:has(h2) {
     grid-column: 2 / 3 !important;
