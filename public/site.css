@@ -416,7 +416,7 @@ main.managed-content:has(>.managed-intro>[data-site-slot=faq-page]){background:v
 .video-gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(1.3rem,2.5vw,2rem) 1.5rem;margin-inline:auto}
 .video-tile{min-width:0;text-align:left}
 .video-player{position:relative;aspect-ratio:16/9;overflow:hidden;background:#18161e;border-radius:4px}
-.video-promo .video-player{box-sizing:border-box;border:3px solid var(--wst-accent-1-color,#5e4d8b);border-radius:10px;box-shadow:0 4px 16px rgba(45,35,67,.16)}
+.video-promo .video-player{box-sizing:border-box;box-shadow:0 4px 16px rgba(45,35,67,.16)}
 .video-player iframe,.video-play,.video-play img{width:100%;height:100%;display:block;border:0}
 .video-play{position:relative;cursor:pointer;padding:0;background:#18161e;color:white;font:inherit}
 .video-play img{object-fit:contain}
@@ -424,11 +424,9 @@ main.managed-content:has(>.managed-intro>[data-site-slot=faq-page]){background:v
 .video-videoTitle{position:absolute;top:0;left:0;right:0;padding:10px 12px;background:#000b;text-align:left;font-size:14px;line-height:1.35}
 /* Gallery captions already show the same title below the thumbnail. */
 .video-gallery .video-videoTitle{display:none}
-.video-gallery .video-playIcon{padding:9px 16px;font-size:18px;border-radius:9px}
 .video-caption{margin:10px 0 0;font-size:clamp(1rem,1.4vw,1.15rem);line-height:1.4;font-weight:600;overflow-wrap:anywhere;text-wrap:pretty}
 .video-caption a{color:inherit;text-decoration:none}.video-caption a:hover{text-decoration:underline}
-.video-external{display:inline-block;margin-top:8px;color:var(--wst-accent-1-color,#5e4d8b);font-size:14px}
-.video-promo .video-external{display:block;margin:0;padding:0}
+.video-external{display:block;width:fit-content;margin:0;color:var(--wst-accent-1-color,#5e4d8b);font-size:14px}
 .video-root button:focus-visible,.video-root a:focus-visible{outline:3px solid #9b8bc6;outline-offset:3px}
 .video-player:focus-within{outline:3px solid #9b8bc6;outline-offset:3px}.video-play:focus-visible{outline-offset:-3px}
 @media(max-width:900px){.video-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}}

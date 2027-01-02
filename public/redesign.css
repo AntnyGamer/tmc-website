@@ -1204,8 +1204,6 @@ body :focus-visible {
   text-underline-offset: 3px;
 }
 .video-caption .video-external {
-  display: inline-flex;
-  align-items: center;
   min-height: 0;
   margin: 0 !important;
   font: 600 0.9rem/1.38 var(--tmc-font-body);
